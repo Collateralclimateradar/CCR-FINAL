@@ -6,12 +6,19 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ccr.api.auth_deps import get_current_user
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
-from ccr.models import Organization, User
+from ccr.models import (
+    ClimateLocationHazardResult,
+    ClimateLocationScreening,
+    Collateral,
+    Organization,
+    User,
+)
 from ccr.services.audit import record_audit_event
 from ccr.services.climate_data_provider import (
     ClimateDataUnavailableError,
@@ -84,6 +91,7 @@ class ClimateHazardResultRead(BaseModel):
 class ClimateLocationScreeningRead(BaseModel):
     """Response returned by the geographic screening endpoint."""
 
+    screening_id: uuid.UUID
     collateral_id: uuid.UUID
     provider: str
     screened_at: datetime
@@ -107,7 +115,7 @@ def screen_collateral_climate_location(
         get_climate_data_provider
     ),
 ):
-    """Screen an active collateral using its stored geographic coordinates."""
+    """Screen collateral, persist results, and audit atomically."""
 
     try:
         results = screen_collateral_location(
@@ -127,7 +135,10 @@ def screen_collateral_climate_location(
     except CollateralLocationMissingError as exc:
         raise HTTPException(
             status_code=422,
-            detail="Collateral must have valid coordinates before screening.",
+            detail=(
+                "Collateral must have valid coordinates "
+                "before screening."
+            ),
         ) from exc
 
     except ClimateDataUnavailableError as exc:
@@ -144,24 +155,81 @@ def screen_collateral_climate_location(
 
     screened_at = datetime.now(timezone.utc)
 
+    collateral_statement = select(Collateral).where(
+        Collateral.id == collateral_id,
+        Collateral.organization_id == org.id,
+        Collateral.is_archived.is_(False),
+    )
+    collateral = db.execute(
+        collateral_statement
+    ).scalar_one_or_none()
+
+    if collateral is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Collateral not found.",
+        )
+
+    retrieved_at = max(
+        (result.retrieved_at for result in results),
+        default=screened_at,
+    )
+
+    screening = ClimateLocationScreening(
+        organization_id=org.id,
+        collateral_id=collateral.id,
+        latitude=collateral.latitude,
+        longitude=collateral.longitude,
+        screened_at=screened_at,
+        retrieved_at=retrieved_at,
+        is_synthetic=collateral.is_synthetic,
+    )
+
     try:
+        db.add(screening)
+        db.flush()
+
+        for result in results:
+            hazard_result = ClimateLocationHazardResult(
+                organization_id=org.id,
+                collateral_id=collateral.id,
+                screening_id=screening.id,
+                hazard=result.hazard.value,
+                level=result.level.value,
+                source=result.source,
+                retrieved_at=result.retrieved_at,
+                latitude=result.latitude,
+                longitude=result.longitude,
+                raw_category=result.raw_category,
+                reference_url=result.reference_url,
+                assessment_scope=result.assessment_scope,
+                administrative_area=result.administrative_area,
+                administrative_level=result.administrative_level,
+            )
+            db.add(hazard_result)
+
         record_audit_event(
             db,
             organization_id=org.id,
             actor_user_id=user.id,
             action="collateral.climate_location_screened",
             entity_type="collateral",
-            entity_id=collateral_id,
+            entity_id=collateral.id,
             after_data={
                 "provider": provider.name,
+                "screening_id": str(screening.id),
                 "hazards_requested": [
                     hazard.value for hazard in payload.hazards
                 ],
                 "result_count": len(results),
                 "assessment_scopes": sorted(
-                    {result.assessment_scope for result in results}
+                    {
+                        result.assessment_scope
+                        for result in results
+                    }
                 ),
                 "screened_at": screened_at.isoformat(),
+                "is_synthetic": collateral.is_synthetic,
             },
         )
 
@@ -172,7 +240,8 @@ def screen_collateral_climate_location(
         raise
 
     return ClimateLocationScreeningRead(
-        collateral_id=collateral_id,
+        screening_id=screening.id,
+        collateral_id=collateral.id,
         provider=provider.name,
         screened_at=screened_at,
         assessment_notice=ASSESSMENT_NOTICE,
