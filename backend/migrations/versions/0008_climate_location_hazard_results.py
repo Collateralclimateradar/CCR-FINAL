@@ -1,7 +1,7 @@
 
 """Create persisted hazard results for climate location screenings.
 
-Revision ID: 0008_climate_location_hazard_results
+Revision ID: 0008_location_hazard_results
 Revises: 0007_climate_location_screenings
 """
 
@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0008_climate_location_hazard_results"
+revision = "0008_location_hazard_results"
 down_revision = "0007_climate_location_screenings"
 branch_labels = None
 depends_on = None
@@ -25,38 +25,14 @@ def upgrade() -> None:
         sa.Column("hazard", sa.String(length=30), nullable=False),
         sa.Column("level", sa.String(length=20), nullable=False),
         sa.Column("source", sa.String(length=255), nullable=False),
-        sa.Column(
-            "retrieved_at",
-            sa.DateTime(timezone=True),
-            nullable=False,
-        ),
-        sa.Column(
-            "latitude",
-            sa.Numeric(precision=9, scale=6),
-            nullable=False,
-        ),
-        sa.Column(
-            "longitude",
-            sa.Numeric(precision=9, scale=6),
-            nullable=False,
-        ),
+        sa.Column("retrieved_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("latitude", sa.Numeric(precision=9, scale=6), nullable=False),
+        sa.Column("longitude", sa.Numeric(precision=9, scale=6), nullable=False),
         sa.Column("raw_category", sa.String(length=255), nullable=True),
         sa.Column("reference_url", sa.String(length=2048), nullable=True),
-        sa.Column(
-            "assessment_scope",
-            sa.String(length=30),
-            nullable=False,
-        ),
-        sa.Column(
-            "administrative_area",
-            sa.String(length=255),
-            nullable=True,
-        ),
-        sa.Column(
-            "administrative_level",
-            sa.String(length=50),
-            nullable=True,
-        ),
+        sa.Column("assessment_scope", sa.String(length=30), nullable=False),
+        sa.Column("administrative_area", sa.String(length=255), nullable=True),
+        sa.Column("administrative_level", sa.String(length=50), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.CheckConstraint(
@@ -111,10 +87,8 @@ def downgrade() -> None:
         "ix_location_hazard_results_screening",
         table_name="climate_location_hazard_results",
     )
-
     op.drop_index(
         "ix_location_hazard_results_org_hazard_time",
         table_name="climate_location_hazard_results",
     )
-
     op.drop_table("climate_location_hazard_results")
