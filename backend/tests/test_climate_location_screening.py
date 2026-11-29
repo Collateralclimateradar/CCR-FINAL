@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select, create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -166,6 +166,60 @@ def screening_url(organization_id, collateral_id):
         f"/collaterals/{collateral_id}"
         "/climate-location-screening"
     )
+
+
+def screening_history_url(organization_id, collateral_id):
+    return (
+        f"/api/v1/organizations/{organization_id}"
+        f"/collaterals/{collateral_id}"
+        "/climate-location-screenings"
+    )
+
+
+def create_saved_screening(
+    client,
+    organization_id,
+    collateral_id,
+    screened_at,
+):
+    """Insert one persisted screening and one hazard result."""
+
+    retrieved_at = screened_at
+
+    with Session(client.test_engine) as db:
+        screening = ClimateLocationScreening(
+            organization_id=uuid.UUID(organization_id),
+            collateral_id=uuid.UUID(collateral_id),
+            latitude=Decimal("25.204800"),
+            longitude=Decimal("55.270800"),
+            screened_at=screened_at,
+            retrieved_at=retrieved_at,
+            is_synthetic=False,
+        )
+        db.add(screening)
+        db.flush()
+
+        hazard_result = ClimateLocationHazardResult(
+            organization_id=uuid.UUID(organization_id),
+            collateral_id=uuid.UUID(collateral_id),
+            screening_id=screening.id,
+            hazard="flood",
+            level="high",
+            source="test-climate-provider",
+            retrieved_at=retrieved_at,
+            latitude=Decimal("25.204800"),
+            longitude=Decimal("55.270800"),
+            raw_category="High",
+            reference_url="https://example.com/climate-source",
+            assessment_scope="administrative_area",
+            administrative_area="Dubai",
+            administrative_level="admin1",
+        )
+        db.add(hazard_result)
+        db.commit()
+        db.refresh(screening)
+
+        return str(screening.id)
 
 
 def test_climate_location_screening_requires_authentication(
@@ -386,6 +440,290 @@ def test_invalid_hazard_request_is_rejected(
         screening_url(organization_id, collateral_id),
         headers=headers,
         json={"hazards": ["earthquake"]},
+    )
+
+    assert response.status_code == 422
+    assert climate_location_client.test_provider.calls == []
+
+
+def test_screening_history_requires_authentication(
+    climate_location_client,
+):
+    organization_id = create_bank(climate_location_client)
+    collateral_id = create_collateral(
+        climate_location_client,
+        organization_id,
+    )
+
+    response = climate_location_client.get(
+        screening_history_url(organization_id, collateral_id),
+    )
+
+    assert response.status_code == 401
+    assert climate_location_client.test_provider.calls == []
+
+
+def test_screening_history_returns_persisted_results_without_provider_call(
+    climate_location_client,
+):
+    organization_id = create_bank(climate_location_client)
+    headers = create_user(
+        climate_location_client,
+        organization_id,
+    )
+    collateral_id = create_collateral(
+        climate_location_client,
+        organization_id,
+    )
+
+    screened_at = datetime(
+        2026, 2, 10, 12, 0, tzinfo=timezone.utc
+    )
+    screening_id = create_saved_screening(
+        climate_location_client,
+        organization_id,
+        collateral_id,
+        screened_at,
+    )
+
+    response = climate_location_client.get(
+        screening_history_url(organization_id, collateral_id),
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response.json()
+
+    assert data["collateral_id"] == collateral_id
+    assert data["page"] == 1
+    assert data["page_size"] == 20
+    assert data["total"] == 1
+    assert data["pages"] == 1
+    assert data["assessment_notice"] == ASSESSMENT_NOTICE
+
+    assert len(data["items"]) == 1
+
+    item = data["items"][0]
+    assert item["screening_id"] == screening_id
+    assert item["collateral_id"] == collateral_id
+    assert item["is_synthetic"] is False
+    assert len(item["results"]) == 1
+
+    result = item["results"][0]
+    assert result["hazard"] == "flood"
+    assert result["level"] == "high"
+    assert result["source"] == "test-climate-provider"
+    assert result["assessment_scope"] == "administrative_area"
+    assert result["administrative_area"] == "Dubai"
+    assert result["administrative_level"] == "admin1"
+
+    # Reading history must never call the external climate provider.
+    assert climate_location_client.test_provider.calls == []
+
+
+def test_screening_history_is_ordered_newest_first(
+    climate_location_client,
+):
+    organization_id = create_bank(climate_location_client)
+    headers = create_user(
+        climate_location_client,
+        organization_id,
+    )
+    collateral_id = create_collateral(
+        climate_location_client,
+        organization_id,
+    )
+
+    older_id = create_saved_screening(
+        climate_location_client,
+        organization_id,
+        collateral_id,
+        datetime(2026, 1, 1, tzinfo=timezone.utc),
+    )
+    newest_id = create_saved_screening(
+        climate_location_client,
+        organization_id,
+        collateral_id,
+        datetime(2026, 1, 3, tzinfo=timezone.utc),
+    )
+    middle_id = create_saved_screening(
+        climate_location_client,
+        organization_id,
+        collateral_id,
+        datetime(2026, 1, 2, tzinfo=timezone.utc),
+    )
+
+    response = climate_location_client.get(
+        screening_history_url(organization_id, collateral_id),
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+
+    items = response.json()["items"]
+
+    assert [item["screening_id"] for item in items] == [
+        newest_id,
+        middle_id,
+        older_id,
+    ]
+    assert climate_location_client.test_provider.calls == []
+
+
+def test_screening_history_pagination_returns_correct_pages(
+    climate_location_client,
+):
+    organization_id = create_bank(climate_location_client)
+    headers = create_user(
+        climate_location_client,
+        organization_id,
+    )
+    collateral_id = create_collateral(
+        climate_location_client,
+        organization_id,
+    )
+
+    first_id = create_saved_screening(
+        climate_location_client,
+        organization_id,
+        collateral_id,
+        datetime(2026, 1, 1, tzinfo=timezone.utc),
+    )
+    second_id = create_saved_screening(
+        climate_location_client,
+        organization_id,
+        collateral_id,
+        datetime(2026, 1, 2, tzinfo=timezone.utc),
+    )
+    third_id = create_saved_screening(
+        climate_location_client,
+        organization_id,
+        collateral_id,
+        datetime(2026, 1, 3, tzinfo=timezone.utc),
+    )
+
+    page_one_response = climate_location_client.get(
+        (
+            screening_history_url(organization_id, collateral_id)
+            + "?page=1&page_size=2"
+        ),
+        headers=headers,
+    )
+
+    assert page_one_response.status_code == 200
+    page_one = page_one_response.json()
+
+    assert page_one["total"] == 3
+    assert page_one["pages"] == 2
+    assert page_one["page"] == 1
+    assert page_one["page_size"] == 2
+    assert [
+        item["screening_id"] for item in page_one["items"]
+    ] == [third_id, second_id]
+
+    page_two_response = climate_location_client.get(
+        (
+            screening_history_url(organization_id, collateral_id)
+            + "?page=2&page_size=2"
+        ),
+        headers=headers,
+    )
+
+    assert page_two_response.status_code == 200
+    page_two = page_two_response.json()
+
+    assert page_two["total"] == 3
+    assert page_two["pages"] == 2
+    assert page_two["page"] == 2
+    assert page_two["page_size"] == 2
+    assert [
+        item["screening_id"] for item in page_two["items"]
+    ] == [first_id]
+
+    assert climate_location_client.test_provider.calls == []
+
+
+def test_user_cannot_read_another_banks_screening_history(
+    climate_location_client,
+):
+    bank_a = create_bank(
+        climate_location_client,
+        "Climate History Bank A",
+    )
+    bank_b = create_bank(
+        climate_location_client,
+        "Climate History Bank B",
+    )
+
+    headers_a = create_user(climate_location_client, bank_a)
+    collateral_b = create_collateral(
+        climate_location_client,
+        bank_b,
+    )
+
+    create_saved_screening(
+        climate_location_client,
+        bank_b,
+        collateral_b,
+        datetime(2026, 1, 1, tzinfo=timezone.utc),
+    )
+
+    response = climate_location_client.get(
+        screening_history_url(bank_b, collateral_b),
+        headers=headers_a,
+    )
+
+    assert response.status_code == 404
+    assert climate_location_client.test_provider.calls == []
+
+
+def test_screening_history_unknown_collateral_returns_404(
+    climate_location_client,
+):
+    organization_id = create_bank(climate_location_client)
+    headers = create_user(
+        climate_location_client,
+        organization_id,
+    )
+
+    response = climate_location_client.get(
+        screening_history_url(
+            organization_id,
+            str(uuid.uuid4()),
+        ),
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    assert climate_location_client.test_provider.calls == []
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "?page=0",
+        "?page_size=0",
+        "?page_size=101",
+    ],
+)
+def test_screening_history_rejects_invalid_pagination(
+    climate_location_client,
+    query,
+):
+    organization_id = create_bank(climate_location_client)
+    headers = create_user(
+        climate_location_client,
+        organization_id,
+    )
+    collateral_id = create_collateral(
+        climate_location_client,
+        organization_id,
+    )
+
+    response = climate_location_client.get(
+        screening_history_url(organization_id, collateral_id) + query,
+        headers=headers,
     )
 
     assert response.status_code == 422
