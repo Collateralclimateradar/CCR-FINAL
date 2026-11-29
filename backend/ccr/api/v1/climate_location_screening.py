@@ -4,9 +4,9 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ccr.api.auth_deps import get_current_user
@@ -97,6 +97,159 @@ class ClimateLocationScreeningRead(BaseModel):
     screened_at: datetime
     assessment_notice: str
     results: list[ClimateHazardResultRead]
+
+
+class ClimateLocationScreeningHistoryItem(BaseModel):
+    """One previously persisted screening and its hazard results."""
+
+    screening_id: uuid.UUID
+    collateral_id: uuid.UUID
+    latitude: float
+    longitude: float
+    screened_at: datetime
+    retrieved_at: datetime
+    is_synthetic: bool
+    results: list[ClimateHazardResultRead]
+
+
+class ClimateLocationScreeningHistoryRead(BaseModel):
+    """Paginated screening history for one collateral."""
+
+    collateral_id: uuid.UUID
+    page: int
+    page_size: int
+    total: int
+    pages: int
+    assessment_notice: str
+    items: list[ClimateLocationScreeningHistoryItem]
+
+
+@router.get(
+    "/{collateral_id}/climate-location-screenings",
+    response_model=ClimateLocationScreeningHistoryRead,
+)
+def get_climate_location_screening_history(
+    collateral_id: uuid.UUID,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    org: Organization = Depends(
+        get_authorized_organization_or_404
+    ),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Return persisted screening history without calling the provider."""
+
+    collateral_statement = select(Collateral).where(
+        Collateral.id == collateral_id,
+        Collateral.organization_id == org.id,
+        Collateral.is_archived.is_(False),
+    )
+
+    collateral = db.execute(
+        collateral_statement
+    ).scalar_one_or_none()
+
+    if collateral is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Collateral not found.",
+        )
+
+    history_filter = (
+        ClimateLocationScreening.organization_id == org.id,
+        ClimateLocationScreening.collateral_id == collateral.id,
+    )
+
+    total = db.scalar(
+        select(func.count(ClimateLocationScreening.id)).where(
+            *history_filter
+        )
+    ) or 0
+
+    pages = (total + page_size - 1) // page_size
+    offset = (page - 1) * page_size
+
+    screening_statement = (
+        select(ClimateLocationScreening)
+        .where(*history_filter)
+        .order_by(
+            ClimateLocationScreening.screened_at.desc(),
+            ClimateLocationScreening.id.desc(),
+        )
+        .offset(offset)
+        .limit(page_size)
+    )
+
+    screenings = db.scalars(screening_statement).all()
+
+    screening_ids = [screening.id for screening in screenings]
+
+    results_by_screening: dict[
+        uuid.UUID, list[ClimateHazardResultRead]
+    ] = {
+        screening_id: []
+        for screening_id in screening_ids
+    }
+
+    if screening_ids:
+        results_statement = (
+            select(ClimateLocationHazardResult)
+            .where(
+                ClimateLocationHazardResult.organization_id == org.id,
+                ClimateLocationHazardResult.collateral_id
+                == collateral.id,
+                ClimateLocationHazardResult.screening_id.in_(
+                    screening_ids
+                ),
+            )
+            .order_by(
+                ClimateLocationHazardResult.hazard.asc()
+            )
+        )
+
+        stored_results = db.scalars(results_statement).all()
+
+        for result in stored_results:
+            results_by_screening[result.screening_id].append(
+                ClimateHazardResultRead(
+                    hazard=result.hazard,
+                    level=result.level,
+                    source=result.source,
+                    retrieved_at=result.retrieved_at,
+                    latitude=float(result.latitude),
+                    longitude=float(result.longitude),
+                    raw_category=result.raw_category,
+                    reference_url=result.reference_url,
+                    assessment_scope=result.assessment_scope,
+                    administrative_area=result.administrative_area,
+                    administrative_level=result.administrative_level,
+                )
+            )
+
+    items = [
+        ClimateLocationScreeningHistoryItem(
+            screening_id=screening.id,
+            collateral_id=screening.collateral_id,
+            latitude=float(screening.latitude),
+            longitude=float(screening.longitude),
+            screened_at=screening.screened_at,
+            retrieved_at=screening.retrieved_at,
+            is_synthetic=screening.is_synthetic,
+            results=results_by_screening[screening.id],
+        )
+        for screening in screenings
+    ]
+
+    return ClimateLocationScreeningHistoryRead(
+        collateral_id=collateral.id,
+        page=page,
+        page_size=page_size,
+        total=total,
+        pages=pages,
+        assessment_notice=ASSESSMENT_NOTICE,
+        items=items,
+    )
 
 
 @router.post(
