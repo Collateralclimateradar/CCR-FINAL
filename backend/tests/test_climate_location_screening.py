@@ -20,7 +20,14 @@ from ccr.core.security import hash_password
 from ccr.db.base import Base
 from ccr.db.session import get_db
 from ccr.main import app
-from ccr.models import AuditLog, Collateral, Organization, User
+from ccr.models import (
+    AuditLog,
+    ClimateLocationHazardResult,
+    ClimateLocationScreening,
+    Collateral,
+    Organization,
+    User,
+)
 from ccr.services.climate_data_provider import (
     ClimateHazard,
     ClimateHazardResult,
@@ -216,8 +223,19 @@ def test_user_cannot_screen_another_banks_collateral(
 
         assert events == []
 
+        screenings = db.scalars(
+            select(ClimateLocationScreening)
+        ).all()
 
-def test_authenticated_user_can_screen_own_collateral_and_audit_is_recorded(
+        hazard_results = db.scalars(
+            select(ClimateLocationHazardResult)
+        ).all()
+
+        assert screenings == []
+        assert hazard_results == []
+
+
+def test_authenticated_user_can_screen_own_collateral_and_persist_results(
     climate_location_client,
 ):
     organization_id = create_bank(climate_location_client)
@@ -242,6 +260,7 @@ def test_authenticated_user_can_screen_own_collateral_and_audit_is_recorded(
     assert data["collateral_id"] == collateral_id
     assert data["provider"] == "test-climate-provider"
     assert data["assessment_notice"] == ASSESSMENT_NOTICE
+    assert data["screening_id"]
 
     assert len(data["results"]) == 1
 
@@ -264,6 +283,47 @@ def test_authenticated_user_can_screen_own_collateral_and_audit_is_recorded(
     ]
 
     with Session(climate_location_client.test_engine) as db:
+        screening = db.execute(
+            select(ClimateLocationScreening).where(
+                ClimateLocationScreening.id
+                == uuid.UUID(data["screening_id"]),
+                ClimateLocationScreening.organization_id
+                == uuid.UUID(organization_id),
+                ClimateLocationScreening.collateral_id
+                == uuid.UUID(collateral_id),
+            )
+        ).scalar_one()
+
+        assert screening.latitude == Decimal("25.204800")
+        assert screening.longitude == Decimal("55.270800")
+        assert screening.is_synthetic is False
+        assert screening.screened_at is not None
+        assert screening.retrieved_at is not None
+
+        stored_results = db.scalars(
+            select(ClimateLocationHazardResult).where(
+                ClimateLocationHazardResult.screening_id
+                == screening.id
+            )
+        ).all()
+
+        assert len(stored_results) == 1
+
+        stored = stored_results[0]
+
+        assert stored.organization_id == uuid.UUID(organization_id)
+        assert stored.collateral_id == uuid.UUID(collateral_id)
+        assert stored.hazard == "flood"
+        assert stored.level == "high"
+        assert stored.source == "test-climate-provider"
+        assert stored.raw_category == "High"
+        assert stored.reference_url == (
+            "https://example.com/climate-source"
+        )
+        assert stored.assessment_scope == "administrative_area"
+        assert stored.administrative_area == "Dubai"
+        assert stored.administrative_level == "admin1"
+
         events = db.scalars(
             select(AuditLog).where(
                 AuditLog.organization_id
@@ -277,6 +337,9 @@ def test_authenticated_user_can_screen_own_collateral_and_audit_is_recorded(
         assert len(events) == 1
         assert events[0].after_data["provider"] == (
             "test-climate-provider"
+        )
+        assert events[0].after_data["screening_id"] == (
+            data["screening_id"]
         )
         assert events[0].after_data["result_count"] == 1
         assert events[0].after_data["hazards_requested"] == [
