@@ -3,7 +3,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 
@@ -21,15 +21,20 @@ class ClimateScreeningLifecycleStatus:
 
 
 def _as_decimal(value: Any) -> Decimal | None:
-    """Convert coordinate values safely for exact comparison."""
+    """Convert finite coordinate values safely for exact comparison."""
 
     if value is None:
         return None
 
     try:
-        return Decimal(str(value))
-    except (TypeError, ValueError, ArithmeticError):
+        number = Decimal(str(value))
+    except (TypeError, ValueError, ArithmeticError, InvalidOperation):
         return None
+
+    if not number.is_finite():
+        return None
+
+    return number
 
 
 def assess_climate_screening_lifecycle(
@@ -39,10 +44,9 @@ def assess_climate_screening_lifecycle(
 ) -> ClimateScreeningLifecycleStatus:
     """Check whether the latest screening matches current collateral location.
 
-    This function does not apply an age-based expiry policy. A screening
-    is considered necessary when no previous screening exists, when the
-    collateral has no usable coordinates, or when its coordinates differ
-    from those stored with the latest screening.
+    No age-based expiry policy is applied. A new screening is needed when
+    no previous screening exists, coordinates are unavailable, or the
+    current coordinates differ from the stored screening coordinates.
     """
 
     current_latitude = _as_decimal(
