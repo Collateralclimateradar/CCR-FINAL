@@ -7,10 +7,9 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
-from sqlalchemy import create_engine
 
 import ccr.models  # noqa: F401
 from ccr.core.security import hash_password
@@ -77,10 +76,7 @@ def create_user(client, organization_id):
 
     response = client.post(
         "/api/v1/auth/login",
-        json={
-            "email": email,
-            "password": password,
-        },
+        json={"email": email, "password": password},
     )
     assert response.status_code == 200, response.text
 
@@ -173,8 +169,7 @@ def create_saved_screening(
 def test_status_requires_authentication(status_client):
     organization_id = create_bank(status_client)
     collateral_id = create_collateral(
-        status_client,
-        organization_id,
+        status_client, organization_id
     )
 
     response = status_client.get(
@@ -190,8 +185,7 @@ def test_status_without_previous_screening_requires_screening(
     organization_id = create_bank(status_client)
     headers = create_user(status_client, organization_id)
     collateral_id = create_collateral(
-        status_client,
-        organization_id,
+        status_client, organization_id
     )
 
     response = status_client.get(
@@ -200,7 +194,6 @@ def test_status_without_previous_screening_requires_screening(
     )
 
     assert response.status_code == 200, response.text
-
     data = response.json()
 
     assert data["collateral_id"] == collateral_id
@@ -220,14 +213,11 @@ def test_status_returns_latest_saved_results_without_provider_call(
     organization_id = create_bank(status_client)
     headers = create_user(status_client, organization_id)
     collateral_id = create_collateral(
-        status_client,
-        organization_id,
+        status_client, organization_id
     )
 
     screening_id = create_saved_screening(
-        status_client,
-        organization_id,
-        collateral_id,
+        status_client, organization_id, collateral_id
     )
 
     response = status_client.get(
@@ -236,7 +226,6 @@ def test_status_returns_latest_saved_results_without_provider_call(
     )
 
     assert response.status_code == 200, response.text
-
     data = response.json()
 
     assert data["has_screening"] is True
@@ -248,7 +237,6 @@ def test_status_returns_latest_saved_results_without_provider_call(
     assert data["last_screened_at"] is not None
 
     assert len(data["latest_results"]) == 1
-
     result = data["latest_results"][0]
 
     assert result["hazard"] == "flood"
@@ -293,7 +281,6 @@ def test_status_detects_changed_collateral_coordinates(status_client):
     )
 
     assert response.status_code == 200, response.text
-
     data = response.json()
 
     assert data["has_screening"] is True
@@ -311,13 +298,9 @@ def test_status_does_not_expose_another_banks_collateral(
 ):
     bank_a = create_bank(status_client, "Status Bank A")
     bank_b = create_bank(status_client, "Status Bank B")
-
     headers_a = create_user(status_client, bank_a)
 
-    collateral_b = create_collateral(
-        status_client,
-        bank_b,
-    )
+    collateral_b = create_collateral(status_client, bank_b)
 
     response = status_client.get(
         status_url(bank_b, collateral_b),
@@ -343,8 +326,7 @@ def test_status_archived_collateral_returns_404(status_client):
     organization_id = create_bank(status_client)
     headers = create_user(status_client, organization_id)
     collateral_id = create_collateral(
-        status_client,
-        organization_id,
+        status_client, organization_id
     )
 
     with Session(status_client.test_engine) as db:
