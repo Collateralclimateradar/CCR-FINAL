@@ -32,6 +32,9 @@ from ccr.services.climate_location_screening import (
     CollateralScreeningNotFoundError,
     screen_collateral_location,
 )
+from ccr.services.climate_screening_lifecycle import (
+    assess_climate_screening_lifecycle,
+)
 from ccr.services.thinkhazard_client import ThinkHazardClient
 from ccr.services.thinkhazard_provider import ThinkHazardProvider
 from ccr.services.uae_emirate_resolver import UAEEmirateResolver
@@ -124,6 +127,130 @@ class ClimateLocationScreeningHistoryRead(BaseModel):
     items: list[ClimateLocationScreeningHistoryItem]
 
 
+class ClimateLocationScreeningStatusRead(BaseModel):
+    """Current screening lifecycle status and latest saved results."""
+
+    collateral_id: uuid.UUID
+    has_screening: bool
+    location_available: bool
+    location_changed_since_last_screening: bool
+    needs_screening: bool
+    last_screened_at: datetime | None
+    last_screened_latitude: float | None
+    last_screened_longitude: float | None
+    assessment_notice: str
+    latest_results: list[ClimateHazardResultRead]
+
+
+def _read_hazard_result(
+    result: ClimateLocationHazardResult,
+) -> ClimateHazardResultRead:
+    """Convert a persisted hazard result into the API response model."""
+
+    return ClimateHazardResultRead(
+        hazard=result.hazard,
+        level=result.level,
+        source=result.source,
+        retrieved_at=result.retrieved_at,
+        latitude=float(result.latitude),
+        longitude=float(result.longitude),
+        raw_category=result.raw_category,
+        reference_url=result.reference_url,
+        assessment_scope=result.assessment_scope,
+        administrative_area=result.administrative_area,
+        administrative_level=result.administrative_level,
+    )
+
+
+@router.get(
+    "/{collateral_id}/climate-location-screening-status",
+    response_model=ClimateLocationScreeningStatusRead,
+)
+def get_climate_location_screening_status(
+    collateral_id: uuid.UUID,
+    org: Organization = Depends(
+        get_authorized_organization_or_404
+    ),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Return current screening status without calling the provider."""
+
+    collateral_statement = select(Collateral).where(
+        Collateral.id == collateral_id,
+        Collateral.organization_id == org.id,
+        Collateral.is_archived.is_(False),
+    )
+
+    collateral = db.execute(
+        collateral_statement
+    ).scalar_one_or_none()
+
+    if collateral is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Collateral not found.",
+        )
+
+    latest_screening_statement = (
+        select(ClimateLocationScreening)
+        .where(
+            ClimateLocationScreening.organization_id == org.id,
+            ClimateLocationScreening.collateral_id == collateral.id,
+        )
+        .order_by(
+            ClimateLocationScreening.screened_at.desc(),
+            ClimateLocationScreening.id.desc(),
+        )
+        .limit(1)
+    )
+
+    latest_screening = db.execute(
+        latest_screening_statement
+    ).scalar_one_or_none()
+
+    lifecycle = assess_climate_screening_lifecycle(
+        collateral=collateral,
+        latest_screening=latest_screening,
+    )
+
+    latest_results: list[ClimateHazardResultRead] = []
+
+    if latest_screening is not None:
+        results_statement = (
+            select(ClimateLocationHazardResult)
+            .where(
+                ClimateLocationHazardResult.organization_id == org.id,
+                ClimateLocationHazardResult.collateral_id
+                == collateral.id,
+                ClimateLocationHazardResult.screening_id
+                == latest_screening.id,
+            )
+            .order_by(ClimateLocationHazardResult.hazard.asc())
+        )
+
+        stored_results = db.scalars(results_statement).all()
+        latest_results = [
+            _read_hazard_result(result)
+            for result in stored_results
+        ]
+
+    return ClimateLocationScreeningStatusRead(
+        collateral_id=collateral.id,
+        has_screening=lifecycle.has_screening,
+        location_available=lifecycle.location_available,
+        location_changed_since_last_screening=(
+            lifecycle.location_changed_since_last_screening
+        ),
+        needs_screening=lifecycle.needs_screening,
+        last_screened_at=lifecycle.last_screened_at,
+        last_screened_latitude=lifecycle.last_screened_latitude,
+        last_screened_longitude=lifecycle.last_screened_longitude,
+        assessment_notice=ASSESSMENT_NOTICE,
+        latest_results=latest_results,
+    )
+
+
 @router.get(
     "/{collateral_id}/climate-location-screenings",
     response_model=ClimateLocationScreeningHistoryRead,
@@ -212,19 +339,7 @@ def get_climate_location_screening_history(
 
         for result in stored_results:
             results_by_screening[result.screening_id].append(
-                ClimateHazardResultRead(
-                    hazard=result.hazard,
-                    level=result.level,
-                    source=result.source,
-                    retrieved_at=result.retrieved_at,
-                    latitude=float(result.latitude),
-                    longitude=float(result.longitude),
-                    raw_category=result.raw_category,
-                    reference_url=result.reference_url,
-                    assessment_scope=result.assessment_scope,
-                    administrative_area=result.administrative_area,
-                    administrative_level=result.administrative_level,
-                )
+                _read_hazard_result(result)
             )
 
     items = [
