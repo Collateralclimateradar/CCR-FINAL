@@ -42,11 +42,14 @@ def screen_collateral_location(
     provider,
     hazards: tuple[ClimateHazard, ...] = DEFAULT_HAZARDS,
 ) -> list[ClimateHazardResult]:
-    """Retrieve provider classifications for an organization's collateral.
+    """Retrieve complete provider classifications for collateral.
 
     This service performs geographic screening only. It does not convert
     provider categories into numeric risk scores, estimate financial losses,
     persist assessments, or claim property-level hazard precision.
+
+    A screening is considered valid only when the provider returns exactly
+    one valid result for every requested hazard.
     """
 
     assess_location = getattr(provider, "assess_location", None)
@@ -62,6 +65,11 @@ def screen_collateral_location(
     ):
         raise ClimateDataValidationError(
             "hazards must be a tuple of ClimateHazard values."
+        )
+
+    if not hazards:
+        raise ClimateDataValidationError(
+            "At least one climate hazard must be requested."
         )
 
     if len(set(hazards)) != len(hazards):
@@ -117,5 +125,16 @@ def screen_collateral_location(
 
         returned_hazards.add(validated.hazard)
         validated_results.append(validated)
+
+    missing_hazards = set(hazards) - returned_hazards
+
+    if missing_hazards:
+        missing_names = ", ".join(
+            sorted(hazard.value for hazard in missing_hazards)
+        )
+        raise ClimateDataValidationError(
+            "Climate provider returned incomplete results. "
+            f"Missing hazards: {missing_names}."
+        )
 
     return validated_results
