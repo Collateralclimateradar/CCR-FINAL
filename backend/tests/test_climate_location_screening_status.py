@@ -119,6 +119,13 @@ def status_url(organization_id, collateral_id):
     )
 
 
+def collateral_url(organization_id, collateral_id):
+    return (
+        f"/api/v1/organizations/{organization_id}"
+        f"/collaterals/{collateral_id}"
+    )
+
+
 def create_saved_screening(
     client,
     organization_id,
@@ -289,6 +296,57 @@ def test_status_detects_changed_collateral_coordinates(status_client):
     assert data["needs_screening"] is True
 
     # The previous result remains available as historical context.
+    assert len(data["latest_results"]) == 1
+    assert data["latest_results"][0]["level"] == "high"
+
+
+def test_location_update_via_api_requires_new_screening(status_client):
+    organization_id = create_bank(status_client)
+    headers = create_user(status_client, organization_id)
+    collateral_id = create_collateral(
+        status_client,
+        organization_id,
+        latitude=Decimal("25.204800"),
+        longitude=Decimal("55.270800"),
+    )
+
+    create_saved_screening(
+        status_client,
+        organization_id,
+        collateral_id,
+        latitude=Decimal("25.204800"),
+        longitude=Decimal("55.270800"),
+    )
+
+    update_response = status_client.patch(
+        collateral_url(organization_id, collateral_id),
+        headers=headers,
+        json={
+            "latitude": 25.300000,
+            "longitude": 55.400000,
+        },
+    )
+
+    assert update_response.status_code == 200, update_response.text
+    updated = update_response.json()
+
+    assert updated["latitude"] == 25.3
+    assert updated["longitude"] == 55.4
+
+    status_response = status_client.get(
+        status_url(organization_id, collateral_id),
+        headers=headers,
+    )
+
+    assert status_response.status_code == 200, status_response.text
+    data = status_response.json()
+
+    assert data["has_screening"] is True
+    assert data["location_available"] is True
+    assert data["location_changed_since_last_screening"] is True
+    assert data["needs_screening"] is True
+
+    # The previous screening remains stored as historical context.
     assert len(data["latest_results"]) == 1
     assert data["latest_results"][0]["level"] == "high"
 
