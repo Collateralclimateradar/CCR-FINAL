@@ -2,6 +2,7 @@
 """Run a geographic climate screening for one bank collateral."""
 
 import uuid
+from math import isclose
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +12,7 @@ from ccr.services.climate_data_provider import (
     ClimateDataValidationError,
     ClimateHazard,
     ClimateHazardResult,
+    validate_coordinates,
     validate_provider_result,
 )
 
@@ -20,6 +22,9 @@ DEFAULT_HAZARDS = (
     ClimateHazard.COASTAL,
     ClimateHazard.EXTREME_HEAT,
 )
+
+# Allows minor coordinate rounding by external providers.
+COORDINATE_TOLERANCE = 0.000001
 
 
 class CollateralScreeningError(ValueError):
@@ -49,7 +54,8 @@ def screen_collateral_location(
     persist assessments, or claim property-level hazard precision.
 
     A screening is considered valid only when the provider returns exactly
-    one valid result for every requested hazard.
+    one valid result for every requested hazard and every result refers
+    to the requested collateral coordinates.
     """
 
     assess_location = getattr(provider, "assess_location", None)
@@ -96,9 +102,14 @@ def screen_collateral_location(
             "before climate screening."
         )
 
+    expected_latitude, expected_longitude = validate_coordinates(
+        collateral.latitude,
+        collateral.longitude,
+    )
+
     results = assess_location(
-        latitude=float(collateral.latitude),
-        longitude=float(collateral.longitude),
+        latitude=expected_latitude,
+        longitude=expected_longitude,
         hazards=hazards,
     )
 
@@ -121,6 +132,32 @@ def screen_collateral_location(
         if validated.hazard in returned_hazards:
             raise ClimateDataValidationError(
                 "Climate provider returned a duplicate hazard."
+            )
+
+        result_latitude, result_longitude = validate_coordinates(
+            validated.latitude,
+            validated.longitude,
+        )
+
+        coordinates_match = (
+            isclose(
+                result_latitude,
+                expected_latitude,
+                rel_tol=0.0,
+                abs_tol=COORDINATE_TOLERANCE,
+            )
+            and isclose(
+                result_longitude,
+                expected_longitude,
+                rel_tol=0.0,
+                abs_tol=COORDINATE_TOLERANCE,
+            )
+        )
+
+        if not coordinates_match:
+            raise ClimateDataValidationError(
+                "Climate provider result coordinates do not match "
+                "the collateral location."
             )
 
         returned_hazards.add(validated.hazard)
