@@ -2,14 +2,14 @@
 """Tests for climate provider failures at the screening API boundary."""
 
 import uuid
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
-from sqlalchemy import create_engine
 
 from ccr.api.v1.climate_location_screening import (
     get_climate_data_provider,
@@ -29,21 +29,29 @@ from ccr.models import (
 from ccr.services.climate_data_provider import (
     ClimateDataUnavailableError,
     ClimateDataValidationError,
+    ClimateHazard,
+    ClimateHazardResult,
+    HazardLevel,
 )
 
 
 class FailingClimateProvider:
-    """Provider double that raises a configured failure."""
+    """Provider double that can raise errors or return test results."""
 
     name = "failing-test-provider"
 
-    def __init__(self, error):
+    def __init__(self, error=None):
         self.error = error
+        self.results = None
         self.calls = 0
 
     def assess_location(self, *, latitude, longitude, hazards):
         self.calls += 1
-        raise self.error
+
+        if self.error is not None:
+            raise self.error
+
+        return self.results
 
 
 @pytest.fixture
@@ -140,6 +148,47 @@ def create_screening_context(client):
     return organization_id, collateral_id, headers, url
 
 
+def assert_no_screening_data_saved(
+    client,
+    organization_id,
+    collateral_id,
+):
+    """Ensure a failed screening leaves no persisted records."""
+
+    with Session(client.test_engine) as db:
+        screenings = db.scalars(
+            select(ClimateLocationScreening).where(
+                ClimateLocationScreening.organization_id
+                == uuid.UUID(organization_id),
+                ClimateLocationScreening.collateral_id
+                == uuid.UUID(collateral_id),
+            )
+        ).all()
+
+        results = db.scalars(
+            select(ClimateLocationHazardResult).where(
+                ClimateLocationHazardResult.organization_id
+                == uuid.UUID(organization_id),
+                ClimateLocationHazardResult.collateral_id
+                == uuid.UUID(collateral_id),
+            )
+        ).all()
+
+        audit_events = db.scalars(
+            select(AuditLog).where(
+                AuditLog.organization_id
+                == uuid.UUID(organization_id),
+                AuditLog.action
+                == "collateral.climate_location_screened",
+                AuditLog.entity_id == uuid.UUID(collateral_id),
+            )
+        ).all()
+
+        assert screenings == []
+        assert results == []
+        assert audit_events == []
+
+
 @pytest.mark.parametrize(
     ("provider_error", "expected_status"),
     [
@@ -188,35 +237,76 @@ def test_provider_failures_return_safe_http_errors_without_persistence(
 
     assert client.test_provider.calls == 1
 
-    with Session(client.test_engine) as db:
-        screenings = db.scalars(
-            select(ClimateLocationScreening).where(
-                ClimateLocationScreening.organization_id
-                == uuid.UUID(organization_id),
-                ClimateLocationScreening.collateral_id
-                == uuid.UUID(collateral_id),
-            )
-        ).all()
+    assert_no_screening_data_saved(
+        client,
+        organization_id,
+        collateral_id,
+    )
 
-        results = db.scalars(
-            select(ClimateLocationHazardResult).where(
-                ClimateLocationHazardResult.organization_id
-                == uuid.UUID(organization_id),
-                ClimateLocationHazardResult.collateral_id
-                == uuid.UUID(collateral_id),
-            )
-        ).all()
 
-        audit_events = db.scalars(
-            select(AuditLog).where(
-                AuditLog.organization_id
-                == uuid.UUID(organization_id),
-                AuditLog.action
-                == "collateral.climate_location_screened",
-                AuditLog.entity_id == uuid.UUID(collateral_id),
-            )
-        ).all()
+@pytest.mark.parametrize(
+    "invalid_result_kind",
+    [
+        "mismatched_coordinates",
+        "future_timestamp",
+    ],
+)
+def test_invalid_provider_results_are_rejected_without_persistence(
+    failing_screening_client,
+    invalid_result_kind,
+):
+    client = failing_screening_client
+    client.test_provider.error = None
 
-        assert screenings == []
-        assert results == []
-        assert audit_events == []
+    latitude = 25.2048
+    longitude = 55.2708
+
+    result_latitude = latitude
+    result_longitude = longitude
+    retrieved_at = datetime.now(timezone.utc)
+
+    if invalid_result_kind == "mismatched_coordinates":
+        result_latitude = 25.3000
+    elif invalid_result_kind == "future_timestamp":
+        retrieved_at = (
+            datetime.now(timezone.utc) + timedelta(hours=1)
+        )
+
+    client.test_provider.results = [
+        ClimateHazardResult(
+            source=client.test_provider.name,
+            hazard=ClimateHazard.FLOOD,
+            level=HazardLevel.HIGH,
+            retrieved_at=retrieved_at,
+            latitude=result_latitude,
+            longitude=result_longitude,
+            raw_category="High",
+            reference_url="https://example.com/climate-source",
+            assessment_scope="administrative_area",
+            administrative_area="Dubai",
+            administrative_level="admin1",
+        )
+    ]
+
+    organization_id, collateral_id, headers, url = (
+        create_screening_context(client)
+    )
+
+    response = client.post(
+        url,
+        headers=headers,
+        json={"hazards": ["flood"]},
+    )
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == (
+        "The climate data provider returned invalid data."
+    )
+
+    assert client.test_provider.calls == 1
+
+    assert_no_screening_data_saved(
+        client,
+        organization_id,
+        collateral_id,
+    )
