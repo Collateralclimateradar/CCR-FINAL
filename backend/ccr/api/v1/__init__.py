@@ -23,8 +23,11 @@ api_router.include_router(audit_router)
 api_router.include_router(climate_assessments_router)
 api_router.include_router(climate_location_screening_router)
 
-# DEVELOPMENT ONLY: no login exists yet for these routes.
-# main.py enables them only when development routes are explicitly enabled.
+# Collateral routes enforce organization-level authorization
+# and role-based access control in their own dependencies.
+api_router.include_router(collaterals_router)
+
+# DEVELOPMENT ONLY: organization creation has no production
+# onboarding flow yet. Keep it disabled in production.
 dev_router = APIRouter()
 dev_router.include_router(organizations_router)
-dev_router.include_router(collaterals_router)
