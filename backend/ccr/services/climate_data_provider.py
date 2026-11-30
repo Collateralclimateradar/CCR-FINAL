@@ -6,10 +6,14 @@ It does not fetch external data or generate synthetic risk scores.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from math import isfinite
 from typing import Protocol
+
+
+# Allows limited clock differences between CCR and external providers.
+MAX_FUTURE_CLOCK_SKEW = timedelta(minutes=5)
 
 
 class ClimateHazard(str, Enum):
@@ -134,6 +138,24 @@ def validate_provider_result(
     if not isinstance(result.retrieved_at, datetime):
         raise ClimateDataValidationError(
             "retrieved_at must be a datetime."
+        )
+
+    if (
+        result.retrieved_at.tzinfo is None
+        or result.retrieved_at.utcoffset() is None
+    ):
+        raise ClimateDataValidationError(
+            "retrieved_at must include timezone information."
+        )
+
+    retrieved_at_utc = result.retrieved_at.astimezone(timezone.utc)
+    latest_allowed_time = (
+        datetime.now(timezone.utc) + MAX_FUTURE_CLOCK_SKEW
+    )
+
+    if retrieved_at_utc > latest_allowed_time:
+        raise ClimateDataValidationError(
+            "Provider result timestamp is in the future."
         )
 
     validate_coordinates(result.latitude, result.longitude)
