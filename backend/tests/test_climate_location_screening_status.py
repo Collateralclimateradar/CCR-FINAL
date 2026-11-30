@@ -330,8 +330,9 @@ def test_location_update_via_api_requires_new_screening(status_client):
     assert update_response.status_code == 200, update_response.text
     updated = update_response.json()
 
-    assert updated["latitude"] == 25.3
-    assert updated["longitude"] == 55.4
+    # Decimal coordinates are serialized as strings in the API response.
+    assert updated["latitude"] == "25.300000"
+    assert updated["longitude"] == "55.400000"
 
     status_response = status_client.get(
         status_url(organization_id, collateral_id),
