@@ -10,6 +10,7 @@ from ccr.models.climate_location_hazard_result import (
     ClimateLocationHazardResult,
 )
 from ccr.models.climate_risk_assessment import ClimateRiskAssessment
+from ccr.models.loan import Loan
 from ccr.models.organization import Organization
 from ccr.models.user import User, UserRole
 from ccr.models.valuation import Valuation
@@ -20,6 +21,7 @@ __all__ = [
     "ClimateLocationScreening",
     "ClimateRiskAssessment",
     "Collateral",
+    "Loan",
     "Organization",
     "User",
     "UserRole",
