@@ -1,3 +1,4 @@
+
 name: Backend tests
 
 on:
@@ -28,8 +29,10 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+
     env:
       CI_DATABASE_URL: postgresql+psycopg://ci_user:ci_only_password@localhost:5432/ci_db
+
     steps:
       - uses: actions/checkout@v4
 
@@ -47,6 +50,176 @@ jobs:
         env:
           DATABASE_URL: ${{ env.CI_DATABASE_URL }}
         run: alembic upgrade head
+
+      - name: Verify append-only protection on real PostgreSQL
+        env:
+          DATABASE_URL: ${{ env.CI_DATABASE_URL }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timezone
+
+          from sqlalchemy import create_engine, text
+          from sqlalchemy.exc import DBAPIError
+
+          engine = create_engine(__import__("os").environ["DATABASE_URL"])
+
+          organization_id = "00000000-0000-0000-0000-000000000001"
+          collateral_id = "00000000-0000-0000-0000-000000000002"
+          screening_id = "00000000-0000-0000-0000-000000000003"
+          result_id = "00000000-0000-0000-0000-000000000004"
+
+          now = datetime.now(timezone.utc)
+
+          with engine.begin() as connection:
+              connection.execute(
+                  text("""
+                      INSERT INTO organizations
+                      (id, name, is_active, created_at, updated_at)
+                      VALUES
+                      (:id, :name, TRUE, :created_at, :updated_at)
+                  """),
+                  {
+                      "id": organization_id,
+                      "name": "PostgreSQL Immutability Test",
+                      "created_at": now,
+                      "updated_at": now,
+                  },
+              )
+
+              connection.execute(
+                  text("""
+                      INSERT INTO collaterals
+                      (id, organization_id, external_ref, property_type,
+                       is_synthetic, created_at, updated_at)
+                      VALUES
+                      (:id, :organization_id, :external_ref, :property_type,
+                       TRUE, :created_at, :updated_at)
+                  """),
+                  {
+                      "id": collateral_id,
+                      "organization_id": organization_id,
+                      "external_ref": "PG-IMMUTABILITY-001",
+                      "property_type": "residential",
+                      "created_at": now,
+                      "updated_at": now,
+                  },
+              )
+
+              connection.execute(
+                  text("""
+                      INSERT INTO climate_location_screenings
+                      (id, organization_id, collateral_id, latitude,
+                       longitude, screened_at, retrieved_at, is_synthetic,
+                       created_at, updated_at)
+                      VALUES
+                      (:id, :organization_id, :collateral_id, 25.2048,
+                       55.2708, :now, :now, TRUE, :now, :now)
+                  """),
+                  {
+                      "id": screening_id,
+                      "organization_id": organization_id,
+                      "collateral_id": collateral_id,
+                      "now": now,
+                  },
+              )
+
+              connection.execute(
+                  text("""
+                      INSERT INTO climate_location_hazard_results
+                      (id, organization_id, collateral_id, screening_id,
+                       hazard, level, source, retrieved_at, latitude,
+                       longitude, assessment_scope, created_at, updated_at)
+                      VALUES
+                      (:id, :organization_id, :collateral_id, :screening_id,
+                       'flood', 'high', 'ci-test', :now, 25.2048,
+                       55.2708, 'administrative_area', :now, :now)
+                  """),
+                  {
+                      "id": result_id,
+                      "organization_id": organization_id,
+                      "collateral_id": collateral_id,
+                      "screening_id": screening_id,
+                      "now": now,
+                  },
+              )
+
+          def assert_rejected(statement, params, description):
+              with engine.connect() as connection:
+                  try:
+                      connection.execute(text(statement), params)
+                      connection.commit()
+                  except DBAPIError as exc:
+                      connection.rollback()
+                      if "append-only" not in str(exc.orig).lower():
+                          raise AssertionError(
+                              f"{description} failed for an unexpected reason: {exc}"
+                          ) from exc
+                  else:
+                      raise AssertionError(
+                          f"PostgreSQL did not block: {description}"
+                      )
+
+          assert_rejected(
+              """
+              UPDATE climate_location_screenings
+              SET latitude = 26.0
+              WHERE id = :id
+              """,
+              {"id": screening_id},
+              "screening UPDATE",
+          )
+
+          assert_rejected(
+              """
+              DELETE FROM climate_location_screenings
+              WHERE id = :id
+              """,
+              {"id": screening_id},
+              "screening DELETE",
+          )
+
+          assert_rejected(
+              """
+              UPDATE climate_location_hazard_results
+              SET level = 'low'
+              WHERE id = :id
+              """,
+              {"id": result_id},
+              "hazard result UPDATE",
+          )
+
+          assert_rejected(
+              """
+              DELETE FROM climate_location_hazard_results
+              WHERE id = :id
+              """,
+              {"id": result_id},
+              "hazard result DELETE",
+          )
+
+          with engine.connect() as connection:
+              screening_count = connection.execute(
+                  text("""
+                      SELECT COUNT(*) FROM climate_location_screenings
+                      WHERE id = :id
+                  """),
+                  {"id": screening_id},
+              ).scalar_one()
+
+              result_count = connection.execute(
+                  text("""
+                      SELECT COUNT(*) FROM climate_location_hazard_results
+                      WHERE id = :id
+                  """),
+                  {"id": result_id},
+              ).scalar_one()
+
+              assert screening_count == 1
+              assert result_count == 1
+
+          engine.dispose()
+          print("PostgreSQL append-only protection verified successfully.")
+          PY
 
       - name: Health check against real PostgreSQL
         env:
