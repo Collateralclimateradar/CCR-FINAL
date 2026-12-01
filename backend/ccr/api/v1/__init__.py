@@ -13,6 +13,9 @@ from ccr.api.v1.climate_location_screening import (
 )
 from ccr.api.v1.collaterals import router as collaterals_router
 from ccr.api.v1.health import router as health_router
+from ccr.api.v1.loan_collateral_allocations import (
+    router as loan_collateral_allocations_router,
+)
 from ccr.api.v1.organizations import router as organizations_router
 
 # Always available.
@@ -22,10 +25,8 @@ api_router.include_router(auth_router)
 api_router.include_router(audit_router)
 api_router.include_router(climate_assessments_router)
 api_router.include_router(climate_location_screening_router)
-
-# Collateral routes enforce organization-level authorization
-# and role-based access control in their own dependencies.
 api_router.include_router(collaterals_router)
+api_router.include_router(loan_collateral_allocations_router)
 
 # DEVELOPMENT ONLY: organization creation has no production
 # onboarding flow yet. Keep it disabled in production.
