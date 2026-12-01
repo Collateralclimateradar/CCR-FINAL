@@ -1,3 +1,4 @@
+
 """Data-quality edge-case tests for collateral CSV validation."""
 
 import pytest
@@ -185,3 +186,65 @@ def test_headers_with_surrounding_whitespace_are_normalized():
     assert result.preview.valid_rows == 1
     assert result.preview.invalid_rows == 0
     assert result.valid_records[0]["external_ref"] == "COL-HEADER-001"
+
+
+def test_missing_coordinates_are_warning_not_error():
+    content = csv_bytes(
+        "external_ref,property_type,is_synthetic\n"
+        "COL-NO-LOCATION-001,villa,true\n"
+    )
+
+    result = validate_collateral_csv(content)
+
+    assert result.preview.total_rows == 1
+    assert result.preview.valid_rows == 1
+    assert result.preview.invalid_rows == 0
+    assert len(result.valid_records) == 1
+
+    row = result.preview.rows[0]
+
+    assert row.is_valid is True
+    assert len(row.issues) == 1
+    assert row.issues[0].code == "MISSING_COORDINATES"
+    assert row.issues[0].severity == "warning"
+    assert row.issues[0].field == "latitude"
+
+
+def test_missing_coordinates_warning_does_not_block_other_valid_rows():
+    content = csv_bytes(
+        "external_ref,property_type,is_synthetic,latitude,longitude\n"
+        "COL-WITH-LOCATION,villa,true,25.2,55.3\n"
+        "COL-WITHOUT-LOCATION,apartment,false,,\n"
+    )
+
+    result = validate_collateral_csv(content)
+
+    assert result.preview.total_rows == 2
+    assert result.preview.valid_rows == 2
+    assert result.preview.invalid_rows == 0
+    assert len(result.valid_records) == 2
+
+    warning_rows = [
+        row
+        for row in result.preview.rows
+        if any(
+            issue.code == "MISSING_COORDINATES"
+            for issue in row.issues
+        )
+    ]
+
+    assert len(warning_rows) == 1
+    assert warning_rows[0].external_ref == "COL-WITHOUT-LOCATION"
+    assert warning_rows[0].is_valid is True
+
+
+def test_missing_coordinates_warning_is_not_added_when_coordinates_exist():
+    content = csv_bytes(
+        "external_ref,property_type,is_synthetic,latitude,longitude\n"
+        "COL-HAS-LOCATION,villa,true,25.2,55.3\n"
+    )
+
+    result = validate_collateral_csv(content)
+
+    assert result.preview.valid_rows == 1
+    assert result.preview.rows[0].issues == []
