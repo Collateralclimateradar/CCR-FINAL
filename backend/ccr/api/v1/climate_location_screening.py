@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ccr.api.auth_deps import get_current_user
+from ccr.api.auth_deps import get_current_user, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import (
@@ -18,6 +18,7 @@ from ccr.models import (
     Collateral,
     Organization,
     User,
+    UserRole,
 )
 from ccr.services.audit import record_audit_event
 from ccr.services.climate_data_provider import (
@@ -378,7 +379,9 @@ def screen_collateral_climate_location(
         get_authorized_organization_or_404
     ),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(
+        require_roles(UserRole.ADMIN, UserRole.ANALYST)
+    ),
     provider: ThinkHazardProvider = Depends(
         get_climate_data_provider
     ),
