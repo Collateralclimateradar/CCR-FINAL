@@ -72,6 +72,24 @@ def _add_issue(
     )
 
 
+def _add_warning(
+    issues: list[ImportIssue],
+    row_number: int,
+    code: str,
+    message: str,
+    field: str | None = None,
+) -> None:
+    issues.append(
+        ImportIssue(
+            row_number=row_number,
+            field=field,
+            code=code,
+            message=message,
+            severity="warning",
+        )
+    )
+
+
 def _normalize_row(
     row: dict[str, Any],
 ) -> dict[str, Any]:
@@ -233,7 +251,29 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
                         field,
                     )
 
-            is_valid = not row_issues and validated_data is not None
+            # Missing coordinates do not invalidate the collateral record,
+            # but they prevent location-based climate screening.
+            if (
+                validated_data is not None
+                and validated_data.get("latitude") is None
+                and validated_data.get("longitude") is None
+            ):
+                _add_warning(
+                    row_issues,
+                    row_number,
+                    "MISSING_COORDINATES",
+                    (
+                        "Coordinates are missing. This collateral can be "
+                        "imported, but climate location screening cannot "
+                        "be performed until coordinates are supplied."
+                    ),
+                    "latitude",
+                )
+
+            is_valid = not any(
+                issue.severity == "error"
+                for issue in row_issues
+            ) and validated_data is not None
 
             preview_rows.append(
                 CollateralImportRowPreview(
