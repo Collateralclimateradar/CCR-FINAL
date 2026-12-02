@@ -1,60 +1,37 @@
-"""Health check endpoint: GET /api/v1/health."""
-import logging
-from datetime import datetime, timezone
-from typing import Literal
+"""API version 1: collects all v1 routes."""
 
-from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from fastapi import APIRouter
 
-from ccr.core.config import get_settings
-from ccr.db.session import get_db
+from ccr.api.v1.audit import router as audit_router
+from ccr.api.v1.auth import router as auth_router
+from ccr.api.v1.climate_assessments import (
+    router as climate_assessments_router,
+)
+from ccr.api.v1.climate_location_screening import (
+    router as climate_location_screening_router,
+)
+from ccr.api.v1.collateral_climate_exposure import (
+    router as collateral_climate_exposure_router,
+)
+from ccr.api.v1.collaterals import router as collaterals_router
+from ccr.api.v1.health import router as health_router
+from ccr.api.v1.loan_collateral_allocations import (
+    router as loan_collateral_allocations_router,
+)
+from ccr.api.v1.organizations import router as organizations_router
 
-logger = logging.getLogger(__name__)
-router = APIRouter(tags=["health"])
+# Always available.
+api_router = APIRouter()
+api_router.include_router(health_router)
+api_router.include_router(auth_router)
+api_router.include_router(audit_router)
+api_router.include_router(climate_assessments_router)
+api_router.include_router(climate_location_screening_router)
+api_router.include_router(collaterals_router)
+api_router.include_router(loan_collateral_allocations_router)
+api_router.include_router(collateral_climate_exposure_router)
 
-
-class AppInfo(BaseModel):
-    name: str
-    version: str
-    environment: str
-
-
-class DatabaseInfo(BaseModel):
-    status: Literal["up", "down"]
-
-
-class HealthResponse(BaseModel):
-    status: Literal["healthy", "unhealthy"]
-    app: AppInfo
-    database: DatabaseInfo
-    timestamp: datetime
-
-
-def check_database(db: Session) -> bool:
-    """Really talk to the database. Returns False if it cannot answer."""
-    try:
-        db.execute(text("SELECT 1"))
-        return True
-    except Exception:  # any failure means the database is not usable
-        logger.exception("Database health check failed")
-        return False
-
-
-@router.get("/health", response_model=HealthResponse)
-def health(response: Response, db: Session = Depends(get_db)) -> HealthResponse:
-    settings = get_settings()
-    db_up = check_database(db)
-    if not db_up:
-        response.status_code = 503  # service unavailable
-    return HealthResponse(
-        status="healthy" if db_up else "unhealthy",
-        app=AppInfo(
-            name=settings.app_name,
-            version=settings.app_version,
-            environment=settings.environment,
-        ),
-        database=DatabaseInfo(status="up" if db_up else "down"),
-        timestamp=datetime.now(timezone.utc),
-    )
+# DEVELOPMENT ONLY: organization creation has no production
+# onboarding flow yet. Keep it disabled in production.
+dev_router = APIRouter()
+dev_router.include_router(organizations_router)
