@@ -75,10 +75,30 @@ def test_client_rejects_invalid_base_url(base_url):
         ThinkHazardClient(base_url=base_url)
 
 
-@pytest.mark.parametrize("timeout", [0, -1, True, "15", None])
+@pytest.mark.parametrize(
+    "timeout",
+    [
+        0,
+        -1,
+        True,
+        "15",
+        None,
+        float("inf"),
+        float("-inf"),
+        float("nan"),
+        10**10000,
+    ],
+)
 def test_client_rejects_invalid_timeout(timeout):
     with pytest.raises(ValueError, match="timeout"):
         ThinkHazardClient(timeout=timeout)
+
+
+@pytest.mark.parametrize("timeout", [0.1, 1, 15, 30.5])
+def test_client_accepts_positive_finite_timeout(timeout):
+    client = ThinkHazardClient(timeout=timeout)
+
+    assert client.timeout == float(timeout)
 
 
 @pytest.mark.parametrize(
