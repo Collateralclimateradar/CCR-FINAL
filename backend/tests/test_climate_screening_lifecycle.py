@@ -17,16 +17,20 @@ SCREENED_AT = datetime(
 )
 
 
-def make_collateral(latitude=Decimal("25.204800"),
-                    longitude=Decimal("55.270800")):
+def make_collateral(
+    latitude=Decimal("25.204800"),
+    longitude=Decimal("55.270800"),
+):
     return SimpleNamespace(
         latitude=latitude,
         longitude=longitude,
     )
 
 
-def make_screening(latitude=Decimal("25.204800"),
-                   longitude=Decimal("55.270800")):
+def make_screening(
+    latitude=Decimal("25.204800"),
+    longitude=Decimal("55.270800"),
+):
     return SimpleNamespace(
         latitude=latitude,
         longitude=longitude,
@@ -195,6 +199,62 @@ def test_invalid_stored_coordinates_require_rescreening(
 
     assert result.location_changed_since_last_screening is True
     assert result.needs_screening is True
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude"),
+    [
+        (Decimal("90.000001"), Decimal("55.270800")),
+        (Decimal("-90.000001"), Decimal("55.270800")),
+        (Decimal("25.204800"), Decimal("180.000001")),
+        (Decimal("25.204800"), Decimal("-180.000001")),
+    ],
+)
+def test_out_of_range_current_coordinates_are_unavailable(
+    latitude,
+    longitude,
+):
+    result = assess_climate_screening_lifecycle(
+        collateral=make_collateral(latitude, longitude),
+        latest_screening=make_screening(),
+    )
+
+    assert result.location_available is False
+    assert result.location_changed_since_last_screening is True
+    assert result.needs_screening is True
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude"),
+    [
+        (Decimal("91"), Decimal("55.270800")),
+        (Decimal("-91"), Decimal("55.270800")),
+        (Decimal("25.204800"), Decimal("181")),
+        (Decimal("25.204800"), Decimal("-181")),
+    ],
+)
+def test_out_of_range_stored_coordinates_require_rescreening(
+    latitude,
+    longitude,
+):
+    result = assess_climate_screening_lifecycle(
+        collateral=make_collateral(),
+        latest_screening=make_screening(latitude, longitude),
+    )
+
+    assert result.location_changed_since_last_screening is True
+    assert result.needs_screening is True
+
+
+def test_valid_geographic_boundaries_are_accepted():
+    result = assess_climate_screening_lifecycle(
+        collateral=make_collateral(90, 180),
+        latest_screening=make_screening(90, 180),
+    )
+
+    assert result.location_available is True
+    assert result.location_changed_since_last_screening is False
+    assert result.needs_screening is False
 
 
 def test_screening_age_alone_does_not_trigger_rescreening():
