@@ -1,5 +1,14 @@
 
-"""Normalize ThinkHazard classifications into CCR climate results."""
+"""Normalize ThinkHazard classifications into CCR climate results.
+
+Data provenance:
+- source identifies the external provider.
+- retrieved_at records when CCR retrieved the response.
+- retrieved_at does not represent the provider's publication
+  date or the date when its underlying hazard data was updated.
+- ThinkHazard classifications are administrative-area screening
+  information, not parcel-level engineering assessments.
+"""
 
 import re
 from datetime import datetime, timezone
@@ -81,6 +90,9 @@ def normalize_thinkhazard_results(
 
     ThinkHazard classifications are administrative-area screening results.
     Missing requested hazards are represented as UNKNOWN, never as no risk.
+
+    retrieved_at records the time CCR received the provider response.
+    It must not be interpreted as the publication or source-data update date.
     """
 
     code = _validate_division_code(division_code)
@@ -95,6 +107,7 @@ def normalize_thinkhazard_results(
             "ThinkHazard payload must be a list."
         )
 
+    # This is the retrieval timestamp, not the provider's data publication date.
     if retrieved_at is None:
         retrieved_at = datetime.now(timezone.utc)
 
