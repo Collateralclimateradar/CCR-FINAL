@@ -240,6 +240,25 @@ def test_climate_location_screening_requires_authentication(
     assert climate_location_client.test_provider.calls == []
 
 
+def test_duplicate_hazards_are_rejected_as_client_error(
+    climate_location_client,
+):
+    organization_id = create_bank(climate_location_client)
+    headers = create_user(climate_location_client, organization_id)
+    collateral_id = create_collateral(
+        climate_location_client, organization_id
+    )
+
+    response = climate_location_client.post(
+        screening_url(organization_id, collateral_id),
+        headers=headers,
+        json={"hazards": ["flood", "flood"]},
+    )
+
+    assert response.status_code == 422
+    assert climate_location_client.test_provider.calls == []
+
+
 def test_user_cannot_screen_another_banks_collateral(
     climate_location_client,
 ):
@@ -287,6 +306,69 @@ def test_user_cannot_screen_another_banks_collateral(
 
         assert screenings == []
         assert hazard_results == []
+
+
+def test_location_change_during_provider_call_is_rejected(
+    climate_location_client,
+    monkeypatch,
+):
+    import ccr.api.v1.climate_location_screening as screening_api
+    from ccr.services.climate_location_screening import (
+        screen_collateral_location as original_screen,
+    )
+
+    organization_id = create_bank(climate_location_client)
+    headers = create_user(climate_location_client, organization_id)
+    collateral_id = create_collateral(
+        climate_location_client, organization_id
+    )
+
+    def move_collateral_after_provider_returns(
+        db,
+        *,
+        organization_id,
+        collateral_id,
+        provider,
+        hazards,
+    ):
+        results = original_screen(
+            db,
+            organization_id=organization_id,
+            collateral_id=collateral_id,
+            provider=provider,
+            hazards=hazards,
+        )
+        collateral = db.execute(
+            select(Collateral).where(
+                Collateral.id == uuid.UUID(collateral_id)
+            )
+        ).scalar_one()
+        collateral.latitude = Decimal("25.300000")
+        db.flush()
+        return results
+
+    monkeypatch.setattr(
+        screening_api,
+        "screen_collateral_location",
+        move_collateral_after_provider_returns,
+    )
+
+    response = climate_location_client.post(
+        screening_url(organization_id, collateral_id),
+        headers=headers,
+        json={"hazards": ["flood"]},
+    )
+
+    assert response.status_code == 409
+    assert "location changed" in response.json()["detail"].lower()
+
+    with Session(climate_location_client.test_engine) as db:
+        assert db.scalars(
+            select(ClimateLocationScreening)
+        ).all() == []
+        assert db.scalars(
+            select(ClimateLocationHazardResult)
+        ).all() == []
 
 
 def test_authenticated_user_can_screen_own_collateral_and_persist_results(
