@@ -1,11 +1,41 @@
+
 """Health check endpoint."""
 
-from fastapi import APIRouter
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from ccr.core.config import get_settings
+from ccr.db.session import get_db
 
 router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
-def health_check():
-    """Return API health status."""
-    return {"status": "ok"}
+def health_check(db: Session = Depends(get_db)):
+    """Check application and database availability."""
+    settings = get_settings()
+
+    try:
+        db.execute(text("SELECT 1"))
+
+        return {
+            "status": "healthy",
+            "database": {"status": "up"},
+            "app": {"name": settings.app_name},
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+        }
+
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "unhealthy",
+                "database": {"status": "down"},
+                "app": {"name": settings.app_name},
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            },
+        )
