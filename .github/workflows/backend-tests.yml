@@ -72,6 +72,7 @@ jobs:
           collateral_id = "00000000-0000-0000-0000-000000000002"
           screening_id = "00000000-0000-0000-0000-000000000003"
           result_id = "00000000-0000-0000-0000-000000000004"
+          audit_log_id = "00000000-0000-0000-0000-000000000005"
 
           now = datetime.now(timezone.utc)
 
@@ -148,6 +149,24 @@ jobs:
                   },
               )
 
+              connection.execute(
+                  text("""
+                      INSERT INTO audit_logs
+                      (id, organization_id, actor_user_id, action,
+                       entity_type, entity_id, before_data, after_data,
+                       created_at)
+                      VALUES
+                      (:id, :organization_id, NULL, 'ci_test',
+                       'collateral', :entity_id, NULL, NULL, :now)
+                  """),
+                  {
+                      "id": audit_log_id,
+                      "organization_id": organization_id,
+                      "entity_id": collateral_id,
+                      "now": now,
+                  },
+              )
+
           def assert_rejected(statement, params, description):
               with engine.connect() as connection:
                   try:
@@ -202,6 +221,25 @@ jobs:
               "hazard result DELETE",
           )
 
+          assert_rejected(
+              """
+              UPDATE audit_logs
+              SET action = 'modified'
+              WHERE id = :id
+              """,
+              {"id": audit_log_id},
+              "audit log UPDATE",
+          )
+
+          assert_rejected(
+              """
+              DELETE FROM audit_logs
+              WHERE id = :id
+              """,
+              {"id": audit_log_id},
+              "audit log DELETE",
+          )
+
           with engine.connect() as connection:
               screening_count = connection.execute(
                   text("""
@@ -219,8 +257,17 @@ jobs:
                   {"id": result_id},
               ).scalar_one()
 
+              audit_log_count = connection.execute(
+                  text("""
+                      SELECT COUNT(*) FROM audit_logs
+                      WHERE id = :id
+                  """),
+                  {"id": audit_log_id},
+              ).scalar_one()
+
               assert screening_count == 1
               assert result_count == 1
+              assert audit_log_count == 1
 
           engine.dispose()
           print("PostgreSQL append-only protection verified successfully.")
