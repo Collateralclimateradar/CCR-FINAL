@@ -1,3 +1,4 @@
+
 import pytest
 
 from ccr.services.collateral_import import (
@@ -147,6 +148,63 @@ def test_duplicate_external_refs_are_detected():
     } == {2, 3}
 
 
+def test_duplicate_ref_in_extra_values_row_rejects_both_rows():
+    content = csv_bytes(
+        "external_ref,property_type,is_synthetic\n"
+        "COL-001,villa,true,EXTRA\n"
+        "COL-001,apartment,true\n"
+    )
+
+    result = validate_collateral_csv(content)
+
+    assert result.preview.total_rows == 2
+    assert result.preview.valid_rows == 0
+    assert result.preview.invalid_rows == 2
+    assert result.valid_records == []
+
+    assert [
+        row.external_ref for row in result.preview.rows
+    ] == ["COL-001", "COL-001"]
+
+    extra_values_issues = [
+        issue
+        for issue in result.preview.issues
+        if issue.code == "EXTRA_VALUES"
+    ]
+    assert len(extra_values_issues) == 1
+    assert extra_values_issues[0].row_number == 2
+
+    duplicate_issues = [
+        issue
+        for issue in result.preview.issues
+        if issue.code == "DUPLICATE_EXTERNAL_REF"
+    ]
+    assert len(duplicate_issues) == 2
+    assert {
+        issue.row_number for issue in duplicate_issues
+    } == {2, 3}
+
+
+def test_unique_ref_in_extra_values_row_is_preserved_in_preview():
+    content = csv_bytes(
+        "external_ref,property_type,is_synthetic\n"
+        "COL-001,villa,true,EXTRA\n"
+        "COL-002,apartment,true\n"
+    )
+
+    result = validate_collateral_csv(content)
+
+    assert result.preview.total_rows == 2
+    assert result.preview.valid_rows == 1
+    assert result.preview.invalid_rows == 1
+    assert result.preview.rows[0].external_ref == "COL-001"
+    assert result.preview.rows[0].is_valid is False
+    assert result.preview.rows[1].external_ref == "COL-002"
+    assert result.preview.rows[1].is_valid is True
+    assert len(result.valid_records) == 1
+    assert result.valid_records[0]["external_ref"] == "COL-002"
+
+
 def test_invalid_coordinates_are_rejected():
     content = csv_bytes(
         "external_ref,property_type,is_synthetic,latitude,longitude\n"
@@ -181,6 +239,7 @@ def test_extra_values_in_row_are_rejected():
 
     assert result.preview.invalid_rows == 1
     assert result.valid_records == []
+    assert result.preview.rows[0].external_ref == "COL-001"
 
 
 def test_blank_rows_are_ignored():
