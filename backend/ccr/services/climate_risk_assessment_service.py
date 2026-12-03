@@ -2,7 +2,7 @@
 """Service for creating organization-scoped climate risk assessments."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -43,14 +43,23 @@ def create_climate_risk_assessment(
     The transaction is flushed but not committed by this service.
     """
 
-    if hazard_type not in SUPPORTED_HAZARDS:
+    if (
+        not isinstance(hazard_type, str)
+        or hazard_type not in SUPPORTED_HAZARDS
+    ):
         raise ValueError("Unsupported climate hazard type.")
 
-    if not isinstance(assessment_date, date):
-        raise ValueError("Assessment date must be a date.")
+    if (
+        not isinstance(assessment_date, date)
+        or isinstance(assessment_date, datetime)
+    ):
+        raise ValueError("Assessment date must be a date, not a datetime.")
 
-    if not model_version or not model_version.strip():
-        raise ValueError("Model version cannot be empty.")
+    if (
+        not isinstance(model_version, str)
+        or not model_version.strip()
+    ):
+        raise ValueError("Model version must be a non-empty string.")
 
     normalized_score = normalize_score(risk_score)
     risk_level = classify_risk(normalized_score)
