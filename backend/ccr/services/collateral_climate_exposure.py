@@ -38,6 +38,9 @@ ASSESSMENT_NOTICE = (
 )
 
 ELEVATED_RISK_LEVELS = frozenset({"high", "very_high"})
+REQUIRED_CLIMATE_HAZARDS = frozenset(
+    {"flood", "coastal", "extreme_heat"}
+)
 
 
 @dataclass(frozen=True)
@@ -287,9 +290,6 @@ def get_collateral_climate_exposure_report(
         if lifecycle.has_screening:
             screened_count += 1
 
-        if lifecycle.needs_screening:
-            needs_screening_count += 1
-
         collateral_allocations = tuple(
             allocations_by_collateral[collateral.id]
         )
@@ -319,6 +319,18 @@ def get_collateral_climate_exposure_report(
         collateral_hazards = tuple(
             hazards_by_collateral[collateral.id]
         )
+        available_hazards = {
+            hazard.hazard
+            for hazard in collateral_hazards
+        }
+        needs_climate_screening = (
+            lifecycle.needs_screening
+            or not REQUIRED_CLIMATE_HAZARDS.issubset(
+                available_hazards
+            )
+        )
+        if needs_climate_screening:
+            needs_screening_count += 1
 
         report_items.append(
             CollateralClimateExposure(
@@ -329,7 +341,7 @@ def get_collateral_climate_exposure_report(
                 city=collateral.city,
                 is_synthetic=bool(collateral.is_synthetic),
                 has_climate_screening=lifecycle.has_screening,
-                needs_climate_screening=lifecycle.needs_screening,
+                needs_climate_screening=needs_climate_screening,
                 location_available=lifecycle.location_available,
                 location_changed_since_screening=(
                     lifecycle.location_changed_since_last_screening
