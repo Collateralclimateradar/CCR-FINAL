@@ -3,9 +3,10 @@
 
 import uuid
 from datetime import datetime, timezone
+from math import isclose
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -49,6 +50,7 @@ ASSESSMENT_NOTICE = (
     "exposure, vulnerability, or expected financial impact."
 )
 
+COORDINATE_TOLERANCE = 0.000001
 
 router = APIRouter(
     prefix="/organizations/{organization_id}/collaterals",
@@ -58,7 +60,6 @@ router = APIRouter(
 
 def get_climate_data_provider() -> ThinkHazardProvider:
     """Build the UAE geographic screening provider."""
-
     return ThinkHazardProvider(
         client=ThinkHazardClient(),
         division_resolver=UAEEmirateResolver(),
@@ -73,7 +74,18 @@ class ClimateLocationScreeningRequest(BaseModel):
     hazards: list[ClimateHazard] = Field(
         default_factory=lambda: list(DEFAULT_HAZARDS),
         min_length=1,
+        max_length=len(DEFAULT_HAZARDS),
     )
+
+    @field_validator("hazards")
+    @classmethod
+    def reject_duplicate_hazards(
+        cls,
+        hazards: list[ClimateHazard],
+    ) -> list[ClimateHazard]:
+        if len(hazards) != len(set(hazards)):
+            raise ValueError("Duplicate hazards are not allowed.")
+        return hazards
 
 
 class ClimateHazardResultRead(BaseModel):
@@ -147,7 +159,6 @@ def _read_hazard_result(
     result: ClimateLocationHazardResult,
 ) -> ClimateHazardResultRead:
     """Convert a persisted hazard result into the API response model."""
-
     return ClimateHazardResultRead(
         hazard=result.hazard,
         level=result.level,
@@ -236,6 +247,18 @@ def get_climate_location_screening_status(
             for result in stored_results
         ]
 
+    required_hazards = {
+        hazard.value for hazard in DEFAULT_HAZARDS
+    }
+    available_hazards = {
+        result.hazard.value for result in latest_results
+    }
+
+    needs_screening = (
+        lifecycle.needs_screening
+        or not required_hazards.issubset(available_hazards)
+    )
+
     return ClimateLocationScreeningStatusRead(
         collateral_id=collateral.id,
         has_screening=lifecycle.has_screening,
@@ -243,7 +266,7 @@ def get_climate_location_screening_status(
         location_changed_since_last_screening=(
             lifecycle.location_changed_since_last_screening
         ),
-        needs_screening=lifecycle.needs_screening,
+        needs_screening=needs_screening,
         last_screened_at=lifecycle.last_screened_at,
         last_screened_latitude=lifecycle.last_screened_latitude,
         last_screened_longitude=lifecycle.last_screened_longitude,
@@ -310,14 +333,12 @@ def get_climate_location_screening_history(
     )
 
     screenings = db.scalars(screening_statement).all()
-
     screening_ids = [screening.id for screening in screenings]
 
     results_by_screening: dict[
         uuid.UUID, list[ClimateHazardResultRead]
     ] = {
-        screening_id: []
-        for screening_id in screening_ids
+        screening_id: [] for screening_id in screening_ids
     }
 
     if screening_ids:
@@ -431,6 +452,7 @@ def screen_collateral_climate_location(
         Collateral.organization_id == org.id,
         Collateral.is_archived.is_(False),
     )
+
     collateral = db.execute(
         collateral_statement
     ).scalar_one_or_none()
@@ -439,6 +461,38 @@ def screen_collateral_climate_location(
         raise HTTPException(
             status_code=404,
             detail="Collateral not found.",
+        )
+
+    # Verify that the current collateral coordinates still match
+    # the coordinates used to obtain every provider result.
+    if (
+        collateral.latitude is None
+        or collateral.longitude is None
+        or not results
+        or any(
+            not (
+                isclose(
+                    float(collateral.latitude),
+                    result.latitude,
+                    rel_tol=0.0,
+                    abs_tol=COORDINATE_TOLERANCE,
+                )
+                and isclose(
+                    float(collateral.longitude),
+                    result.longitude,
+                    rel_tol=0.0,
+                    abs_tol=COORDINATE_TOLERANCE,
+                )
+            )
+            for result in results
+        )
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Collateral location changed during screening. "
+                "Please retry the screening."
+            ),
         )
 
     retrieved_at = max(
