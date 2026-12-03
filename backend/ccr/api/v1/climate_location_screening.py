@@ -50,7 +50,6 @@ ASSESSMENT_NOTICE = (
     "exposure, vulnerability, or expected financial impact."
 )
 
-COORDINATE_TOLERANCE = 0.000001
 
 router = APIRouter(
     prefix="/organizations/{organization_id}/collaterals",
@@ -60,6 +59,7 @@ router = APIRouter(
 
 def get_climate_data_provider() -> ThinkHazardProvider:
     """Build the UAE geographic screening provider."""
+
     return ThinkHazardProvider(
         client=ThinkHazardClient(),
         division_resolver=UAEEmirateResolver(),
@@ -159,6 +159,7 @@ def _read_hazard_result(
     result: ClimateLocationHazardResult,
 ) -> ClimateHazardResultRead:
     """Convert a persisted hazard result into the API response model."""
+
     return ClimateHazardResultRead(
         hazard=result.hazard,
         level=result.level,
@@ -247,13 +248,11 @@ def get_climate_location_screening_status(
             for result in stored_results
         ]
 
-    required_hazards = {
-        hazard.value for hazard in DEFAULT_HAZARDS
-    }
+    required_hazards = {hazard.value for hazard in DEFAULT_HAZARDS}
     available_hazards = {
-        result.hazard.value for result in latest_results
+        result.hazard.value
+        for result in latest_results
     }
-
     needs_screening = (
         lifecycle.needs_screening
         or not required_hazards.issubset(available_hazards)
@@ -333,12 +332,14 @@ def get_climate_location_screening_history(
     )
 
     screenings = db.scalars(screening_statement).all()
+
     screening_ids = [screening.id for screening in screenings]
 
     results_by_screening: dict[
         uuid.UUID, list[ClimateHazardResultRead]
     ] = {
-        screening_id: [] for screening_id in screening_ids
+        screening_id: []
+        for screening_id in screening_ids
     }
 
     if screening_ids:
@@ -452,7 +453,6 @@ def screen_collateral_climate_location(
         Collateral.organization_id == org.id,
         Collateral.is_archived.is_(False),
     )
-
     collateral = db.execute(
         collateral_statement
     ).scalar_one_or_none()
@@ -463,8 +463,8 @@ def screen_collateral_climate_location(
             detail="Collateral not found.",
         )
 
-    # Verify that the current collateral coordinates still match
-    # the coordinates used to obtain every provider result.
+    # The provider call happens between two reads of the collateral. Reject
+    # the result if the location changed while the external request was running.
     if (
         collateral.latitude is None
         or collateral.longitude is None
@@ -475,13 +475,13 @@ def screen_collateral_climate_location(
                     float(collateral.latitude),
                     result.latitude,
                     rel_tol=0.0,
-                    abs_tol=COORDINATE_TOLERANCE,
+                    abs_tol=0.000001,
                 )
                 and isclose(
                     float(collateral.longitude),
                     result.longitude,
                     rel_tol=0.0,
-                    abs_tol=COORDINATE_TOLERANCE,
+                    abs_tol=0.000001,
                 )
             )
             for result in results
