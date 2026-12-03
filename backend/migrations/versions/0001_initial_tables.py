@@ -92,11 +92,6 @@ def upgrade() -> None:
             "external_ref",
             name="org_external_ref",
         ),
-        sa.UniqueConstraint(
-            "organization_id",
-            "id",
-            name="org_id_id",
-        ),
     )
 
     op.create_index(
