@@ -6,6 +6,7 @@ It does not calculate property-level risk or financial losses.
 """
 
 import json
+import math
 import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -51,13 +52,20 @@ class ThinkHazardClient:
             raise ValueError("base_url must be a valid HTTP or HTTPS URL.")
 
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
-            raise ValueError("timeout must be a positive number.")
+            raise ValueError("timeout must be a positive finite number.")
 
-        if timeout <= 0:
-            raise ValueError("timeout must be a positive number.")
+        try:
+            timeout_value = float(timeout)
+        except (OverflowError, ValueError):
+            raise ValueError(
+                "timeout must be a positive finite number."
+            ) from None
+
+        if not math.isfinite(timeout_value) or timeout_value <= 0:
+            raise ValueError("timeout must be a positive finite number.")
 
         self.base_url = base_url.rstrip("/")
-        self.timeout = float(timeout)
+        self.timeout = timeout_value
 
     @staticmethod
     def _validate_division_code(division_code: int | str) -> int | str:
