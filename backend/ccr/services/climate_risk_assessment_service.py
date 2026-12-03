@@ -37,7 +37,8 @@ def create_climate_risk_assessment(
 ) -> ClimateRiskAssessment:
     """Create an assessment after verifying collateral ownership.
 
-    The risk level is derived internally from the score.
+    Archived collateral is not eligible for new climate assessments.
+    Risk level is derived internally from the score.
     Synthetic status is inherited from the collateral.
     The transaction is flushed but not committed by this service.
     """
@@ -57,6 +58,7 @@ def create_climate_risk_assessment(
     statement = select(Collateral).where(
         Collateral.id == collateral_id,
         Collateral.organization_id == organization_id,
+        Collateral.is_archived.is_(False),
     )
 
     collateral = db.execute(statement).scalar_one_or_none()
