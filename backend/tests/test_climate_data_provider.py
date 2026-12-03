@@ -177,8 +177,46 @@ def test_validate_provider_result_rejects_invalid_coordinates(
         validate_provider_result(invalid)
 
 
-def test_validate_provider_result_rejects_non_string_reference_url(
-    valid_result,
+@pytest.mark.parametrize(
+    "reference_url",
+    [
+        "https://example.com/source",
+        "http://example.com/source",
+    ],
+)
+def test_validate_provider_result_accepts_valid_reference_urls(
+    valid_result, reference_url
+):
+    result = ClimateHazardResult(
+        source=valid_result.source,
+        hazard=valid_result.hazard,
+        level=valid_result.level,
+        retrieved_at=valid_result.retrieved_at,
+        latitude=valid_result.latitude,
+        longitude=valid_result.longitude,
+        reference_url=reference_url,
+    )
+
+    assert validate_provider_result(result) is result
+
+
+@pytest.mark.parametrize(
+    "reference_url",
+    [
+        123,
+        "",
+        "   ",
+        "example.com/source",
+        "/relative/path",
+        "ftp://example.com/source",
+        "https://",
+        "https://example.com:invalid/path",
+        "https://example.com:0/path",
+        "https://example.com/path with spaces",
+    ],
+)
+def test_validate_provider_result_rejects_invalid_reference_urls(
+    valid_result, reference_url
 ):
     invalid = ClimateHazardResult(
         source=valid_result.source,
@@ -187,10 +225,13 @@ def test_validate_provider_result_rejects_non_string_reference_url(
         retrieved_at=valid_result.retrieved_at,
         latitude=valid_result.latitude,
         longitude=valid_result.longitude,
-        reference_url=123,
+        reference_url=reference_url,
     )
 
-    with pytest.raises(ClimateDataValidationError, match="reference_url"):
+    with pytest.raises(
+        ClimateDataValidationError,
+        match="reference_url",
+    ):
         validate_provider_result(invalid)
 
 
@@ -204,6 +245,7 @@ def test_validate_provider_result_allows_missing_reference_url(
         retrieved_at=valid_result.retrieved_at,
         latitude=valid_result.latitude,
         longitude=valid_result.longitude,
+        reference_url=None,
     )
 
     assert validate_provider_result(result) is result
