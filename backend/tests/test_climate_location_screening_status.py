@@ -238,7 +238,7 @@ def test_status_returns_latest_saved_results_without_provider_call(
     assert data["has_screening"] is True
     assert data["location_available"] is True
     assert data["location_changed_since_last_screening"] is False
-    assert data["needs_screening"] is False
+    assert data["needs_screening"] is True
     assert data["last_screened_latitude"] == 25.2048
     assert data["last_screened_longitude"] == 55.2708
     assert data["last_screened_at"] is not None
@@ -262,6 +262,59 @@ def test_status_returns_latest_saved_results_without_provider_call(
         ).scalar_one()
 
         assert saved.collateral_id == uuid.UUID(collateral_id)
+
+
+def test_status_is_complete_only_when_all_required_hazards_exist(
+    status_client,
+):
+    organization_id = create_bank(status_client)
+    headers = create_user(status_client, organization_id)
+    collateral_id = create_collateral(
+        status_client, organization_id
+    )
+    screening_id = create_saved_screening(
+        status_client, organization_id, collateral_id
+    )
+
+    with Session(status_client.test_engine) as db:
+        screening = db.get(
+            ClimateLocationScreening,
+            uuid.UUID(screening_id),
+        )
+        for hazard in ("coastal", "extreme_heat"):
+            db.add(
+                ClimateLocationHazardResult(
+                    organization_id=uuid.UUID(organization_id),
+                    collateral_id=uuid.UUID(collateral_id),
+                    screening_id=screening.id,
+                    hazard=hazard,
+                    level="moderate",
+                    source="test-climate-provider",
+                    retrieved_at=screening.screened_at,
+                    latitude=screening.latitude,
+                    longitude=screening.longitude,
+                    raw_category="Moderate",
+                    reference_url="https://example.com/climate-source",
+                    assessment_scope="administrative_area",
+                    administrative_area="Dubai",
+                    administrative_level="admin1",
+                )
+            )
+        db.commit()
+
+    response = status_client.get(
+        status_url(organization_id, collateral_id),
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["needs_screening"] is False
+    assert {item["hazard"] for item in data["latest_results"]} == {
+        "flood",
+        "coastal",
+        "extreme_heat",
+    }
 
 
 def test_status_detects_changed_collateral_coordinates(status_client):
