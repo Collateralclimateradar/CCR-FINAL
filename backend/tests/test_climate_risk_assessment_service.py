@@ -1,7 +1,7 @@
 
 """Tests for climate risk assessment creation service."""
 
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
@@ -117,6 +117,29 @@ def test_rejects_unsupported_hazard(identifiers, collateral):
     assert db.flush_called is False
 
 
+@pytest.mark.parametrize(
+    "hazard_type",
+    [None, 123, [], {}],
+)
+def test_rejects_non_string_hazard(
+    identifiers, collateral, hazard_type
+):
+    db = FakeSession(collateral)
+
+    with pytest.raises(ValueError, match="Unsupported"):
+        create_climate_risk_assessment(
+            db,
+            organization_id=identifiers["organization_id"],
+            collateral_id=identifiers["collateral_id"],
+            hazard_type=hazard_type,
+            risk_score=40,
+            assessment_date=date(2026, 1, 15),
+        )
+
+    assert db.added == []
+    assert db.flush_called is False
+
+
 def test_rejects_invalid_score(identifiers, collateral):
     db = FakeSession(collateral)
 
@@ -169,6 +192,30 @@ def test_rejects_empty_model_version(identifiers, collateral):
     assert db.flush_called is False
 
 
+@pytest.mark.parametrize(
+    "model_version",
+    [None, 123, [], {}],
+)
+def test_rejects_non_string_model_version(
+    identifiers, collateral, model_version
+):
+    db = FakeSession(collateral)
+
+    with pytest.raises(ValueError, match="Model version"):
+        create_climate_risk_assessment(
+            db,
+            organization_id=identifiers["organization_id"],
+            collateral_id=identifiers["collateral_id"],
+            hazard_type="flood",
+            risk_score=50,
+            assessment_date=date(2026, 1, 15),
+            model_version=model_version,
+        )
+
+    assert db.added == []
+    assert db.flush_called is False
+
+
 def test_rejects_invalid_assessment_date(identifiers, collateral):
     db = FakeSession(collateral)
 
@@ -180,6 +227,27 @@ def test_rejects_invalid_assessment_date(identifiers, collateral):
             hazard_type="flood",
             risk_score=50,
             assessment_date="2026-01-15",
+        )
+
+    assert db.added == []
+    assert db.flush_called is False
+
+
+def test_rejects_datetime_as_assessment_date(
+    identifiers, collateral
+):
+    db = FakeSession(collateral)
+
+    with pytest.raises(ValueError, match="Assessment date"):
+        create_climate_risk_assessment(
+            db,
+            organization_id=identifiers["organization_id"],
+            collateral_id=identifiers["collateral_id"],
+            hazard_type="flood",
+            risk_score=50,
+            assessment_date=datetime(
+                2026, 1, 15, 12, 30, tzinfo=timezone.utc
+            ),
         )
 
     assert db.added == []
