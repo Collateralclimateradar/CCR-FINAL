@@ -1,8 +1,9 @@
-
 name: Backend tests
 
 on:
   push:
+    branches: [ccr-saas-developmenT, "fix/**"]
+  pull_request:
     branches: [ccr-saas-developmenT]
   workflow_dispatch:
 
