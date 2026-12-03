@@ -1,5 +1,5 @@
 
-"""Make audit logs append-only.
+"""Make audit logs append-only while preserving actor deletion.
 
 Revision ID: 0012_audit_logs_immutable
 Revises: 0011_loan_collaterals
@@ -25,8 +25,21 @@ def upgrade() -> None:
             prevent_audit_log_mutation()
             RETURNS TRIGGER AS $$
             BEGIN
-                RAISE EXCEPTION
-                    'Audit logs are append-only';
+                IF
+                    (to_jsonb(NEW) - 'actor_user_id')
+                    IS DISTINCT FROM
+                    (to_jsonb(OLD) - 'actor_user_id')
+                    OR (
+                        OLD.actor_user_id IS DISTINCT FROM
+                        NEW.actor_user_id
+                        AND NEW.actor_user_id IS NOT NULL
+                    )
+                THEN
+                    RAISE EXCEPTION
+                        'Audit logs are append-only';
+                END IF;
+
+                RETURN NEW;
             END;
             $$ LANGUAGE plpgsql;
             """
@@ -46,6 +59,19 @@ def upgrade() -> None:
             """
             CREATE TRIGGER prevent_audit_logs_update
             BEFORE UPDATE ON audit_logs
+            WHEN
+                OLD.id IS NOT NEW.id
+                OR OLD.organization_id IS NOT NEW.organization_id
+                OR OLD.action IS NOT NEW.action
+                OR OLD.entity_type IS NOT NEW.entity_type
+                OR OLD.entity_id IS NOT NEW.entity_id
+                OR OLD.before_data IS NOT NEW.before_data
+                OR OLD.after_data IS NOT NEW.after_data
+                OR OLD.created_at IS NOT NEW.created_at
+                OR (
+                    OLD.actor_user_id IS NOT NEW.actor_user_id
+                    AND NEW.actor_user_id IS NOT NULL
+                )
             BEGIN
                 SELECT RAISE(
                     ABORT,
