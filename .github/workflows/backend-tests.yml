@@ -1,3 +1,4 @@
+
 name: Backend tests
 
 on:
@@ -13,9 +14,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
     defaults:
       run:
         working-directory: backend
+
     services:
       postgres:
         image: postgis/postgis:16-3.4
@@ -35,9 +39,9 @@ jobs:
       CI_DATABASE_URL: postgresql+psycopg://ci_user:ci_only_password@localhost:5432/ci_db
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
 
@@ -227,9 +231,24 @@ jobs:
           DATABASE_URL: ${{ env.CI_DATABASE_URL }}
         run: |
           uvicorn ccr.main:app --port 8000 &
-          sleep 5
-          curl -sf http://localhost:8000/api/v1/health | tee health.json
+
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent \
+              http://localhost:8000/api/v1/health \
+              --output health.json; then
+              break
+            fi
+
+            if [ "$attempt" -eq 30 ]; then
+              echo "Health check failed after 60 seconds."
+              exit 1
+            fi
+
+            sleep 2
+          done
+
           grep -q '"status":"healthy"' health.json
+          cat health.json
 
       - name: Undo migration on real PostgreSQL
         env:
