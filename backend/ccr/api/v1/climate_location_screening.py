@@ -448,11 +448,19 @@ def screen_collateral_climate_location(
 
     screened_at = datetime.now(timezone.utc)
 
-    collateral_statement = select(Collateral).where(
-        Collateral.id == collateral_id,
-        Collateral.organization_id == org.id,
-        Collateral.is_archived.is_(False),
+    # Refresh the collateral from the database after the provider call.
+    # This prevents using stale ORM values if the location changed
+    # while the external provider request was running.
+    collateral_statement = (
+        select(Collateral)
+        .where(
+            Collateral.id == collateral_id,
+            Collateral.organization_id == org.id,
+            Collateral.is_archived.is_(False),
+        )
+        .execution_options(populate_existing=True)
     )
+
     collateral = db.execute(
         collateral_statement
     ).scalar_one_or_none()
