@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from enum import Enum
 from math import isfinite
 from typing import Protocol
+from urllib.parse import urlsplit
 
 
 # Allows limited clock differences between CCR and external providers.
@@ -110,6 +111,37 @@ def validate_coordinates(
     return lat, lon
 
 
+def validate_reference_url(reference_url: str | None) -> None:
+    """Validate an optional absolute HTTP(S) reference URL."""
+
+    if reference_url is None:
+        return
+
+    if (
+        not isinstance(reference_url, str)
+        or not reference_url.strip()
+        or any(character.isspace() for character in reference_url)
+    ):
+        raise ClimateDataValidationError(
+            "reference_url must be a valid absolute HTTP(S) URL or None."
+        )
+
+    try:
+        parsed_url = urlsplit(reference_url)
+        valid_url = (
+            parsed_url.scheme.lower() in {"http", "https"}
+            and bool(parsed_url.hostname)
+            and parsed_url.port != 0
+        )
+    except ValueError:
+        valid_url = False
+
+    if not valid_url:
+        raise ClimateDataValidationError(
+            "reference_url must be a valid absolute HTTP(S) URL or None."
+        )
+
+
 def validate_provider_result(
     result: ClimateHazardResult,
 ) -> ClimateHazardResult:
@@ -159,13 +191,7 @@ def validate_provider_result(
         )
 
     validate_coordinates(result.latitude, result.longitude)
-
-    if result.reference_url is not None and not isinstance(
-        result.reference_url, str
-    ):
-        raise ClimateDataValidationError(
-            "reference_url must be a string or None."
-        )
+    validate_reference_url(result.reference_url)
 
     if result.assessment_scope not in {
         "unspecified",
