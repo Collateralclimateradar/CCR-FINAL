@@ -7,6 +7,12 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 
+MIN_LATITUDE = Decimal("-90")
+MAX_LATITUDE = Decimal("90")
+MIN_LONGITUDE = Decimal("-180")
+MAX_LONGITUDE = Decimal("180")
+
+
 @dataclass(frozen=True)
 class ClimateScreeningLifecycleStatus:
     """Location-based lifecycle status for one collateral."""
@@ -21,7 +27,7 @@ class ClimateScreeningLifecycleStatus:
 
 
 def _as_decimal(value: Any) -> Decimal | None:
-    """Convert finite coordinate values safely for exact comparison."""
+    """Convert finite coordinate values safely."""
 
     if value is None:
         return None
@@ -37,6 +43,22 @@ def _as_decimal(value: Any) -> Decimal | None:
     return number
 
 
+def _as_coordinate(
+    value: Any,
+    *,
+    minimum: Decimal,
+    maximum: Decimal,
+) -> Decimal | None:
+    """Convert a coordinate and validate its geographic range."""
+
+    number = _as_decimal(value)
+
+    if number is None or not minimum <= number <= maximum:
+        return None
+
+    return number
+
+
 def assess_climate_screening_lifecycle(
     *,
     collateral: Any,
@@ -45,15 +67,19 @@ def assess_climate_screening_lifecycle(
     """Check whether the latest screening matches current collateral location.
 
     No age-based expiry policy is applied. A new screening is needed when
-    no previous screening exists, coordinates are unavailable, or the
-    current coordinates differ from the stored screening coordinates.
+    no previous screening exists, coordinates are unavailable or invalid,
+    or the current coordinates differ from the stored screening coordinates.
     """
 
-    current_latitude = _as_decimal(
-        getattr(collateral, "latitude", None)
+    current_latitude = _as_coordinate(
+        getattr(collateral, "latitude", None),
+        minimum=MIN_LATITUDE,
+        maximum=MAX_LATITUDE,
     )
-    current_longitude = _as_decimal(
-        getattr(collateral, "longitude", None)
+    current_longitude = _as_coordinate(
+        getattr(collateral, "longitude", None),
+        minimum=MIN_LONGITUDE,
+        maximum=MAX_LONGITUDE,
     )
 
     location_available = (
@@ -72,11 +98,15 @@ def assess_climate_screening_lifecycle(
             last_screened_longitude=None,
         )
 
-    screened_latitude = _as_decimal(
-        getattr(latest_screening, "latitude", None)
+    screened_latitude = _as_coordinate(
+        getattr(latest_screening, "latitude", None),
+        minimum=MIN_LATITUDE,
+        maximum=MAX_LATITUDE,
     )
-    screened_longitude = _as_decimal(
-        getattr(latest_screening, "longitude", None)
+    screened_longitude = _as_coordinate(
+        getattr(latest_screening, "longitude", None),
+        minimum=MIN_LONGITUDE,
+        maximum=MAX_LONGITUDE,
     )
 
     location_changed = (
