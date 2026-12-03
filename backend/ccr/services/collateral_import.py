@@ -177,7 +177,6 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
 
         preview_rows = []
         valid_records = []
-        seen_refs = set()
         total_rows = 0
 
         for row_number, raw_row in enumerate(reader, start=2):
@@ -190,6 +189,11 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
                 continue
 
             if None in raw_row:
+                raw_external_ref = raw_row.get("external_ref")
+
+                if isinstance(raw_external_ref, str):
+                    raw_external_ref = raw_external_ref.strip() or None
+
                 issues = []
                 _add_issue(
                     issues,
@@ -197,11 +201,12 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
                     "EXTRA_VALUES",
                     "This row contains more values than the header.",
                 )
+
                 total_rows += 1
                 preview_rows.append(
                     CollateralImportRowPreview(
                         row_number=row_number,
-                        external_ref=None,
+                        external_ref=raw_external_ref,
                         is_valid=False,
                         issues=issues,
                     )
@@ -217,18 +222,6 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
             row_issues = []
 
             external_ref = normalized.get("external_ref")
-
-            if external_ref:
-                if external_ref in seen_refs:
-                    _add_issue(
-                        row_issues,
-                        row_number,
-                        "DUPLICATE_EXTERNAL_REF",
-                        "This external reference appears more than once in the file.",
-                        "external_ref",
-                    )
-                else:
-                    seen_refs.add(external_ref)
 
             validated_data = None
 
@@ -287,7 +280,8 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
             if is_valid:
                 valid_records.append(validated_data)
 
-        # Count references across all nonblank data rows.
+        # Count references across all nonblank data rows, including rows
+        # rejected earlier because they contain extra CSV values.
         # Every row sharing a duplicated reference must be rejected.
         ref_counts = {}
 
