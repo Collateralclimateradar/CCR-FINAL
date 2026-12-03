@@ -243,20 +243,15 @@ def get_climate_location_screening_status(
         )
 
         stored_results = db.scalars(results_statement).all()
+
         latest_results = [
             _read_hazard_result(result)
             for result in stored_results
         ]
 
-    required_hazards = {hazard.value for hazard in DEFAULT_HAZARDS}
-    available_hazards = {
-        result.hazard.value
-        for result in latest_results
-    }
-    needs_screening = (
-        lifecycle.needs_screening
-        or not required_hazards.issubset(available_hazards)
-    )
+    # Screening status is determined by the lifecycle assessment.
+    # A screening may legitimately request only one hazard.
+    needs_screening = lifecycle.needs_screening
 
     return ClimateLocationScreeningStatusRead(
         collateral_id=collateral.id,
@@ -471,8 +466,8 @@ def screen_collateral_climate_location(
             detail="Collateral not found.",
         )
 
-    # The provider call happens between two reads of the collateral. Reject
-    # the result if the location changed while the external request was running.
+    # Reject results if the collateral location changed during
+    # the external provider request.
     if (
         collateral.latitude is None
         or collateral.longitude is None
