@@ -3,9 +3,10 @@
 
 import uuid
 from datetime import datetime, timezone
+from math import isclose
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -73,7 +74,18 @@ class ClimateLocationScreeningRequest(BaseModel):
     hazards: list[ClimateHazard] = Field(
         default_factory=lambda: list(DEFAULT_HAZARDS),
         min_length=1,
+        max_length=len(DEFAULT_HAZARDS),
     )
+
+    @field_validator("hazards")
+    @classmethod
+    def reject_duplicate_hazards(
+        cls,
+        hazards: list[ClimateHazard],
+    ) -> list[ClimateHazard]:
+        if len(hazards) != len(set(hazards)):
+            raise ValueError("Duplicate hazards are not allowed.")
+        return hazards
 
 
 class ClimateHazardResultRead(BaseModel):
@@ -236,6 +248,16 @@ def get_climate_location_screening_status(
             for result in stored_results
         ]
 
+    required_hazards = {hazard.value for hazard in DEFAULT_HAZARDS}
+    available_hazards = {
+        result.hazard.value
+        for result in latest_results
+    }
+    needs_screening = (
+        lifecycle.needs_screening
+        or not required_hazards.issubset(available_hazards)
+    )
+
     return ClimateLocationScreeningStatusRead(
         collateral_id=collateral.id,
         has_screening=lifecycle.has_screening,
@@ -243,7 +265,7 @@ def get_climate_location_screening_status(
         location_changed_since_last_screening=(
             lifecycle.location_changed_since_last_screening
         ),
-        needs_screening=lifecycle.needs_screening,
+        needs_screening=needs_screening,
         last_screened_at=lifecycle.last_screened_at,
         last_screened_latitude=lifecycle.last_screened_latitude,
         last_screened_longitude=lifecycle.last_screened_longitude,
@@ -439,6 +461,38 @@ def screen_collateral_climate_location(
         raise HTTPException(
             status_code=404,
             detail="Collateral not found.",
+        )
+
+    # The provider call happens between two reads of the collateral. Reject
+    # the result if the location changed while the external request was running.
+    if (
+        collateral.latitude is None
+        or collateral.longitude is None
+        or not results
+        or any(
+            not (
+                isclose(
+                    float(collateral.latitude),
+                    result.latitude,
+                    rel_tol=0.0,
+                    abs_tol=0.000001,
+                )
+                and isclose(
+                    float(collateral.longitude),
+                    result.longitude,
+                    rel_tol=0.0,
+                    abs_tol=0.000001,
+                )
+            )
+            for result in results
+        )
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "Collateral location changed during screening. "
+                "Please retry the screening."
+            ),
         )
 
     retrieved_at = max(
