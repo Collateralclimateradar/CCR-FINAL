@@ -7,6 +7,7 @@ GFDRR/thinkhazard support_tools/API_parse/ADM1_TH.csv dataset.
 """
 
 import json
+from math import isfinite
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -57,11 +58,13 @@ class UAEEmirateResolver:
     """Resolve a point to one UAE emirate using OCHA polygon boundaries."""
 
     def __init__(self, *, timeout: float = REQUEST_TIMEOUT_SECONDS) -> None:
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
-            raise ValueError("timeout must be a positive number.")
-
-        if timeout <= 0:
-            raise ValueError("timeout must be a positive number.")
+        if (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, (int, float))
+            or not isfinite(timeout)
+            or timeout <= 0
+        ):
+            raise ValueError("timeout must be a finite positive number.")
 
         self.timeout = float(timeout)
 
@@ -79,10 +82,15 @@ class UAEEmirateResolver:
         try:
             lat = float(latitude)
             lon = float(longitude)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise UAEEmirateResolverError(
                 "Coordinates must be numeric."
             ) from exc
+
+        if not isfinite(lat) or not isfinite(lon):
+            raise UAEEmirateResolverError(
+                "Coordinates must be finite numbers."
+            )
 
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
             raise UAEEmirateResolverError("Coordinates are out of range.")
