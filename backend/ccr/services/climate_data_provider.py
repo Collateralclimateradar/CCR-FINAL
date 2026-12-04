@@ -85,10 +85,15 @@ def validate_coordinates(
 ) -> tuple[float, float]:
     """Validate geographic coordinates."""
 
+    if isinstance(latitude, bool) or isinstance(longitude, bool):
+        raise ClimateDataValidationError(
+            "Latitude and longitude must be numeric coordinates."
+        )
+
     try:
         lat = float(latitude)
         lon = float(longitude)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ClimateDataValidationError(
             "Latitude and longitude must be numeric."
         ) from None
@@ -193,11 +198,14 @@ def validate_provider_result(
     validate_coordinates(result.latitude, result.longitude)
     validate_reference_url(result.reference_url)
 
-    if result.assessment_scope not in {
-        "unspecified",
-        "point",
-        "administrative_area",
-    }:
+    if (
+        not isinstance(result.assessment_scope, str)
+        or result.assessment_scope not in {
+            "unspecified",
+            "point",
+            "administrative_area",
+        }
+    ):
         raise ClimateDataValidationError(
             "Invalid climate assessment scope."
         )
