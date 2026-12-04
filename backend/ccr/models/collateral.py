@@ -42,6 +42,14 @@ class Collateral(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "longitude BETWEEN -180 AND 180",
             name="longitude_range",
         ),
+        CheckConstraint(
+            """
+            (latitude IS NULL AND longitude IS NULL)
+            OR
+            (latitude IS NOT NULL AND longitude IS NOT NULL)
+            """,
+            name="coordinates_together",
+        ),
     )
 
     # Each collateral belongs to exactly one organization.
