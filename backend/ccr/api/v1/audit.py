@@ -55,8 +55,6 @@ SENSITIVE_KEY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-REDACTED_VALUE = "[REDACTED]"
-
 
 def _normalize_key(key: Any) -> str:
     """Normalize a dictionary key for sensitive-field detection."""
@@ -89,15 +87,11 @@ def _sanitize_data(value: Any) -> Any:
     """Recursively remove sensitive fields from audit JSON."""
 
     if isinstance(value, dict):
-        sanitized = {}
-
-        for key, item in value.items():
-            if _is_sensitive_key(key):
-                sanitized[key] = REDACTED_VALUE
-            else:
-                sanitized[key] = _sanitize_data(item)
-
-        return sanitized
+        return {
+            key: _sanitize_data(item)
+            for key, item in value.items()
+            if not _is_sensitive_key(key)
+        }
 
     if isinstance(value, list):
         return [
