@@ -61,12 +61,20 @@ class UAEEmirateResolver:
         if (
             isinstance(timeout, bool)
             or not isinstance(timeout, (int, float))
-            or not isfinite(timeout)
-            or timeout <= 0
         ):
             raise ValueError("timeout must be a finite positive number.")
 
-        self.timeout = float(timeout)
+        try:
+            timeout_value = float(timeout)
+        except (OverflowError, ValueError):
+            raise ValueError(
+                "timeout must be a finite positive number."
+            ) from None
+
+        if not isfinite(timeout_value) or timeout_value <= 0:
+            raise ValueError("timeout must be a finite positive number.")
+
+        self.timeout = timeout_value
 
     def resolve(
         self,
