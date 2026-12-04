@@ -1,6 +1,7 @@
 
 """Organization-scoped, read-only audit log endpoints."""
 
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -26,32 +27,96 @@ READ_ROLES = (
 SENSITIVE_KEYS = {
     "password",
     "password_hash",
+    "passwd",
     "token",
     "access_token",
     "refresh_token",
+    "id_token",
     "secret",
+    "client_secret",
     "api_key",
+    "apikey",
     "authorization",
+    "proxy_authorization",
+    "private_key",
+    "privatekey",
+    "credential",
+    "credentials",
+    "cookie",
+    "set_cookie",
+    "session",
+    "session_id",
 }
+
+SENSITIVE_KEY_PATTERN = re.compile(
+    r"(^|_)(password|passwd|token|secret|api_key|apikey|"
+    r"authorization|private_key|privatekey|credential|"
+    r"cookie|session)(_|$)",
+    re.IGNORECASE,
+)
+
+REDACTED_VALUE = "[REDACTED]"
+
+
+def _normalize_key(key: Any) -> str:
+    """Normalize a dictionary key for sensitive-field detection."""
+
+    if not isinstance(key, str):
+        return ""
+
+    return re.sub(
+        r"[^a-z0-9]+",
+        "_",
+        key.strip().lower(),
+    ).strip("_")
+
+
+def _is_sensitive_key(key: Any) -> bool:
+    """Return whether a key may contain confidential information."""
+
+    normalized = _normalize_key(key)
+
+    if not normalized:
+        return False
+
+    if normalized in SENSITIVE_KEYS:
+        return True
+
+    return bool(SENSITIVE_KEY_PATTERN.search(normalized))
 
 
 def _sanitize_data(value: Any) -> Any:
-    """Remove sensitive keys from audit JSON before returning it."""
+    """Recursively remove sensitive fields from audit JSON."""
+
     if isinstance(value, dict):
-        return {
-            key: _sanitize_data(item)
-            for key, item in value.items()
-            if key.lower() not in SENSITIVE_KEYS
-        }
+        sanitized = {}
+
+        for key, item in value.items():
+            if _is_sensitive_key(key):
+                sanitized[key] = REDACTED_VALUE
+            else:
+                sanitized[key] = _sanitize_data(item)
+
+        return sanitized
 
     if isinstance(value, list):
-        return [_sanitize_data(item) for item in value]
+        return [
+            _sanitize_data(item)
+            for item in value
+        ]
+
+    if isinstance(value, tuple):
+        return [
+            _sanitize_data(item)
+            for item in value
+        ]
 
     return value
 
 
 def _serialize_audit_log(event: AuditLog) -> dict:
     """Convert an audit event into a safe API response."""
+
     return {
         "id": str(event.id),
         "organization_id": str(event.organization_id),
@@ -87,11 +152,21 @@ def list_audit_logs(
         AuditLog.organization_id == org.id
     )
 
-    if action:
-        stmt = stmt.where(AuditLog.action == action)
+    if action is not None:
+        normalized_action = action.strip()
 
-    if entity_type:
-        stmt = stmt.where(AuditLog.entity_type == entity_type)
+        if normalized_action:
+            stmt = stmt.where(
+                AuditLog.action == normalized_action
+            )
+
+    if entity_type is not None:
+        normalized_entity_type = entity_type.strip()
+
+        if normalized_entity_type:
+            stmt = stmt.where(
+                AuditLog.entity_type == normalized_entity_type
+            )
 
     stmt = (
         stmt.order_by(
@@ -104,4 +179,7 @@ def list_audit_logs(
 
     events = db.scalars(stmt).all()
 
-    return [_serialize_audit_log(event) for event in events]
+    return [
+        _serialize_audit_log(event)
+        for event in events
+    ]
