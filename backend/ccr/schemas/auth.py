@@ -1,10 +1,15 @@
+
 """Data shapes for login."""
+
 import uuid
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-Email = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=320)]
+Email = Annotated[
+    EmailStr,
+    Field(min_length=3, max_length=320),
+]
 
 
 class LoginRequest(BaseModel):
@@ -18,7 +23,7 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
-    expires_in: int  # seconds
+    expires_in: int = Field(gt=0)
 
 
 class CurrentUser(BaseModel):
@@ -26,6 +31,6 @@ class CurrentUser(BaseModel):
 
     id: uuid.UUID
     organization_id: uuid.UUID
-    email: str
+    email: Email
     full_name: str
     role: str
