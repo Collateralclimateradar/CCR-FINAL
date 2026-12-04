@@ -448,3 +448,248 @@ def test_assessment_uses_requested_date_and_model_version(
     assert data["risk_level"] == "moderate"
     assert data["assessment_date"] == date(2026, 2, 1).isoformat()
     assert data["model_version"] == "2.0"
+
+
+# ---------------------------------------------------------------------
+# GET climate assessments tests
+# ---------------------------------------------------------------------
+
+
+def test_admin_can_list_climate_assessments(climate_client):
+    organization_id = create_test_bank(climate_client)
+    headers = create_test_user(
+        climate_client,
+        organization_id,
+    )
+    collateral_id = create_test_collateral(
+        climate_client,
+        organization_id,
+    )
+
+    created = climate_client.post(
+        assessment_url(organization_id),
+        headers=headers,
+        json=assessment_payload(collateral_id),
+    )
+    assert created.status_code == 201, created.text
+
+    response = climate_client.get(
+        assessment_url(organization_id),
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+
+    assert len(data) == 1
+    assert data[0]["organization_id"] == organization_id
+    assert data[0]["collateral_id"] == collateral_id
+    assert data[0]["hazard_type"] == "flood"
+    assert data[0]["source"] == "test-provider"
+
+
+def test_climate_assessment_list_supports_hazard_filter(
+    climate_client,
+):
+    organization_id = create_test_bank(climate_client)
+    headers = create_test_user(
+        climate_client,
+        organization_id,
+    )
+    collateral_id = create_test_collateral(
+        climate_client,
+        organization_id,
+    )
+
+    flood_response = climate_client.post(
+        assessment_url(organization_id),
+        headers=headers,
+        json=assessment_payload(
+            collateral_id,
+            hazard_type="flood",
+            assessment_date="2026-01-15",
+        ),
+    )
+    assert flood_response.status_code == 201, flood_response.text
+
+    coastal_response = climate_client.post(
+        assessment_url(organization_id),
+        headers=headers,
+        json=assessment_payload(
+            collateral_id,
+            hazard_type="coastal",
+            assessment_date="2026-01-16",
+        ),
+    )
+    assert coastal_response.status_code == 201, coastal_response.text
+
+    response = climate_client.get(
+        assessment_url(organization_id),
+        headers=headers,
+        params={"hazard_type": "flood"},
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+
+    assert len(data) == 1
+    assert data[0]["hazard_type"] == "flood"
+
+
+def test_climate_assessment_list_supports_collateral_filter(
+    climate_client,
+):
+    organization_id = create_test_bank(climate_client)
+    headers = create_test_user(
+        climate_client,
+        organization_id,
+    )
+    collateral_a = create_test_collateral(
+        climate_client,
+        organization_id,
+    )
+    collateral_b = create_test_collateral(
+        climate_client,
+        organization_id,
+    )
+
+    for collateral_id, assessment_date in (
+        (collateral_a, "2026-01-15"),
+        (collateral_b, "2026-01-16"),
+    ):
+        created = climate_client.post(
+            assessment_url(organization_id),
+            headers=headers,
+            json=assessment_payload(
+                collateral_id,
+                assessment_date=assessment_date,
+            ),
+        )
+        assert created.status_code == 201, created.text
+
+    response = climate_client.get(
+        assessment_url(organization_id),
+        headers=headers,
+        params={"collateral_id": collateral_a},
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+
+    assert len(data) == 1
+    assert data[0]["collateral_id"] == collateral_a
+
+
+def test_climate_assessment_list_supports_pagination(
+    climate_client,
+):
+    organization_id = create_test_bank(climate_client)
+    headers = create_test_user(
+        climate_client,
+        organization_id,
+    )
+    collateral_id = create_test_collateral(
+        climate_client,
+        organization_id,
+    )
+
+    for assessment_date in (
+        "2026-01-15",
+        "2026-01-16",
+    ):
+        created = climate_client.post(
+            assessment_url(organization_id),
+            headers=headers,
+            json=assessment_payload(
+                collateral_id,
+                assessment_date=assessment_date,
+            ),
+        )
+        assert created.status_code == 201, created.text
+
+    first_page = climate_client.get(
+        assessment_url(organization_id),
+        headers=headers,
+        params={"limit": 1, "offset": 0},
+    )
+    second_page = climate_client.get(
+        assessment_url(organization_id),
+        headers=headers,
+        params={"limit": 1, "offset": 1},
+    )
+
+    assert first_page.status_code == 200, first_page.text
+    assert second_page.status_code == 200, second_page.text
+
+    first_data = first_page.json()
+    second_data = second_page.json()
+
+    assert len(first_data) == 1
+    assert len(second_data) == 1
+    assert first_data[0]["id"] != second_data[0]["id"]
+
+
+def test_climate_assessment_list_requires_authentication(
+    climate_client,
+):
+    organization_id = create_test_bank(climate_client)
+
+    response = climate_client.get(
+        assessment_url(organization_id),
+    )
+
+    assert response.status_code == 401
+
+
+def test_user_cannot_list_another_organizations_assessments(
+    climate_client,
+):
+    organization_a = create_test_bank(
+        climate_client,
+        "Climate Organization A",
+    )
+    organization_b = create_test_bank(
+        climate_client,
+        "Climate Organization B",
+    )
+
+    headers_a = create_test_user(
+        climate_client,
+        organization_a,
+    )
+
+    response = climate_client.get(
+        assessment_url(organization_b),
+        headers=headers_a,
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0},
+        {"limit": 501},
+        {"offset": -1},
+        {"hazard_type": "earthquake"},
+        {"collateral_id": "not-a-uuid"},
+    ],
+)
+def test_climate_assessment_list_rejects_invalid_filters(
+    climate_client,
+    params,
+):
+    organization_id = create_test_bank(climate_client)
+    headers = create_test_user(
+        climate_client,
+        organization_id,
+    )
+
+    response = climate_client.get(
+        assessment_url(organization_id),
+        headers=headers,
+        params=params,
+    )
+
+    assert response.status_code == 422
