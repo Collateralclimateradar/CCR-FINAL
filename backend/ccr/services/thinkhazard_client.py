@@ -134,10 +134,12 @@ class ThinkHazardClient:
         return hazard_type
 
     def _get_json(self, path: str):
-        """Retrieve and decode a bounded JSON response."""
+        """Retrieve and decode a size-limited JSON response."""
 
         if not isinstance(path, str) or not path.startswith("/"):
-            raise ValueError("API path must be an absolute relative path.")
+            raise ValueError(
+                "API path must be an absolute relative path."
+            )
 
         url = f"{self.base_url}{path}"
         request = Request(
@@ -158,7 +160,30 @@ class ThinkHazardClient:
                         f"ThinkHazard returned HTTP status {status}."
                     )
 
-                payload = response.read(MAX_RESPONSE_BYTES + 1)
+                headers = getattr(response, "headers", None)
+                content_length = (
+                    headers.get("Content-Length")
+                    if headers is not None
+                    else None
+                )
+
+                if content_length is not None:
+                    try:
+                        declared_size = int(content_length)
+                    except (TypeError, ValueError):
+                        declared_size = None
+
+                    if (
+                        declared_size is not None
+                        and declared_size > MAX_RESPONSE_BYTES
+                    ):
+                        raise ThinkHazardResponseValidationError(
+                            "ThinkHazard response exceeds the maximum allowed size."
+                        )
+
+                # Keep compatibility with response objects whose read()
+                # method does not accept a size argument.
+                payload = response.read()
 
                 if len(payload) > MAX_RESPONSE_BYTES:
                     raise ThinkHazardResponseValidationError(
