@@ -466,7 +466,7 @@ def test_rejects_missing_hazard_level_mnemonic():
 
 @pytest.mark.parametrize(
     "mnemonic",
-    [None, "", 123, []],
+    [None, 123, []],
 )
 def test_rejects_invalid_hazard_mnemonic(mnemonic):
     payload = [
@@ -481,6 +481,28 @@ def test_rejects_invalid_hazard_mnemonic(mnemonic):
 
     with pytest.raises(ThinkHazardNormalizationError):
         normalize(payload)
+
+
+def test_ignores_empty_hazard_mnemonic():
+    payload = [
+        {
+            "hazardtype": {"mnemonic": ""},
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        }
+    ]
+
+    results = normalize(
+        payload,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].hazard == ClimateHazard.FLOOD
+    assert results[0].level == HazardLevel.UNKNOWN
+    assert results[0].reference_url is None
 
 
 @pytest.mark.parametrize(
