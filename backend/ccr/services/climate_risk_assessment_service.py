@@ -19,6 +19,9 @@ SUPPORTED_HAZARDS = frozenset(
     {"flood", "coastal", "extreme_heat"}
 )
 
+MAX_SOURCE_LENGTH = 255
+MAX_MODEL_VERSION_LENGTH = 50
+
 
 class CollateralNotFoundError(ValueError):
     """Raised when collateral is missing or outside the organization."""
@@ -61,12 +64,29 @@ def create_climate_risk_assessment(
     ):
         raise ValueError("Model version must be a non-empty string.")
 
-    if source is not None and (
-        not isinstance(source, str) or not source.strip()
-    ):
+    normalized_model_version = model_version.strip()
+
+    if len(normalized_model_version) > MAX_MODEL_VERSION_LENGTH:
         raise ValueError(
-            "Assessment source must be a non-empty string or None."
+            "Model version must not exceed "
+            f"{MAX_MODEL_VERSION_LENGTH} characters."
         )
+
+    normalized_source = None
+
+    if source is not None:
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError(
+                "Assessment source must be a non-empty string or None."
+            )
+
+        normalized_source = source.strip()
+
+        if len(normalized_source) > MAX_SOURCE_LENGTH:
+            raise ValueError(
+                "Assessment source must not exceed "
+                f"{MAX_SOURCE_LENGTH} characters."
+            )
 
     normalized_score = normalize_score(risk_score)
     risk_level = classify_risk(normalized_score)
@@ -91,8 +111,8 @@ def create_climate_risk_assessment(
         risk_score=normalized_score,
         risk_level=risk_level,
         assessment_date=assessment_date,
-        source=source.strip() if source is not None else None,
-        model_version=model_version.strip(),
+        source=normalized_source,
+        model_version=normalized_model_version,
         is_synthetic=collateral.is_synthetic,
     )
 
