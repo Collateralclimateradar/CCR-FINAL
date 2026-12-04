@@ -57,10 +57,24 @@ SENSITIVE_KEY_PATTERN = re.compile(
 
 
 def _normalize_key(key: Any) -> str:
-    """Normalize keys before checking for sensitive information."""
+    """Normalize snake_case, camelCase and PascalCase keys."""
 
     if not isinstance(key, str):
         return ""
+
+    # Split acronym boundaries, e.g. JWTSecret -> JWT_Secret.
+    key = re.sub(
+        r"([A-Z]+)([A-Z][a-z])",
+        r"\1_\2",
+        key,
+    )
+
+    # Split camelCase boundaries, e.g. accessToken -> access_Token.
+    key = re.sub(
+        r"([a-z0-9])([A-Z])",
+        r"\1_\2",
+        key,
+    )
 
     return re.sub(
         r"[^a-z0-9]+",
@@ -70,7 +84,7 @@ def _normalize_key(key: Any) -> str:
 
 
 def _is_sensitive_key(key: Any) -> bool:
-    """Detect sensitive fields regardless of key casing or separators."""
+    """Detect sensitive fields regardless of casing or separators."""
 
     normalized = _normalize_key(key)
 
@@ -93,13 +107,7 @@ def _sanitize_data(value: Any) -> Any:
             if not _is_sensitive_key(key)
         }
 
-    if isinstance(value, list):
-        return [
-            _sanitize_data(item)
-            for item in value
-        ]
-
-    if isinstance(value, tuple):
+    if isinstance(value, (list, tuple)):
         return [
             _sanitize_data(item)
             for item in value
@@ -148,7 +156,6 @@ def list_audit_logs(
 
     if action is not None:
         normalized_action = action.strip()
-
         if normalized_action:
             stmt = stmt.where(
                 AuditLog.action == normalized_action
@@ -156,7 +163,6 @@ def list_audit_logs(
 
     if entity_type is not None:
         normalized_entity_type = entity_type.strip()
-
         if normalized_entity_type:
             stmt = stmt.where(
                 AuditLog.entity_type == normalized_entity_type
