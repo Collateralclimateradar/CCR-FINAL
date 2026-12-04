@@ -100,6 +100,65 @@ def test_inherits_synthetic_status_from_collateral(
     assert assessment.is_synthetic is True
 
 
+@pytest.mark.parametrize(
+    ("risk_score", "expected_level"),
+    [
+        (0, "low"),
+        (100, "very_high"),
+    ],
+)
+def test_accepts_boundary_risk_scores(
+    identifiers, collateral, risk_score, expected_level
+):
+    db = FakeSession(collateral)
+
+    assessment = create_climate_risk_assessment(
+        db,
+        organization_id=identifiers["organization_id"],
+        collateral_id=identifiers["collateral_id"],
+        hazard_type="flood",
+        risk_score=risk_score,
+        assessment_date=date(2026, 1, 15),
+    )
+
+    assert assessment.risk_score == Decimal(str(risk_score))
+    assert assessment.risk_level == expected_level
+    assert db.added == [assessment]
+    assert db.flush_called is True
+
+
+@pytest.mark.parametrize(
+    "risk_score",
+    [
+        -1,
+        101,
+        float("nan"),
+        float("inf"),
+        float("-inf"),
+        Decimal("NaN"),
+        Decimal("Infinity"),
+        Decimal("-Infinity"),
+    ],
+)
+def test_rejects_out_of_range_or_non_finite_scores(
+    identifiers, collateral, risk_score
+):
+    db = FakeSession(collateral)
+
+    with pytest.raises(ValueError):
+        create_climate_risk_assessment(
+            db,
+            organization_id=identifiers["organization_id"],
+            collateral_id=identifiers["collateral_id"],
+            hazard_type="flood",
+            risk_score=risk_score,
+            assessment_date=date(2026, 1, 15),
+        )
+
+    assert db.added == []
+    assert db.flush_called is False
+
+
 def test_rejects_unsupported_hazard(identifiers, collateral):
     db = FakeSession(collateral)
 
