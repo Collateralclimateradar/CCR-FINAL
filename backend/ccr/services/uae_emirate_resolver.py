@@ -25,6 +25,7 @@ ARCGIS_QUERY_URL = (
 )
 
 REQUEST_TIMEOUT_SECONDS = 15
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 # Official ThinkHazard ADM1 division IDs for the seven UAE emirates.
 # Source:
@@ -62,7 +63,9 @@ class UAEEmirateResolver:
             isinstance(timeout, bool)
             or not isinstance(timeout, (int, float))
         ):
-            raise ValueError("timeout must be a finite positive number.")
+            raise ValueError(
+                "timeout must be a finite positive number."
+            )
 
         try:
             timeout_value = float(timeout)
@@ -72,7 +75,9 @@ class UAEEmirateResolver:
             ) from None
 
         if not isfinite(timeout_value) or timeout_value <= 0:
-            raise ValueError("timeout must be a finite positive number.")
+            raise ValueError(
+                "timeout must be a finite positive number."
+            )
 
         self.timeout = timeout_value
 
@@ -85,7 +90,9 @@ class UAEEmirateResolver:
         """Return the ThinkHazard division containing the supplied point."""
 
         if isinstance(latitude, bool) or isinstance(longitude, bool):
-            raise UAEEmirateResolverError("Coordinates must be numeric.")
+            raise UAEEmirateResolverError(
+                "Coordinates must be numeric."
+            )
 
         try:
             lat = float(latitude)
@@ -101,7 +108,9 @@ class UAEEmirateResolver:
             )
 
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-            raise UAEEmirateResolverError("Coordinates are out of range.")
+            raise UAEEmirateResolverError(
+                "Coordinates are out of range."
+            )
 
         geometry = json.dumps(
             {
@@ -137,7 +146,15 @@ class UAEEmirateResolver:
 
         try:
             with urlopen(request, timeout=self.timeout) as response:
-                payload = json.loads(response.read().decode("utf-8"))
+                payload_bytes = response.read(MAX_RESPONSE_BYTES + 1)
+
+                if len(payload_bytes) > MAX_RESPONSE_BYTES:
+                    raise UAEEmirateResolverError(
+                        "Boundary service response exceeds the maximum allowed size."
+                    )
+
+                payload = json.loads(payload_bytes.decode("utf-8"))
+
         except HTTPError as exc:
             raise UAEEmirateResolverError(
                 f"Boundary service returned HTTP {exc.code}."
@@ -180,11 +197,13 @@ class UAEEmirateResolver:
             )
 
         feature = features[0]
-        attributes = (
-            feature.get("attributes")
-            if isinstance(feature, dict)
-            else None
-        )
+
+        if not isinstance(feature, dict):
+            raise UAEEmirateResolverError(
+                "Boundary response contains an invalid feature."
+            )
+
+        attributes = feature.get("attributes")
 
         if not isinstance(attributes, dict):
             raise UAEEmirateResolverError(
@@ -196,7 +215,10 @@ class UAEEmirateResolver:
                 "Boundary feature is not identified as the UAE."
             )
 
-        emirate_name = _normalize_name(attributes.get("adm1_name"))
+        emirate_name = _normalize_name(
+            attributes.get("adm1_name")
+        )
+
         thinkhazard_code = THINKHAZARD_CODES.get(emirate_name)
 
         if thinkhazard_code is None:
@@ -204,10 +226,12 @@ class UAEEmirateResolver:
                 "The returned emirate has no verified ThinkHazard mapping."
             )
 
+        normalized_emirate_name = emirate_name.title()
+
         return AdministrativeDivision(
             code=thinkhazard_code,
-            name=emirate_name.title(),
+            name=normalized_emirate_name,
             country="United Arab Emirates",
-            admin1=emirate_name.title(),
+            admin1=normalized_emirate_name,
             admin2=None,
         )
