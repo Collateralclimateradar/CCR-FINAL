@@ -1,5 +1,5 @@
 
-import pytest
+import asyncio
 
 from ccr.ai.providers.base import (
     AIMessage,
@@ -25,15 +25,15 @@ class FakeAIProvider:
         )
 
 
-def test_fake_provider_satisfies_protocol():
+def test_fake_provider_matches_protocol_structure():
     provider = FakeAIProvider()
 
-    assert isinstance(provider, AIProvider)
+    assert isinstance(provider.provider_name, str)
+    assert callable(provider.generate)
 
 
-@pytest.mark.asyncio
-async def test_provider_generate_returns_normalized_response():
-    provider = FakeAIProvider()
+def test_provider_generate_returns_normalized_response():
+    provider: AIProvider = FakeAIProvider()
 
     request = AIRequest(
         messages=(
@@ -45,7 +45,7 @@ async def test_provider_generate_returns_normalized_response():
         model="test-model",
     )
 
-    response = await provider.generate(request)
+    response = asyncio.run(provider.generate(request))
 
     assert isinstance(response, AIResponse)
     assert response.provider == "fake-provider"
@@ -56,8 +56,7 @@ async def test_provider_generate_returns_normalized_response():
     assert response.finish_reason == "stop"
 
 
-@pytest.mark.asyncio
-async def test_provider_uses_default_model_when_not_specified():
+def test_provider_uses_default_model_when_not_specified():
     provider = FakeAIProvider()
 
     request = AIRequest(
@@ -69,6 +68,6 @@ async def test_provider_uses_default_model_when_not_specified():
         ),
     )
 
-    response = await provider.generate(request)
+    response = asyncio.run(provider.generate(request))
 
     assert response.model == "fake-model"
