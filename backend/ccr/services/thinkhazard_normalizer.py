@@ -39,6 +39,7 @@ LEVEL_MAPPING = {
     "LOW": HazardLevel.LOW,
     "MED": HazardLevel.MODERATE,
     "HIG": HazardLevel.HIGH,
+    "VHI": HazardLevel.VERY_HIGH,
 }
 
 LEVEL_RANK = {
@@ -122,13 +123,19 @@ def normalize_thinkhazard_results(
         )
 
     if administrative_area is not None:
-        if not isinstance(administrative_area, str) or not administrative_area.strip():
+        if (
+            not isinstance(administrative_area, str)
+            or not administrative_area.strip()
+        ):
             raise ThinkHazardNormalizationError(
                 "administrative_area must be a non-empty string."
             )
 
     if administrative_level is not None:
-        if not isinstance(administrative_level, str) or not administrative_level.strip():
+        if (
+            not isinstance(administrative_level, str)
+            or not administrative_level.strip()
+        ):
             raise ThinkHazardNormalizationError(
                 "administrative_level must be a non-empty string."
             )
@@ -196,16 +203,23 @@ def normalize_thinkhazard_results(
 
         current = aggregated.get(normalized_hazard)
 
-        if current is None or LEVEL_RANK[normalized_level] > LEVEL_RANK[
-            current["level"]
-        ]:
+        if current is None:
             aggregated[normalized_hazard] = {
                 "level": normalized_level,
                 "raw_category": raw_category,
                 "mnemonics": [mnemonic],
             }
-        elif mnemonic not in current["mnemonics"]:
+            continue
+
+        # Keep every source mnemonic, even when a higher level replaces
+        # the previously selected classification.
+        if mnemonic not in current["mnemonics"]:
             current["mnemonics"].append(mnemonic)
+
+        # The normalized result always uses the highest reported level.
+        if LEVEL_RANK[normalized_level] > LEVEL_RANK[current["level"]]:
+            current["level"] = normalized_level
+            current["raw_category"] = raw_category
 
     # A missing source classification is unknown, not evidence of low risk.
     for hazard in ClimateHazard:
