@@ -9,6 +9,8 @@ from uuid import uuid4
 import pytest
 
 from ccr.services.climate_risk_assessment_service import (
+    MAX_MODEL_VERSION_LENGTH,
+    MAX_SOURCE_LENGTH,
     CollateralNotFoundError,
     create_climate_risk_assessment,
 )
@@ -273,6 +275,126 @@ def test_rejects_non_string_model_version(
 
     assert db.added == []
     assert db.flush_called is False
+
+
+def test_rejects_model_version_longer_than_column_limit(
+    identifiers, collateral
+):
+    db = FakeSession(collateral)
+
+    with pytest.raises(ValueError, match="must not exceed"):
+        create_climate_risk_assessment(
+            db,
+            organization_id=identifiers["organization_id"],
+            collateral_id=identifiers["collateral_id"],
+            hazard_type="flood",
+            risk_score=50,
+            assessment_date=date(2026, 1, 15),
+            model_version="v" * (MAX_MODEL_VERSION_LENGTH + 1),
+        )
+
+    assert db.added == []
+    assert db.flush_called is False
+
+
+def test_accepts_model_version_at_column_limit(
+    identifiers, collateral
+):
+    db = FakeSession(collateral)
+    model_version = "v" * MAX_MODEL_VERSION_LENGTH
+
+    assessment = create_climate_risk_assessment(
+        db,
+        organization_id=identifiers["organization_id"],
+        collateral_id=identifiers["collateral_id"],
+        hazard_type="flood",
+        risk_score=50,
+        assessment_date=date(2026, 1, 15),
+        model_version=model_version,
+    )
+
+    assert assessment.model_version == model_version
+    assert db.flush_called is True
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["", "   ", 123, [], {}],
+)
+def test_rejects_invalid_source(identifiers, collateral, source):
+    db = FakeSession(collateral)
+
+    with pytest.raises(ValueError, match="Assessment source"):
+        create_climate_risk_assessment(
+            db,
+            organization_id=identifiers["organization_id"],
+            collateral_id=identifiers["collateral_id"],
+            hazard_type="flood",
+            risk_score=50,
+            assessment_date=date(2026, 1, 15),
+            source=source,
+        )
+
+    assert db.added == []
+    assert db.flush_called is False
+
+
+def test_rejects_source_longer_than_column_limit(
+    identifiers, collateral
+):
+    db = FakeSession(collateral)
+
+    with pytest.raises(ValueError, match="must not exceed"):
+        create_climate_risk_assessment(
+            db,
+            organization_id=identifiers["organization_id"],
+            collateral_id=identifiers["collateral_id"],
+            hazard_type="flood",
+            risk_score=50,
+            assessment_date=date(2026, 1, 15),
+            source="s" * (MAX_SOURCE_LENGTH + 1),
+        )
+
+    assert db.added == []
+    assert db.flush_called is False
+
+
+def test_accepts_source_at_column_limit(identifiers, collateral):
+    db = FakeSession(collateral)
+    source = "s" * MAX_SOURCE_LENGTH
+
+    assessment = create_climate_risk_assessment(
+        db,
+        organization_id=identifiers["organization_id"],
+        collateral_id=identifiers["collateral_id"],
+        hazard_type="flood",
+        risk_score=50,
+        assessment_date=date(2026, 1, 15),
+        source=source,
+    )
+
+    assert assessment.source == source
+    assert db.flush_called is True
+
+
+def test_normalizes_source_and_model_version(
+    identifiers, collateral
+):
+    db = FakeSession(collateral)
+
+    assessment = create_climate_risk_assessment(
+        db,
+        organization_id=identifiers["organization_id"],
+        collateral_id=identifiers["collateral_id"],
+        hazard_type="flood",
+        risk_score=50,
+        assessment_date=date(2026, 1, 15),
+        source="  test-source  ",
+        model_version="  v2  ",
+    )
+
+    assert assessment.source == "test-source"
+    assert assessment.model_version == "v2"
 
 
 def test_rejects_invalid_assessment_date(identifiers, collateral):
