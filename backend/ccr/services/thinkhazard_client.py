@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 
 DEFAULT_BASE_URL = "https://thinkhazard.org/en"
 DEFAULT_TIMEOUT = 15
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 _HAZARD_CODE_PATTERN = re.compile(r"^[A-Z]{2,3}$")
 _DIVISION_CODE_PATTERN = re.compile(r"^[A-Z]{3}[A-Z0-9-]{0,29}$")
@@ -41,18 +42,40 @@ class ThinkHazardClient:
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
-        parsed_url = urlsplit(base_url)
+        if not isinstance(base_url, str) or not base_url.strip():
+            raise ValueError(
+                "base_url must be a valid HTTP or HTTPS URL."
+            )
+
+        try:
+            parsed_url = urlsplit(base_url)
+            hostname = parsed_url.hostname
+            port = parsed_url.port
+        except ValueError:
+            raise ValueError(
+                "base_url must be a valid HTTP or HTTPS URL."
+            ) from None
 
         if (
-            parsed_url.scheme not in {"http", "https"}
-            or not parsed_url.netloc
+            parsed_url.scheme.lower() not in {"http", "https"}
+            or not hostname
+            or parsed_url.username is not None
+            or parsed_url.password is not None
             or parsed_url.query
             or parsed_url.fragment
+            or any(character.isspace() for character in base_url)
+            or (port is not None and not 1 <= port <= 65535)
         ):
-            raise ValueError("base_url must be a valid HTTP or HTTPS URL.")
+            raise ValueError(
+                "base_url must be a valid HTTP or HTTPS URL."
+            )
 
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
-            raise ValueError("timeout must be a positive finite number.")
+        if isinstance(timeout, bool) or not isinstance(
+            timeout, (int, float)
+        ):
+            raise ValueError(
+                "timeout must be a positive finite number."
+            )
 
         try:
             timeout_value = float(timeout)
@@ -62,13 +85,17 @@ class ThinkHazardClient:
             ) from None
 
         if not math.isfinite(timeout_value) or timeout_value <= 0:
-            raise ValueError("timeout must be a positive finite number.")
+            raise ValueError(
+                "timeout must be a positive finite number."
+            )
 
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout_value
 
     @staticmethod
-    def _validate_division_code(division_code: int | str) -> int | str:
+    def _validate_division_code(
+        division_code: int | str,
+    ) -> int | str:
         """Accept legacy numeric IDs and modern provider string codes."""
 
         if isinstance(division_code, bool):
@@ -107,6 +134,11 @@ class ThinkHazardClient:
         return hazard_type
 
     def _get_json(self, path: str):
+        """Retrieve and decode a bounded JSON response."""
+
+        if not isinstance(path, str) or not path.startswith("/"):
+            raise ValueError("API path must be an absolute relative path.")
+
         url = f"{self.base_url}{path}"
         request = Request(
             url,
@@ -126,7 +158,12 @@ class ThinkHazardClient:
                         f"ThinkHazard returned HTTP status {status}."
                     )
 
-                payload = response.read()
+                payload = response.read(MAX_RESPONSE_BYTES + 1)
+
+                if len(payload) > MAX_RESPONSE_BYTES:
+                    raise ThinkHazardResponseValidationError(
+                        "ThinkHazard response exceeds the maximum allowed size."
+                    )
 
         except HTTPError as exc:
             raise ThinkHazardUnavailableError(
@@ -174,12 +211,18 @@ class ThinkHazardClient:
                     "Hazard results must contain hazardtype and hazardlevel."
                 )
 
-            if not isinstance(hazard_type.get("mnemonic"), str):
+            if (
+                not isinstance(hazard_type.get("mnemonic"), str)
+                or not hazard_type["mnemonic"].strip()
+            ):
                 raise ThinkHazardResponseValidationError(
                     "Hazard type mnemonic is missing."
                 )
 
-            if not isinstance(hazard_level.get("mnemonic"), str):
+            if (
+                not isinstance(hazard_level.get("mnemonic"), str)
+                or not hazard_level["mnemonic"].strip()
+            ):
                 raise ThinkHazardResponseValidationError(
                     "Hazard level mnemonic is missing."
                 )
@@ -211,7 +254,8 @@ class ThinkHazardClient:
                 "Hazard report is missing hazard_category."
             )
 
-        if not isinstance(category.get("hazard_level"), str):
+        hazard_level = category.get("hazard_level")
+        if not isinstance(hazard_level, str) or not hazard_level.strip():
             raise ThinkHazardResponseValidationError(
                 "Hazard report is missing its hazard level."
             )
@@ -260,7 +304,8 @@ class ThinkHazardClient:
                     "Administrative division has an invalid code."
                 )
 
-            if not isinstance(item.get("name"), str):
+            name = item.get("name")
+            if not isinstance(name, str) or not name.strip():
                 raise ThinkHazardResponseValidationError(
                     "Administrative division is missing its name."
                 )
