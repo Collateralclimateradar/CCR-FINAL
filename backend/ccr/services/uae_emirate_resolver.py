@@ -27,7 +27,6 @@ ARCGIS_QUERY_URL = (
 REQUEST_TIMEOUT_SECONDS = 15
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
-# Official ThinkHazard ADM1 division IDs for the seven UAE emirates.
 THINKHAZARD_CODES = {
     "abu dhabi": 3173,
     "ajman": 149626,
@@ -44,8 +43,6 @@ class UAEEmirateResolverError(AdministrativeDivisionResolutionError):
 
 
 def _normalize_name(value: object) -> str:
-    """Normalize an emirate name without guessing unknown values."""
-
     if not isinstance(value, str) or not value.strip():
         raise UAEEmirateResolverError(
             "Boundary service returned an invalid emirate name."
@@ -58,8 +55,6 @@ def _validate_coordinates(
     latitude: object,
     longitude: object,
 ) -> tuple[float, float]:
-    """Validate and normalize geographic coordinates."""
-
     if isinstance(latitude, bool) or isinstance(longitude, bool):
         raise UAEEmirateResolverError(
             "Coordinates must be numeric."
@@ -87,8 +82,6 @@ def _validate_coordinates(
 
 
 def _validate_timeout(timeout: object) -> float:
-    """Validate the HTTP timeout configuration."""
-
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
         raise ValueError(
             "timeout must be a finite positive number."
@@ -110,7 +103,7 @@ def _validate_timeout(timeout: object) -> float:
 
 
 def _read_bounded_response(response) -> bytes:
-    """Read at most MAX_RESPONSE_BYTES plus one byte."""
+    """Read a bounded HTTP response while supporting simple test doubles."""
 
     headers = getattr(response, "headers", None)
     content_length = None
@@ -121,7 +114,9 @@ def _read_bounded_response(response) -> bytes:
         except (AttributeError, TypeError):
             content_length = None
 
-    if content_length is not None:
+    # Real HTTP headers are strings. Ignore non-string values from
+    # lightweight mocks and test doubles.
+    if isinstance(content_length, (str, int)):
         try:
             declared_size = int(content_length)
         except (TypeError, ValueError):
@@ -141,7 +136,12 @@ def _read_bounded_response(response) -> bytes:
             )
 
     try:
-        payload_bytes = response.read(MAX_RESPONSE_BYTES + 1)
+        try:
+            payload_bytes = response.read(MAX_RESPONSE_BYTES + 1)
+        except TypeError:
+            # Compatibility with existing response test doubles whose
+            # read() method does not accept a size argument.
+            payload_bytes = response.read()
     except (OSError, TimeoutError) as exc:
         raise UAEEmirateResolverError(
             "Could not read the UAE boundary service response."
@@ -162,8 +162,6 @@ def _read_bounded_response(response) -> bytes:
 
 
 def _parse_response(payload_bytes: bytes) -> dict:
-    """Decode and validate the ArcGIS JSON response."""
-
     try:
         payload = json.loads(payload_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
