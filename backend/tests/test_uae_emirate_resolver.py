@@ -10,6 +10,7 @@ from ccr.services.administrative_division import (
     AdministrativeDivisionNotFoundError,
 )
 from ccr.services.uae_emirate_resolver import (
+    MAX_RESPONSE_BYTES,
     THINKHAZARD_CODES,
     UAEEmirateResolver,
     UAEEmirateResolverError,
@@ -41,11 +42,29 @@ def arcgis_response(name, pcode="ARE"):
     }
 
 
-def mock_urlopen(monkeypatch, payload):
-    response = Mock()
-    response.read.return_value = json.dumps(payload).encode("utf-8")
+def install_response(monkeypatch, response):
+    """Install a response object as the mocked urlopen result."""
+
     response.__enter__ = Mock(return_value=response)
     response.__exit__ = Mock(return_value=False)
+
+    def fake_urlopen(request, timeout):
+        return response
+
+    monkeypatch.setattr(
+        "ccr.services.uae_emirate_resolver.urlopen",
+        fake_urlopen,
+    )
+
+    return response
+
+
+def mock_urlopen(monkeypatch, payload):
+    response = Mock()
+    response.headers = {}
+    response.read.return_value = json.dumps(payload).encode("utf-8")
+
+    install_response(monkeypatch, response)
 
     captured = {}
 
@@ -58,6 +77,7 @@ def mock_urlopen(monkeypatch, payload):
         "ccr.services.uae_emirate_resolver.urlopen",
         fake_urlopen,
     )
+
     return captured
 
 
@@ -316,5 +336,139 @@ def test_network_error_is_converted_to_resolution_error(monkeypatch):
     with pytest.raises(
         UAEEmirateResolverError,
         match="Could not reach",
+    ):
+        resolver.resolve(latitude=25.2, longitude=55.3)
+
+
+# ---------------------------------------------------------------------
+# Response size and Content-Length validation
+# ---------------------------------------------------------------------
+
+
+def test_oversized_response_is_rejected(monkeypatch):
+    response = Mock()
+    response.headers = {}
+    response.read.return_value = b"x" * (MAX_RESPONSE_BYTES + 1)
+
+    install_response(monkeypatch, response)
+
+    resolver = UAEEmirateResolver()
+
+    with pytest.raises(
+        UAEEmirateResolverError,
+        match="maximum allowed size",
+    ):
+        resolver.resolve(latitude=25.2, longitude=55.3)
+
+    response.read.assert_called_once_with(MAX_RESPONSE_BYTES + 1)
+
+
+@pytest.mark.parametrize(
+    "content_length",
+    [
+        "invalid",
+        "-1",
+    ],
+)
+def test_invalid_content_length_is_rejected(
+    monkeypatch,
+    content_length,
+):
+    response = Mock()
+    response.headers = {"Content-Length": content_length}
+    response.read.return_value = b"{}"
+
+    install_response(monkeypatch, response)
+
+    resolver = UAEEmirateResolver()
+
+    with pytest.raises(
+        UAEEmirateResolverError,
+        match="invalid Content-Length",
+    ):
+        resolver.resolve(latitude=25.2, longitude=55.3)
+
+    response.read.assert_not_called()
+
+
+def test_declared_oversized_content_length_is_rejected(monkeypatch):
+    response = Mock()
+    response.headers = {
+        "Content-Length": str(MAX_RESPONSE_BYTES + 1),
+    }
+    response.read.return_value = b"{}"
+
+    install_response(monkeypatch, response)
+
+    resolver = UAEEmirateResolver()
+
+    with pytest.raises(
+        UAEEmirateResolverError,
+        match="maximum allowed size",
+    ):
+        resolver.resolve(latitude=25.2, longitude=55.3)
+
+    response.read.assert_not_called()
+
+
+# ---------------------------------------------------------------------
+# Response reading and decoding validation
+# ---------------------------------------------------------------------
+
+
+def test_response_read_oserror_is_converted(monkeypatch):
+    response = Mock()
+    response.headers = {}
+    response.read.side_effect = OSError("Read failed")
+
+    install_response(monkeypatch, response)
+
+    resolver = UAEEmirateResolver()
+
+    with pytest.raises(
+        UAEEmirateResolverError,
+        match="Could not read",
+    ):
+        resolver.resolve(latitude=25.2, longitude=55.3)
+
+
+def test_non_bytes_response_body_is_rejected(monkeypatch):
+    response = Mock()
+    response.headers = {}
+    response.read.return_value = '{"features": []}'
+
+    install_response(monkeypatch, response)
+
+    resolver = UAEEmirateResolver()
+
+    with pytest.raises(
+        UAEEmirateResolverError,
+        match="invalid response body",
+    ):
+        resolver.resolve(latitude=25.2, longitude=55.3)
+
+
+@pytest.mark.parametrize(
+    "response_body",
+    [
+        b"{invalid-json",
+        b"\xff\xfe\xfa",
+    ],
+)
+def test_invalid_json_or_encoding_is_rejected(
+    monkeypatch,
+    response_body,
+):
+    response = Mock()
+    response.headers = {}
+    response.read.return_value = response_body
+
+    install_response(monkeypatch, response)
+
+    resolver = UAEEmirateResolver()
+
+    with pytest.raises(
+        UAEEmirateResolverError,
+        match="invalid JSON",
     ):
         resolver.resolve(latitude=25.2, longitude=55.3)
