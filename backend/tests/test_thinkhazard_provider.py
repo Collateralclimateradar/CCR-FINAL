@@ -1,8 +1,6 @@
 
 """Tests for the ThinkHazard climate data provider adapter."""
 
-from datetime import datetime, timezone
-
 import pytest
 
 from ccr.services.administrative_division import (
@@ -129,10 +127,16 @@ def test_returns_normalized_results(
     resolver,
     monkeypatch,
 ):
+    requested_codes = []
+
+    def get_hazards(code):
+        requested_codes.append(code)
+        return flood_payload()
+
     monkeypatch.setattr(
         client,
         "get_all_hazards",
-        lambda code: flood_payload(),
+        get_hazards,
     )
 
     provider = make_provider(client, resolver)
@@ -167,6 +171,7 @@ def test_returns_normalized_results(
     assert flood.retrieved_at.tzinfo is not None
 
     assert resolver.calls == [(LATITUDE, LONGITUDE)]
+    assert requested_codes == [DIVISION_CODE]
 
 
 def test_passes_administrative_area_metadata_to_results(
@@ -206,15 +211,89 @@ def test_passes_administrative_area_metadata_to_results(
     assert result.administrative_level == "admin1"
 
 
+def test_uses_admin2_metadata_when_available(
+    client,
+    monkeypatch,
+):
+    resolver = FakeDivisionResolver(
+        result=AdministrativeDivision(
+            code=DIVISION_CODE,
+            name="Ajman City",
+            country="United Arab Emirates",
+            admin1="Ajman",
+            admin2="Ajman City",
+        )
+    )
+
+    monkeypatch.setattr(
+        client,
+        "get_all_hazards",
+        lambda code: flood_payload(),
+    )
+
+    provider = make_provider(client, resolver)
+
+    results = provider.assess_location(
+        latitude=LATITUDE,
+        longitude=LONGITUDE,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].assessment_scope == "administrative_area"
+    assert results[0].administrative_area == "Ajman City"
+    assert results[0].administrative_level == "admin2"
+
+
+def test_uses_provider_division_metadata_without_admin_levels(
+    client,
+    monkeypatch,
+):
+    resolver = FakeDivisionResolver(
+        result=AdministrativeDivision(
+            code=DIVISION_CODE,
+            name="Test Provider Division",
+            country="United Arab Emirates",
+            admin1=None,
+            admin2=None,
+        )
+    )
+
+    monkeypatch.setattr(
+        client,
+        "get_all_hazards",
+        lambda code: flood_payload(),
+    )
+
+    provider = make_provider(client, resolver)
+
+    results = provider.assess_location(
+        latitude=LATITUDE,
+        longitude=LONGITUDE,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].assessment_scope == "administrative_area"
+    assert results[0].administrative_area == "Test Provider Division"
+    assert results[0].administrative_level == "provider_division"
+
+
 def test_requests_only_selected_hazards(
     client,
     resolver,
     monkeypatch,
 ):
+    requested_codes = []
+
+    def get_hazards(code):
+        requested_codes.append(code)
+        return flood_payload()
+
     monkeypatch.setattr(
         client,
         "get_all_hazards",
-        lambda code: flood_payload(),
+        get_hazards,
     )
 
     provider = make_provider(client, resolver)
@@ -228,6 +307,7 @@ def test_requests_only_selected_hazards(
     assert len(results) == 1
     assert results[0].hazard == ClimateHazard.COASTAL
     assert results[0].level == HazardLevel.MODERATE
+    assert requested_codes == [DIVISION_CODE]
 
 
 def test_empty_hazards_skip_external_calls(
@@ -285,6 +365,28 @@ def test_rejects_invalid_coordinates(
     assert resolver.calls == []
 
 
+def test_passes_coordinates_to_resolver_in_correct_order(
+    client,
+    resolver,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        client,
+        "get_all_hazards",
+        lambda code: flood_payload(),
+    )
+
+    provider = make_provider(client, resolver)
+
+    provider.assess_location(
+        latitude=LATITUDE,
+        longitude=LONGITUDE,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert resolver.calls == [(LATITUDE, LONGITUDE)]
+
+
 def test_rejects_invalid_hazard_collection(
     client,
     resolver,
@@ -333,14 +435,61 @@ def test_handles_resolver_failure(client):
         )
 
 
-def test_rejects_invalid_resolver_result(client):
-    resolver = FakeDivisionResolver(
-        result=AdministrativeDivision(
+@pytest.mark.parametrize(
+    "invalid_division",
+    [
+        object(),
+        AdministrativeDivision(
             code=0,
             name="Test Division",
             country="United Arab Emirates",
+        ),
+        AdministrativeDivision(
+            code=-1,
+            name="Test Division",
+            country="United Arab Emirates",
+        ),
+        AdministrativeDivision(
+            code=DIVISION_CODE,
+            name="",
+            country="United Arab Emirates",
+        ),
+        AdministrativeDivision(
+            code=DIVISION_CODE,
+            name="Test Division",
+            country="",
+        ),
+        AdministrativeDivision(
+            code=DIVISION_CODE,
+            name="Test Division",
+            country="United Arab Emirates",
+            admin1="",
+        ),
+        AdministrativeDivision(
+            code=DIVISION_CODE,
+            name="Test Division",
+            country="United Arab Emirates",
+            admin2=" ",
+        ),
+    ],
+)
+def test_rejects_invalid_resolver_results(
+    client,
+    invalid_division,
+    monkeypatch,
+):
+    def unexpected_call(_code):
+        raise AssertionError(
+            "ThinkHazard must not be called with invalid division data."
         )
+
+    monkeypatch.setattr(
+        client,
+        "get_all_hazards",
+        unexpected_call,
     )
+
+    resolver = FakeDivisionResolver(result=invalid_division)
     provider = make_provider(client, resolver)
 
     with pytest.raises(ClimateDataValidationError):
@@ -349,6 +498,8 @@ def test_rejects_invalid_resolver_result(client):
             longitude=LONGITUDE,
             hazards=(ClimateHazard.FLOOD,),
         )
+
+    assert resolver.calls == [(LATITUDE, LONGITUDE)]
 
 
 def test_handles_thinkhazard_unavailability(
