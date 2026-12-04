@@ -273,10 +273,16 @@ def test_exposure_report_returns_collateral_loan_and_hazard_data(
     allocation = item["loan_allocations"][0]
 
     assert allocation["loan_reference"].startswith("LOAN-")
+    assert allocation["loan_status"] == "active"
     assert allocation["currency"] == "AED"
+
     assert Decimal(
         allocation["allocated_exposure_amount"]
     ) == Decimal("125000.00")
+
+    assert Decimal(
+        allocation["outstanding_balance"]
+    ) == Decimal("400000.00")
 
     assert report["assessment_notice"]
 
@@ -304,6 +310,69 @@ def test_exposure_report_rejects_cross_organization_access(
     )
 
     assert response.status_code == 404
+
+
+def test_exposure_report_excludes_other_organizations_data(
+    exposure_api_client,
+):
+    bank_a = create_bank(
+        exposure_api_client,
+        "Exposure Isolation Bank A",
+    )
+    bank_b = create_bank(
+        exposure_api_client,
+        "Exposure Isolation Bank B",
+    )
+
+    headers_a = create_user_and_login(
+        exposure_api_client,
+        bank_a,
+    )
+
+    collateral_a = create_collateral(
+        exposure_api_client,
+        bank_a,
+    )
+    collateral_b = create_collateral(
+        exposure_api_client,
+        bank_b,
+    )
+
+    create_exposure_records(
+        exposure_api_client,
+        bank_a,
+        collateral_a,
+    )
+    create_exposure_records(
+        exposure_api_client,
+        bank_b,
+        collateral_b,
+    )
+
+    response = exposure_api_client.get(
+        report_url(bank_a),
+        headers=headers_a,
+    )
+
+    assert response.status_code == 200, response.text
+
+    report = response.json()
+
+    assert report["organization_id"] == bank_a
+    assert report["collateral_count"] == 1
+    assert len(report["items"]) == 1
+
+    returned_collateral_ids = {
+        item["collateral_id"]
+        for item in report["items"]
+    }
+
+    assert returned_collateral_ids == {collateral_a}
+    assert collateral_b not in returned_collateral_ids
+
+    assert Decimal(
+        report["allocated_exposure_by_currency"]["AED"]
+    ) == Decimal("125000.00")
 
 
 def test_viewer_can_read_exposure_report(
