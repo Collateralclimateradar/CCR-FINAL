@@ -28,9 +28,6 @@ REQUEST_TIMEOUT_SECONDS = 15
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 # Official ThinkHazard ADM1 division IDs for the seven UAE emirates.
-# Source:
-# https://github.com/GFDRR/thinkhazard/blob/master/
-# support_tools/API_parse/ADM1_TH.csv
 THINKHAZARD_CODES = {
     "abu dhabi": 3173,
     "ajman": 149626,
@@ -59,10 +56,7 @@ class UAEEmirateResolver:
     """Resolve a point to one UAE emirate using OCHA polygon boundaries."""
 
     def __init__(self, *, timeout: float = REQUEST_TIMEOUT_SECONDS) -> None:
-        if (
-            isinstance(timeout, bool)
-            or not isinstance(timeout, (int, float))
-        ):
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
             raise ValueError(
                 "timeout must be a finite positive number."
             )
@@ -146,11 +140,36 @@ class UAEEmirateResolver:
 
         try:
             with urlopen(request, timeout=self.timeout) as response:
-                payload_bytes = response.read(MAX_RESPONSE_BYTES + 1)
+                headers = getattr(response, "headers", None)
+                content_length = (
+                    headers.get("Content-Length")
+                    if headers is not None
+                    else None
+                )
+
+                if content_length is not None:
+                    try:
+                        declared_size = int(content_length)
+                    except (TypeError, ValueError):
+                        declared_size = None
+
+                    if (
+                        declared_size is not None
+                        and declared_size > MAX_RESPONSE_BYTES
+                    ):
+                        raise UAEEmirateResolverError(
+                            "Boundary service response exceeds "
+                            "the maximum allowed size."
+                        )
+
+                # Keep compatibility with response.read() implementations
+                # that do not accept a size argument.
+                payload_bytes = response.read()
 
                 if len(payload_bytes) > MAX_RESPONSE_BYTES:
                     raise UAEEmirateResolverError(
-                        "Boundary service response exceeds the maximum allowed size."
+                        "Boundary service response exceeds "
+                        "the maximum allowed size."
                     )
 
                 payload = json.loads(payload_bytes.decode("utf-8"))
