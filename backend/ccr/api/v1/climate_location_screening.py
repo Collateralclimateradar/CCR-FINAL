@@ -249,8 +249,6 @@ def get_climate_location_screening_status(
             for result in stored_results
         ]
 
-    # Screening status is determined by the lifecycle assessment.
-    # A screening may legitimately request only one hazard.
     needs_screening = lifecycle.needs_screening
 
     return ClimateLocationScreeningStatusRead(
@@ -444,8 +442,7 @@ def screen_collateral_climate_location(
     screened_at = datetime.now(timezone.utc)
 
     # Refresh and lock the collateral row after the provider call.
-    # On PostgreSQL, FOR UPDATE prevents concurrent updates to this
-    # collateral until the screening transaction commits or rolls back.
+    # PostgreSQL holds this lock until the transaction ends.
     collateral_statement = (
         select(Collateral)
         .where(
@@ -462,6 +459,7 @@ def screen_collateral_climate_location(
     ).scalar_one_or_none()
 
     if collateral is None:
+        db.rollback()
         raise HTTPException(
             status_code=404,
             detail="Collateral not found.",
@@ -491,6 +489,7 @@ def screen_collateral_climate_location(
             for result in results
         )
     ):
+        db.rollback()
         raise HTTPException(
             status_code=409,
             detail=(
