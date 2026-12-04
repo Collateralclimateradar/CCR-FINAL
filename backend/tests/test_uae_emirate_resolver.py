@@ -121,6 +121,12 @@ def test_query_uses_point_geometry_and_uae_filter(monkeypatch):
         (None, 55),
         (25, None),
         (True, 55),
+        (float("nan"), 55),
+        (float("inf"), 55),
+        (float("-inf"), 55),
+        (25, float("nan")),
+        (25, float("inf")),
+        (25, float("-inf")),
     ],
 )
 def test_invalid_coordinates_do_not_make_network_call(
@@ -142,10 +148,30 @@ def test_invalid_coordinates_do_not_make_network_call(
         resolver.resolve(latitude=latitude, longitude=longitude)
 
 
-@pytest.mark.parametrize("timeout", [0, -1, True, "invalid", None])
+@pytest.mark.parametrize(
+    "timeout",
+    [
+        0,
+        -1,
+        True,
+        "invalid",
+        None,
+        float("inf"),
+        float("-inf"),
+        float("nan"),
+        pytest.param(10**10000, id="extremely-large-integer"),
+    ],
+)
 def test_invalid_timeout_is_rejected(timeout):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="timeout"):
         UAEEmirateResolver(timeout=timeout)
+
+
+@pytest.mark.parametrize("timeout", [0.1, 1, 15, 30.5])
+def test_valid_timeout_is_accepted(timeout):
+    resolver = UAEEmirateResolver(timeout=timeout)
+
+    assert resolver.timeout == float(timeout)
 
 
 def test_empty_features_raise_not_found(monkeypatch):
