@@ -1,3 +1,4 @@
+
 """API version 1: collects all v1 routes."""
 
 from fastapi import APIRouter
@@ -9,6 +10,9 @@ from ccr.api.v1.climate_assessments import (
 )
 from ccr.api.v1.climate_location_screening import (
     router as climate_location_screening_router,
+)
+from ccr.api.v1.climate_screening_ai import (
+    router as climate_screening_ai_router,
 )
 from ccr.api.v1.collateral_climate_exposure import (
     router as collateral_climate_exposure_router,
@@ -27,6 +31,7 @@ api_router.include_router(auth_router)
 api_router.include_router(audit_router)
 api_router.include_router(climate_assessments_router)
 api_router.include_router(climate_location_screening_router)
+api_router.include_router(climate_screening_ai_router)
 api_router.include_router(collaterals_router)
 api_router.include_router(loan_collateral_allocations_router)
 api_router.include_router(collateral_climate_exposure_router)
