@@ -1,4 +1,3 @@
-
 """Tests for the ThinkHazard API client."""
 
 import json
@@ -9,6 +8,7 @@ import pytest
 
 from ccr.services import thinkhazard_client as client_module
 from ccr.services.thinkhazard_client import (
+    MAX_RESPONSE_BYTES,
     ThinkHazardClient,
     ThinkHazardResponseValidationError,
     ThinkHazardUnavailableError,
@@ -16,9 +16,18 @@ from ccr.services.thinkhazard_client import (
 
 
 class FakeResponse:
-    def __init__(self, payload, status=200):
+    def __init__(
+        self,
+        payload,
+        status=200,
+        headers=None,
+        read_error=None,
+    ):
         self.payload = payload
         self.status = status
+        self.headers = headers or {}
+        self.read_error = read_error
+        self.read_calls = 0
 
     def __enter__(self):
         return self
@@ -27,6 +36,11 @@ class FakeResponse:
         return False
 
     def read(self):
+        self.read_calls += 1
+
+        if self.read_error is not None:
+            raise self.read_error
+
         return self.payload
 
 
@@ -423,3 +437,157 @@ def test_client_rejects_invalid_json(
 
     with pytest.raises(ThinkHazardResponseValidationError):
         client.get_all_hazards(12345)
+
+
+def test_client_rejects_response_larger_than_maximum_size(
+    client,
+    monkeypatch,
+):
+    response = FakeResponse(
+        b"x" * (MAX_RESPONSE_BYTES + 1),
+    )
+
+    monkeypatch.setattr(
+        client_module,
+        "urlopen",
+        lambda request, timeout: response,
+    )
+
+    with pytest.raises(
+        ThinkHazardResponseValidationError,
+        match="maximum allowed size",
+    ):
+        client.get_all_hazards(12345)
+
+
+def test_client_rejects_content_length_larger_than_maximum_size(
+    client,
+    monkeypatch,
+):
+    response = FakeResponse(
+        b"[]",
+        headers={
+            "Content-Length": str(MAX_RESPONSE_BYTES + 1),
+        },
+    )
+
+    monkeypatch.setattr(
+        client_module,
+        "urlopen",
+        lambda request, timeout: response,
+    )
+
+    with pytest.raises(
+        ThinkHazardResponseValidationError,
+        match="maximum allowed size",
+    ):
+        client.get_all_hazards(12345)
+
+    assert response.read_calls == 0
+
+
+def test_client_rejects_negative_content_length(
+    client,
+    monkeypatch,
+):
+    response = FakeResponse(
+        b"[]",
+        headers={"Content-Length": "-1"},
+    )
+
+    monkeypatch.setattr(
+        client_module,
+        "urlopen",
+        lambda request, timeout: response,
+    )
+
+    with pytest.raises(
+        ThinkHazardResponseValidationError,
+        match="invalid Content-Length",
+    ):
+        client.get_all_hazards(12345)
+
+    assert response.read_calls == 0
+
+
+def test_client_handles_non_numeric_content_length(
+    client,
+    monkeypatch,
+):
+    response = FakeResponse(
+        b"[]",
+        headers={"Content-Length": "invalid"},
+    )
+
+    monkeypatch.setattr(
+        client_module,
+        "urlopen",
+        lambda request, timeout: response,
+    )
+
+    assert client.get_all_hazards(12345) == []
+
+
+def test_client_rejects_non_bytes_response_body(
+    client,
+    monkeypatch,
+):
+    response = FakeResponse("not bytes")
+
+    monkeypatch.setattr(
+        client_module,
+        "urlopen",
+        lambda request, timeout: response,
+    )
+
+    with pytest.raises(
+        ThinkHazardResponseValidationError,
+        match="invalid response body",
+    ):
+        client.get_all_hazards(12345)
+
+
+def test_client_converts_response_read_os_error(
+    client,
+    monkeypatch,
+):
+    response = FakeResponse(
+        b"",
+        read_error=OSError("Connection interrupted"),
+    )
+
+    monkeypatch.setattr(
+        client_module,
+        "urlopen",
+        lambda request, timeout: response,
+    )
+
+    with pytest.raises(
+        ThinkHazardUnavailableError,
+        match="Could not retrieve data",
+    ):
+        client.get_all_hazards(12345)
+
+
+def test_client_accepts_response_with_no_content_length(
+    client,
+    monkeypatch,
+):
+    payload = [
+        {
+            "hazardtype": {"mnemonic": "FL", "name": "River Flood"},
+            "hazardlevel": {"mnemonic": "HIG", "name": "High"},
+        }
+    ]
+    response = FakeResponse(
+        json.dumps(payload).encode("utf-8"),
+    )
+
+    monkeypatch.setattr(
+        client_module,
+        "urlopen",
+        lambda request, timeout: response,
+    )
+
+    assert client.get_all_hazards(12345) == payload
+    assert response.read_calls == 1
