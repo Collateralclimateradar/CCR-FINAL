@@ -86,6 +86,11 @@ def _validate_amount(amount: Decimal) -> None:
             "Allocation amount exceeds the supported precision."
         )
 
+    if amount.adjusted() > 15:
+        raise LoanAllocationValidationError(
+            "Allocation amount exceeds the maximum supported value."
+        )
+
 
 def _get_active_collateral(
     db: Session,
