@@ -1,5 +1,6 @@
 
 """Application settings, read from environment variables (or a .env file)."""
+
 from functools import lru_cache
 
 from pydantic import Field
@@ -19,21 +20,24 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # Comma-separated list of explicitly trusted frontend origins.
-    # Example: http://localhost:5500,http://127.0.0.1:5500
-    # Empty by default: no cross-origin browser access is allowed.
     cors_allowed_origins: str = ""
 
-    # The login-free development routes are OFF unless this is explicitly true.
-    # They are never enabled when environment is "production".
+    # Development routes remain disabled unless explicitly enabled.
     enable_dev_routes: bool = False
 
-    # Secret used to sign login tokens. There is no usable default on purpose:
-    # login stays disabled until a secret of at least 32 characters is set.
-    jwt_secret: str = ""
+    # JWT configuration.
+    jwt_secret: str = Field(default="", repr=False)
     jwt_expire_minutes: int = Field(default=30, ge=1, le=1440)
 
-    # Required on purpose: there is no default, so no password lives in code.
+    # Database configuration.
     database_url: str
+
+    # OpenAI configuration.
+    # Keep the API key in the environment, never in source code.
+    openai_api_key: str = Field(default="", repr=False)
+    openai_model: str = "gpt-6-luna"
+    openai_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    openai_max_retries: int = Field(default=2, ge=0, le=5)
 
 
 @lru_cache
