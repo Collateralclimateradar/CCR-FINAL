@@ -1,14 +1,14 @@
 
 """Require collateral latitude and longitude together.
 
-Revision ID: 0014_collateral_coordinates_together
+Revision ID: 0014_collat_coords
 Revises: 0013_valuation_currency_check
 """
 
 from alembic import op
 
 
-revision = "0014_collateral_coordinates_together"
+revision = "0014_collat_coords"
 down_revision = "0013_valuation_currency_check"
 branch_labels = None
 depends_on = None
