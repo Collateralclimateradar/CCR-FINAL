@@ -86,7 +86,7 @@ def test_client_rejects_invalid_base_url(base_url):
         float("inf"),
         float("-inf"),
         float("nan"),
-        10**10000,
+        pytest.param(10**10000, id="extremely-large-integer"),
     ],
 )
 def test_client_rejects_invalid_timeout(timeout):
