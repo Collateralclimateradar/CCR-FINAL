@@ -6,7 +6,6 @@ Revises: 0012_audit_logs_immutable
 """
 
 from alembic import op
-import sqlalchemy as sa
 
 
 revision = "0013_valuation_currency_check"
@@ -16,16 +15,16 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_check_constraint(
-        "ck_valuations_currency_iso_format",
-        "valuations",
-        "length(currency) = 3 AND currency = upper(currency)",
-    )
+    with op.batch_alter_table("valuations") as batch_op:
+        batch_op.create_check_constraint(
+            "currency_iso_format",
+            "length(currency) = 3 AND currency = upper(currency)",
+        )
 
 
 def downgrade() -> None:
-    op.drop_constraint(
-        "ck_valuations_currency_iso_format",
-        "valuations",
-        type_="check",
-    )
+    with op.batch_alter_table("valuations") as batch_op:
+        batch_op.drop_constraint(
+            "currency_iso_format",
+            type_="check",
+        )
