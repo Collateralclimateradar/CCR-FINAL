@@ -56,6 +56,11 @@ jobs:
           DATABASE_URL: ${{ env.CI_DATABASE_URL }}
         run: alembic upgrade head
 
+      - name: Run climate screening PostgreSQL lock test
+        env:
+          DATABASE_URL: ${{ env.CI_DATABASE_URL }}
+        run: pytest -q tests/test_climate_location_screening_postgres.py
+
       - name: Verify append-only protection on real PostgreSQL
         env:
           DATABASE_URL: ${{ env.CI_DATABASE_URL }}
