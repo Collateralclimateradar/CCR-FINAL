@@ -4,8 +4,20 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+AllocationAmount = Annotated[
+    Decimal,
+    Field(
+        gt=0,
+        max_digits=18,
+        decimal_places=2,
+        allow_inf_nan=False,
+    ),
+]
 
 
 class LoanCollateralCreate(BaseModel):
@@ -14,11 +26,7 @@ class LoanCollateralCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     collateral_id: uuid.UUID
-    allocated_exposure_amount: Decimal = Field(
-        gt=0,
-        max_digits=18,
-        decimal_places=2,
-    )
+    allocated_exposure_amount: AllocationAmount
 
 
 class LoanCollateralUpdate(BaseModel):
@@ -26,11 +34,7 @@ class LoanCollateralUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    allocated_exposure_amount: Decimal = Field(
-        gt=0,
-        max_digits=18,
-        decimal_places=2,
-    )
+    allocated_exposure_amount: AllocationAmount
 
 
 class LoanCollateralRead(BaseModel):
