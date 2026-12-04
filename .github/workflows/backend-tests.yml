@@ -67,11 +67,12 @@ jobs:
         run: |
           python - <<'PY'
           from datetime import datetime, timezone
+          import os
 
           from sqlalchemy import create_engine, text
           from sqlalchemy.exc import DBAPIError
 
-          engine = create_engine(__import__("os").environ["DATABASE_URL"])
+          engine = create_engine(os.environ["DATABASE_URL"])
 
           organization_id = "00000000-0000-0000-0000-000000000001"
           collateral_id = "00000000-0000-0000-0000-000000000002"
