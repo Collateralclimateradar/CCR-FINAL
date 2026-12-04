@@ -3,7 +3,8 @@
 
 import json
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Sequence
 
 from ccr.ai.providers.base import (
@@ -33,6 +34,18 @@ Strict rules:
 """
 
 
+def _normalize_timestamp(value: datetime | str) -> str:
+    """Convert supported timestamp values into JSON-safe strings."""
+
+    if isinstance(value, datetime):
+        return value.isoformat()
+
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+
+    raise ValueError("Timestamp must be a datetime or non-empty string.")
+
+
 @dataclass(frozen=True, slots=True)
 class ClimateHazardFinding:
     """Validated hazard information supplied to the AI analysis layer."""
@@ -41,7 +54,7 @@ class ClimateHazardFinding:
     level: str
     source: str
     assessment_scope: str
-    retrieved_at: str
+    retrieved_at: datetime | str
     administrative_area: str | None = None
     administrative_level: str | None = None
     raw_category: str | None = None
@@ -53,10 +66,17 @@ class ClimateHazardFinding:
             self.level,
             self.source,
             self.assessment_scope,
-            self.retrieved_at,
         )
-        if any(not value.strip() for value in required):
-            raise ValueError("Hazard finding contains an empty required value.")
+
+        if any(
+            not isinstance(value, str) or not value.strip()
+            for value in required
+        ):
+            raise ValueError(
+                "Hazard finding contains an empty required value."
+            )
+
+        _normalize_timestamp(self.retrieved_at)
 
 
 async def analyze_climate_screening(
@@ -64,7 +84,7 @@ async def analyze_climate_screening(
     *,
     collateral_id: uuid.UUID,
     screening_id: uuid.UUID,
-    screened_at: str,
+    screened_at: datetime | str,
     findings: Sequence[ClimateHazardFinding],
 ) -> AIResponse:
     """Generate an explanation of an existing validated screening."""
@@ -73,17 +93,32 @@ async def analyze_climate_screening(
         raise ValueError("At least one hazard finding is required.")
 
     hazards = [finding.hazard for finding in findings]
+
     if len(hazards) != len(set(hazards)):
         raise ValueError("Duplicate hazard findings are not allowed.")
 
-    if not screened_at.strip():
-        raise ValueError("screened_at cannot be empty.")
+    normalized_screened_at = _normalize_timestamp(screened_at)
 
     screening_data = {
         "collateral_id": str(collateral_id),
         "screening_id": str(screening_id),
-        "screened_at": screened_at,
-        "findings": [asdict(finding) for finding in findings],
+        "screened_at": normalized_screened_at,
+        "findings": [
+            {
+                "hazard": finding.hazard,
+                "level": finding.level,
+                "source": finding.source,
+                "assessment_scope": finding.assessment_scope,
+                "retrieved_at": _normalize_timestamp(
+                    finding.retrieved_at
+                ),
+                "administrative_area": finding.administrative_area,
+                "administrative_level": finding.administrative_level,
+                "raw_category": finding.raw_category,
+                "reference_url": finding.reference_url,
+            }
+            for finding in findings
+        ],
     }
 
     request = AIRequest(
