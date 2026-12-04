@@ -78,6 +78,7 @@ tr.clickable:hover td{background:var(--soft)}
 .empty{text-align:center;padding:28px;color:var(--mut)}
 .hidden{display:none!important}
 .spinner{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-left-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle}
+.ai-result{white-space:pre-wrap;line-height:1.9;overflow-wrap:anywhere}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(max-width:850px){
  .app{grid-template-columns:1fr}
@@ -148,10 +149,6 @@ tr.clickable:hover td{background:var(--soft)}
 <script>
 "use strict";
 
-/*
- * Local backend configuration.
- * If your backend runs on another address, change API_BASE.
- */
 const API_BASE = "http://127.0.0.1:8000/api/v1";
 const TOKEN_KEY = "ccr_access_token";
 
@@ -201,7 +198,11 @@ const translations = {
     refresh_success:"تم تحديث البيانات.",unknown:"غير محدد",not_assessed:"لم يتم التقييم",
     exposure_by_currency:"التعرض حسب العملة",loan_allocations:"توزيعات القروض",
     loan_reference:"مرجع القرض",loan_status:"حالة القرض",outstanding:"الرصيد القائم",
-    allocated:"التعرض المخصص",not_available:"غير متوفر"
+    allocated:"التعرض المخصص",not_available:"غير متوفر",
+    ai_analysis:"تحليل الذكاء الاصطناعي",
+    run_ai_analysis:"تحليل نتائج الفحص",
+    ai_loading:"جارٍ إعداد التحليل…",
+    ai_unavailable:"تعذر إعداد التحليل."
   },
   en: {
     login_title:"Sign in",login_sub:"Sign in to access your collateral portfolio and climate risk data.",
@@ -237,7 +238,11 @@ const translations = {
     screening_results:"Saved screening results",refresh_success:"Data refreshed.",
     unknown:"Unknown",not_assessed:"Not assessed",exposure_by_currency:"Exposure by currency",
     loan_allocations:"Loan allocations",loan_reference:"Loan reference",loan_status:"Loan status",
-    outstanding:"Outstanding balance",allocated:"Allocated exposure",not_available:"Not available"
+    outstanding:"Outstanding balance",allocated:"Allocated exposure",not_available:"Not available",
+    ai_analysis:"AI Analysis",
+    run_ai_analysis:"Analyze Screening",
+    ai_loading:"Preparing analysis…",
+    ai_unavailable:"Unable to generate analysis."
   }
 };
 
@@ -268,12 +273,12 @@ function clearMessage(){
   el.className = "hidden";
   el.textContent = "";
 }
-function setLoading(button, loading){
+function setLoading(button, loading, loadingText){
   if(!button) return;
   button.disabled = loading;
   if(loading){
     button.dataset.originalText = button.textContent;
-    button.innerHTML = '<span class="spinner"></span> ' + esc(t("loading"));
+    button.textContent = loadingText || t("loading");
   }else if(button.dataset.originalText){
     button.textContent = button.dataset.originalText;
     delete button.dataset.originalText;
@@ -516,6 +521,7 @@ async function openCollateral(id){
     detail.innerHTML = `<div class="error">${esc(error.message)}</div>`;
   }
 }
+
 function renderCollateralDetail(item,status){
   const results = Array.isArray(status.latest_results) ? status.latest_results : [];
   return `
@@ -551,10 +557,28 @@ function renderCollateralDetail(item,status){
         </tr>`).join("")}</tbody>
       </table></div>` : `<p class="muted">${t("no_data")}</p>`}
       <div class="notice">${esc(status.assessment_notice || t("screening_notice"))}</div>
-      <button class="btn primary" id="screenButton" data-action="screen" ${!status.location_available ? "disabled" : ""}>${t("screen_now")}</button>
+
+      <div id="aiAnalysisResult" class="notice ai-result hidden" aria-live="polite"></div>
+
+      <div class="toolbar">
+        <button
+          class="btn primary"
+          id="aiAnalysisButton"
+          type="button"
+          ${!results.length ? "disabled" : ""}
+        >${t("run_ai_analysis")}</button>
+
+        <button
+          class="btn primary"
+          id="screenButton"
+          type="button"
+          ${!status.location_available ? "disabled" : ""}
+        >${t("screen_now")}</button>
+      </div>
     </div>
   `;
 }
+
 function bindPageActions(){
   const search = document.getElementById("collateralSearch");
   if(search) search.addEventListener("input", () => {
@@ -564,35 +588,104 @@ function bindPageActions(){
     const next = document.getElementById("collateralSearch");
     if(next){next.focus();next.setSelectionRange(pos,pos);}
   });
+
   document.querySelectorAll("[data-collateral]").forEach(row => {
     row.addEventListener("click", () => openCollateral(row.dataset.collateral));
   });
+
   document.querySelectorAll("[data-action]").forEach(button => {
     button.addEventListener("click", async () => {
       const action = button.dataset.action;
       if(action === "refresh"){
-        try{setLoading(button,true);await refreshAll();showMessage(t("refresh_success"),"success");}
-        catch(e){showMessage(e.message);}
+        try{
+          setLoading(button,true);
+          await refreshAll();
+          showMessage(t("refresh_success"),"success");
+        }catch(e){
+          showMessage(e.message);
+        }
       }
-      if(action === "go-collaterals"){state.page="collaterals";render();}
+      if(action === "go-collaterals"){
+        state.page="collaterals";
+        render();
+      }
+      if(action === "close-detail"){
+        state.selectedCollateral = null;
+        state.screeningStatus = null;
+        document.getElementById("collateralDetail").innerHTML = "";
+      }
     });
   });
 }
+
 function bindDetailActions(id){
-  document.querySelector('[data-action="close-detail"]')?.addEventListener("click", () => {
-    state.selectedCollateral = null;
-    state.screeningStatus = null;
-    document.getElementById("collateralDetail").innerHTML = "";
-  });
+  document.getElementById("aiAnalysisButton")?.addEventListener(
+    "click",
+    async event => {
+      const button = event.currentTarget;
+      const output = document.getElementById("aiAnalysisResult");
+
+      if(!output) return;
+
+      output.classList.add("hidden");
+      output.textContent = "";
+
+      try{
+        setLoading(button,true,t("ai_loading"));
+
+        const history = await api(
+          orgPath() + "/collaterals/" +
+          encodeURIComponent(id) +
+          "/climate-location-screenings?page=1&page_size=1"
+        );
+
+        const latest = history?.items?.[0];
+
+        if(!latest?.screening_id){
+          throw new Error(t("ai_unavailable"));
+        }
+
+        const result = await api(
+          orgPath() + "/collaterals/" +
+          encodeURIComponent(id) +
+          "/climate-location-screenings/" +
+          encodeURIComponent(latest.screening_id) +
+          "/ai-analysis",
+          {method:"POST"}
+        );
+
+        if(!result || typeof result.analysis !== "string" || !result.analysis.trim()){
+          throw new Error(t("ai_unavailable"));
+        }
+
+        output.textContent =
+          result.analysis +
+          "\n\n" + t("ai_analysis") +
+          ": " + (result.model || "—");
+
+        output.classList.remove("hidden");
+      }catch(error){
+        output.textContent = error.message || t("ai_unavailable");
+        output.classList.remove("hidden");
+      }finally{
+        setLoading(button,false);
+      }
+    }
+  );
+
   document.getElementById("screenButton")?.addEventListener("click", async event => {
     if(!confirm(t("screening_confirm"))) return;
+
     const button = event.currentTarget;
+
     try{
       setLoading(button,true);
+
       await api(orgPath() + "/collaterals/" + encodeURIComponent(id) + "/climate-location-screening",{
         method:"POST",
         body:JSON.stringify({})
       });
+
       await refreshAll();
       await openCollateral(id);
       showMessage(t("screening_done"),"success");
@@ -608,6 +701,7 @@ document.getElementById("loginForm").addEventListener("submit",async event => {
   const button = document.getElementById("loginButton");
   const error = document.getElementById("loginError");
   error.classList.add("hidden");
+
   try{
     setLoading(button,true);
     await login(
@@ -624,17 +718,21 @@ document.getElementById("loginForm").addEventListener("submit",async event => {
     setLoading(button,false);
   }
 });
+
 document.getElementById("logoutButton").addEventListener("click",() => logout());
+
 document.getElementById("languageButton").addEventListener("click",() => {
   state.language = state.language === "ar" ? "en" : "ar";
   if(state.user) document.getElementById("organizationLabel").textContent =
     (state.language === "ar" ? "المؤسسة: " : "Organization: ") + state.user.organization_id;
   render();
 });
+
 document.getElementById("themeButton").addEventListener("click",() => {
   state.theme = state.theme === "light" ? "dark" : "light";
   render();
 });
+
 document.querySelectorAll("[data-page]").forEach(button => {
   button.addEventListener("click",() => {
     state.page = button.dataset.page;
@@ -646,7 +744,11 @@ document.querySelectorAll("[data-page]").forEach(button => {
 });
 
 async function start(){
-  if(!state.token){showLogin();return;}
+  if(!state.token){
+    showLogin();
+    return;
+  }
+
   try{
     await loadCurrentUser();
     showApp();
@@ -658,6 +760,7 @@ async function start(){
     el.classList.remove("hidden");
   }
 }
+
 start();
 </script>
 </body>
