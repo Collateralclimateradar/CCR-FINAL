@@ -7,7 +7,6 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ccr.core.config import get_settings
@@ -33,7 +32,7 @@ def health_check(db: Session = Depends(get_db)):
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
 
-    except SQLAlchemyError:
+    except Exception:
         logger.exception(
             "Health check failed: database connectivity error."
         )
