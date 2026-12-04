@@ -15,15 +15,41 @@ import ccr.models  # noqa: F401
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
+APPEND_ONLY_ERROR = "Climate screening records are append-only"
+POSTGRES_RAISE_EXCEPTION = "P0001"
+
 
 def _assert_statement_rejected(engine, statement, params):
-    """Assert that a database trigger rejects a mutation."""
+    """Assert that a database trigger rejects a mutation for the expected reason."""
     with engine.connect() as connection:
         try:
             connection.execute(text(statement), params)
             connection.commit()
-        except DBAPIError:
+
+        except DBAPIError as exc:
             connection.rollback()
+
+            original_error = exc.orig
+            error_message = str(original_error)
+
+            if APPEND_ONLY_ERROR not in error_message:
+                raise AssertionError(
+                    "The statement failed, but not because of the "
+                    "climate screening append-only trigger. "
+                    f"Actual database error: {error_message}"
+                ) from exc
+
+            sqlstate = (
+                getattr(original_error, "sqlstate", None)
+                or getattr(original_error, "pgcode", None)
+            )
+
+            if sqlstate is not None and sqlstate != POSTGRES_RAISE_EXCEPTION:
+                raise AssertionError(
+                    "The database returned an unexpected SQLSTATE "
+                    f"for the append-only trigger: {sqlstate}"
+                ) from exc
+
         else:
             raise AssertionError(
                 "Expected the append-only trigger to reject this statement"
@@ -188,6 +214,28 @@ def _assert_climate_screenings_are_append_only(engine):
     )
 
     with engine.connect() as connection:
+        screening = connection.execute(
+            text(
+                """
+                SELECT latitude
+                FROM climate_location_screenings
+                WHERE id = :id
+                """
+            ),
+            {"id": "00000000-0000-0000-0000-000000000003"},
+        ).one_or_none()
+
+        hazard_result = connection.execute(
+            text(
+                """
+                SELECT level
+                FROM climate_location_hazard_results
+                WHERE id = :id
+                """
+            ),
+            {"id": "00000000-0000-0000-0000-000000000004"},
+        ).one_or_none()
+
         screening_count = connection.execute(
             text("SELECT COUNT(*) FROM climate_location_screenings")
         ).scalar_one()
@@ -195,6 +243,12 @@ def _assert_climate_screenings_are_append_only(engine):
         result_count = connection.execute(
             text("SELECT COUNT(*) FROM climate_location_hazard_results")
         ).scalar_one()
+
+        assert screening is not None
+        assert float(screening.latitude) == 25.2048
+
+        assert hazard_result is not None
+        assert hazard_result.level == "high"
 
         assert screening_count == 1
         assert result_count == 1
@@ -220,8 +274,13 @@ def test_migration_matches_models_and_can_be_undone(tmp_path, monkeypatch):
         assert tables == set(Base.metadata.tables)
 
         for name, table in Base.metadata.tables.items():
-            migrated = {column["name"] for column in inspector.get_columns(name)}
-            assert migrated == {column.name for column in table.columns}, name
+            migrated = {
+                column["name"]
+                for column in inspector.get_columns(name)
+            }
+            assert migrated == {
+                column.name for column in table.columns
+            }, name
 
         _seed_climate_screening_records(engine)
         _assert_climate_screenings_are_append_only(engine)
@@ -237,4 +296,5 @@ def test_migration_matches_models_and_can_be_undone(tmp_path, monkeypatch):
     finally:
         if engine is not None:
             engine.dispose()
+
         get_settings.cache_clear()
