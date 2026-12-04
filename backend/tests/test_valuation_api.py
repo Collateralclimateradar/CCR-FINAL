@@ -2,27 +2,21 @@
 """API tests for organization-scoped collateral valuations."""
 
 import uuid
-from datetime import date
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
+from sqlalchemy import create_engine
 
 import ccr.models  # noqa: F401
 from ccr.core.security import hash_password
 from ccr.db.base import Base
 from ccr.db.session import get_db
 from ccr.main import app
-from ccr.models import (
-    AuditLog,
-    Collateral,
-    Organization,
-    User,
-    Valuation,
-)
+from ccr.models import AuditLog, Collateral, Valuation, User
 
 
 @pytest.fixture
@@ -50,15 +44,16 @@ def valuation_client():
 
 
 def create_bank(client):
-    response = client.post(
-        "/api/v1/organizations",
-        json={
-            "name": f"Valuation Bank {uuid.uuid4().hex[:8]}"
-        },
-    )
-    assert response.status_code == 201, response.text
+    from ccr.models import Organization
 
-    return response.json()["id"]
+    with Session(client.test_engine) as db:
+        organization = Organization(
+            name=f"Valuation Bank {uuid.uuid4().hex[:8]}"
+        )
+        db.add(organization)
+        db.commit()
+        db.refresh(organization)
+        return str(organization.id)
 
 
 def create_user_headers(
@@ -202,7 +197,7 @@ def test_create_valuation_records_audit_event(valuation_client):
                 AuditLog.organization_id == uuid.UUID(organization_id),
                 AuditLog.action == "valuation.created",
                 AuditLog.entity_type == "valuation",
-                AuditLog.entity_id == valuation_id,
+                AuditLog.entity_id == str(valuation_id),
             )
         ).all()
 
