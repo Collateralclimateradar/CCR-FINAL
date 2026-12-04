@@ -173,17 +173,25 @@ class ThinkHazardClient:
                     except (TypeError, ValueError):
                         declared_size = None
 
-                    if (
-                        declared_size is not None
-                        and declared_size > MAX_RESPONSE_BYTES
-                    ):
-                        raise ThinkHazardResponseValidationError(
-                            "ThinkHazard response exceeds the maximum allowed size."
-                        )
+                    if declared_size is not None:
+                        if declared_size < 0:
+                            raise ThinkHazardResponseValidationError(
+                                "ThinkHazard returned an invalid Content-Length."
+                            )
+
+                        if declared_size > MAX_RESPONSE_BYTES:
+                            raise ThinkHazardResponseValidationError(
+                                "ThinkHazard response exceeds the maximum allowed size."
+                            )
 
                 # Keep compatibility with response objects whose read()
                 # method does not accept a size argument.
                 payload = response.read()
+
+                if not isinstance(payload, (bytes, bytearray)):
+                    raise ThinkHazardResponseValidationError(
+                        "ThinkHazard returned an invalid response body."
+                    )
 
                 if len(payload) > MAX_RESPONSE_BYTES:
                     raise ThinkHazardResponseValidationError(
