@@ -76,7 +76,12 @@ class ClimateHazardFinding:
                 "Hazard finding contains an empty required value."
             )
 
-        _normalize_timestamp(self.retrieved_at)
+        try:
+            _normalize_timestamp(self.retrieved_at)
+        except ValueError as exc:
+            raise ValueError(
+                "Hazard finding contains an empty required value."
+            ) from exc
 
 
 async def analyze_climate_screening(
@@ -96,6 +101,9 @@ async def analyze_climate_screening(
 
     if len(hazards) != len(set(hazards)):
         raise ValueError("Duplicate hazard findings are not allowed.")
+
+    if isinstance(screened_at, str) and not screened_at.strip():
+        raise ValueError("screened_at cannot be empty.")
 
     normalized_screened_at = _normalize_timestamp(screened_at)
 
