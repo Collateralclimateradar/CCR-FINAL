@@ -57,7 +57,7 @@ SENSITIVE_KEY_PATTERN = re.compile(
 
 
 def _normalize_key(key: Any) -> str:
-    """Normalize a dictionary key for sensitive-field detection."""
+    """Normalize keys before checking for sensitive information."""
 
     if not isinstance(key, str):
         return ""
@@ -70,7 +70,7 @@ def _normalize_key(key: Any) -> str:
 
 
 def _is_sensitive_key(key: Any) -> bool:
-    """Return whether a key may contain confidential information."""
+    """Detect sensitive fields regardless of key casing or separators."""
 
     normalized = _normalize_key(key)
 
@@ -84,7 +84,7 @@ def _is_sensitive_key(key: Any) -> bool:
 
 
 def _sanitize_data(value: Any) -> Any:
-    """Recursively remove sensitive fields from audit JSON."""
+    """Recursively remove sensitive keys from audit data."""
 
     if isinstance(value, dict):
         return {
@@ -109,7 +109,7 @@ def _sanitize_data(value: Any) -> Any:
 
 
 def _serialize_audit_log(event: AuditLog) -> dict:
-    """Convert an audit event into a safe API response."""
+    """Serialize an audit event without exposing sensitive data."""
 
     return {
         "id": str(event.id),
