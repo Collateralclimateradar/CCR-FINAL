@@ -44,6 +44,8 @@ class UAEEmirateResolverError(AdministrativeDivisionResolutionError):
 
 
 def _normalize_name(value: object) -> str:
+    """Normalize an emirate name without guessing unknown values."""
+
     if not isinstance(value, str) or not value.strip():
         raise UAEEmirateResolverError(
             "Boundary service returned an invalid emirate name."
@@ -52,28 +54,145 @@ def _normalize_name(value: object) -> str:
     return " ".join(value.casefold().strip().split())
 
 
+def _validate_coordinates(
+    latitude: object,
+    longitude: object,
+) -> tuple[float, float]:
+    """Validate and normalize geographic coordinates."""
+
+    if isinstance(latitude, bool) or isinstance(longitude, bool):
+        raise UAEEmirateResolverError(
+            "Coordinates must be numeric."
+        )
+
+    try:
+        lat = float(latitude)
+        lon = float(longitude)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise UAEEmirateResolverError(
+            "Coordinates must be numeric."
+        ) from exc
+
+    if not isfinite(lat) or not isfinite(lon):
+        raise UAEEmirateResolverError(
+            "Coordinates must be finite numbers."
+        )
+
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise UAEEmirateResolverError(
+            "Coordinates are out of range."
+        )
+
+    return lat, lon
+
+
+def _validate_timeout(timeout: object) -> float:
+    """Validate the HTTP timeout configuration."""
+
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        raise ValueError(
+            "timeout must be a finite positive number."
+        )
+
+    try:
+        timeout_value = float(timeout)
+    except (OverflowError, ValueError):
+        raise ValueError(
+            "timeout must be a finite positive number."
+        ) from None
+
+    if not isfinite(timeout_value) or timeout_value <= 0:
+        raise ValueError(
+            "timeout must be a finite positive number."
+        )
+
+    return timeout_value
+
+
+def _read_bounded_response(response) -> bytes:
+    """Read at most MAX_RESPONSE_BYTES plus one byte."""
+
+    headers = getattr(response, "headers", None)
+    content_length = None
+
+    if headers is not None:
+        try:
+            content_length = headers.get("Content-Length")
+        except (AttributeError, TypeError):
+            content_length = None
+
+    if content_length is not None:
+        try:
+            declared_size = int(content_length)
+        except (TypeError, ValueError):
+            raise UAEEmirateResolverError(
+                "Boundary service returned an invalid Content-Length."
+            ) from None
+
+        if declared_size < 0:
+            raise UAEEmirateResolverError(
+                "Boundary service returned an invalid Content-Length."
+            )
+
+        if declared_size > MAX_RESPONSE_BYTES:
+            raise UAEEmirateResolverError(
+                "Boundary service response exceeds "
+                "the maximum allowed size."
+            )
+
+    try:
+        payload_bytes = response.read(MAX_RESPONSE_BYTES + 1)
+    except (OSError, TimeoutError) as exc:
+        raise UAEEmirateResolverError(
+            "Could not read the UAE boundary service response."
+        ) from exc
+
+    if not isinstance(payload_bytes, bytes):
+        raise UAEEmirateResolverError(
+            "Boundary service returned an invalid response body."
+        )
+
+    if len(payload_bytes) > MAX_RESPONSE_BYTES:
+        raise UAEEmirateResolverError(
+            "Boundary service response exceeds "
+            "the maximum allowed size."
+        )
+
+    return payload_bytes
+
+
+def _parse_response(payload_bytes: bytes) -> dict:
+    """Decode and validate the ArcGIS JSON response."""
+
+    try:
+        payload = json.loads(payload_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise UAEEmirateResolverError(
+            "Boundary service returned invalid JSON."
+        ) from exc
+
+    if not isinstance(payload, dict):
+        raise UAEEmirateResolverError(
+            "Boundary service returned an unexpected response."
+        )
+
+    if payload.get("error"):
+        raise UAEEmirateResolverError(
+            "Boundary service reported a query error."
+        )
+
+    return payload
+
+
 class UAEEmirateResolver:
     """Resolve a point to one UAE emirate using OCHA polygon boundaries."""
 
-    def __init__(self, *, timeout: float = REQUEST_TIMEOUT_SECONDS) -> None:
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
-            raise ValueError(
-                "timeout must be a finite positive number."
-            )
-
-        try:
-            timeout_value = float(timeout)
-        except (OverflowError, ValueError):
-            raise ValueError(
-                "timeout must be a finite positive number."
-            ) from None
-
-        if not isfinite(timeout_value) or timeout_value <= 0:
-            raise ValueError(
-                "timeout must be a finite positive number."
-            )
-
-        self.timeout = timeout_value
+    def __init__(
+        self,
+        *,
+        timeout: float = REQUEST_TIMEOUT_SECONDS,
+    ) -> None:
+        self.timeout = _validate_timeout(timeout)
 
     def resolve(
         self,
@@ -83,28 +202,7 @@ class UAEEmirateResolver:
     ) -> AdministrativeDivision:
         """Return the ThinkHazard division containing the supplied point."""
 
-        if isinstance(latitude, bool) or isinstance(longitude, bool):
-            raise UAEEmirateResolverError(
-                "Coordinates must be numeric."
-            )
-
-        try:
-            lat = float(latitude)
-            lon = float(longitude)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise UAEEmirateResolverError(
-                "Coordinates must be numeric."
-            ) from exc
-
-        if not isfinite(lat) or not isfinite(lon):
-            raise UAEEmirateResolverError(
-                "Coordinates must be finite numbers."
-            )
-
-        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-            raise UAEEmirateResolverError(
-                "Coordinates are out of range."
-            )
+        lat, lon = _validate_coordinates(latitude, longitude)
 
         geometry = json.dumps(
             {
@@ -139,63 +237,23 @@ class UAEEmirateResolver:
         )
 
         try:
-            with urlopen(request, timeout=self.timeout) as response:
-                headers = getattr(response, "headers", None)
-                content_length = (
-                    headers.get("Content-Length")
-                    if headers is not None
-                    else None
-                )
+            with urlopen(
+                request,
+                timeout=self.timeout,
+            ) as response:
+                payload_bytes = _read_bounded_response(response)
 
-                if content_length is not None:
-                    try:
-                        declared_size = int(content_length)
-                    except (TypeError, ValueError):
-                        declared_size = None
-
-                    if (
-                        declared_size is not None
-                        and declared_size > MAX_RESPONSE_BYTES
-                    ):
-                        raise UAEEmirateResolverError(
-                            "Boundary service response exceeds "
-                            "the maximum allowed size."
-                        )
-
-                # Keep compatibility with response.read() implementations
-                # that do not accept a size argument.
-                payload_bytes = response.read()
-
-                if len(payload_bytes) > MAX_RESPONSE_BYTES:
-                    raise UAEEmirateResolverError(
-                        "Boundary service response exceeds "
-                        "the maximum allowed size."
-                    )
-
-                payload = json.loads(payload_bytes.decode("utf-8"))
+            payload = _parse_response(payload_bytes)
 
         except HTTPError as exc:
             raise UAEEmirateResolverError(
                 f"Boundary service returned HTTP {exc.code}."
             ) from exc
+
         except (URLError, TimeoutError, OSError) as exc:
             raise UAEEmirateResolverError(
                 "Could not reach the UAE boundary service."
             ) from exc
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise UAEEmirateResolverError(
-                "Boundary service returned invalid JSON."
-            ) from exc
-
-        if not isinstance(payload, dict):
-            raise UAEEmirateResolverError(
-                "Boundary service returned an unexpected response."
-            )
-
-        if payload.get("error"):
-            raise UAEEmirateResolverError(
-                "Boundary service reported a query error."
-            )
 
         features = payload.get("features")
 
