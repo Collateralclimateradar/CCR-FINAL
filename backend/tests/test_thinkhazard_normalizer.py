@@ -118,6 +118,129 @@ def test_combines_river_and_urban_flood_using_highest_level():
     assert flood.level == HazardLevel.HIGH
 
 
+def test_preserves_all_flood_mnemonics_when_higher_level_is_first():
+    results = normalize(
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].reference_url == (
+        "https://thinkhazard.org/en/report/ARE002/FL,UF"
+    )
+
+
+def test_preserves_all_flood_mnemonics_when_higher_level_is_last():
+    payload = [
+        {
+            "hazardtype": {"mnemonic": "UF"},
+            "hazardlevel": {
+                "mnemonic": "MED",
+                "title": "Medium",
+            },
+        },
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        },
+    ]
+
+    results = normalize(
+        payload,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].level == HazardLevel.HIGH
+    assert results[0].reference_url == (
+        "https://thinkhazard.org/en/report/ARE002/UF,FL"
+    )
+
+
+def test_does_not_duplicate_repeated_hazard_mnemonics():
+    payload = [
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": {
+                "mnemonic": "MED",
+                "title": "Medium",
+            },
+        },
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        },
+    ]
+
+    results = normalize(
+        payload,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].level == HazardLevel.HIGH
+    assert results[0].reference_url == (
+        "https://thinkhazard.org/en/report/ARE002/FL"
+    )
+
+
+def test_normalizes_very_high_level():
+    payload = [
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": {
+                "mnemonic": "VHI",
+                "title": "Very High",
+            },
+        }
+    ]
+
+    results = normalize(
+        payload,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].level == HazardLevel.VERY_HIGH
+    assert results[0].raw_category == "Very High"
+
+
+def test_very_high_level_takes_precedence_over_high():
+    payload = [
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        },
+        {
+            "hazardtype": {"mnemonic": "UF"},
+            "hazardlevel": {
+                "mnemonic": "VHI",
+                "title": "Very High",
+            },
+        },
+    ]
+
+    results = normalize(
+        payload,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].level == HazardLevel.VERY_HIGH
+    assert results[0].raw_category == "Very High"
+    assert results[0].reference_url == (
+        "https://thinkhazard.org/en/report/ARE002/FL,UF"
+    )
+
+
 def test_filters_unrequested_hazards():
     results = normalize(
         hazards=(ClimateHazard.COASTAL,),
