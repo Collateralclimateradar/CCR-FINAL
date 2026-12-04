@@ -8,9 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
 import pytest
-from sqlalchemy import delete, select, text, update
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, delete, select, text, update
+from sqlalchemy.orm import sessionmaker
 
 from ccr.models import Collateral, Organization
 
@@ -73,14 +72,19 @@ def test_postgres_for_update_blocks_concurrent_collateral_update():
                 lock_acquired.set()
 
                 if not release_lock.wait(timeout=15):
-                    raise TimeoutError("Timed out waiting to release row lock.")
+                    raise TimeoutError(
+                        "Timed out waiting to release row lock."
+                    )
 
                 session.commit()
 
         def update_collateral():
             with session_factory() as session:
                 session.execute(
-                    text("SET application_name = :name"),
+                    text(
+                        "SELECT set_config("
+                        "'application_name', :name, false)"
+                    ),
                     {"name": application_name},
                 )
 
