@@ -1,9 +1,11 @@
+
 """Application entry point."""
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from ccr.api.v1 import api_router, dev_router
 from ccr.core.config import Settings, get_settings
@@ -18,7 +20,21 @@ def dev_routes_enabled(settings: Settings) -> bool:
 
     They are OFF by default, and always OFF in production.
     """
-    return settings.enable_dev_routes and settings.environment.lower() != "production"
+    return (
+        settings.enable_dev_routes
+        and settings.environment.lower() != "production"
+    )
+
+
+def get_cors_origins(settings: Settings) -> list[str]:
+    """Return explicitly configured and normalized frontend origins."""
+    return sorted(
+        {
+            origin.strip().rstrip("/")
+            for origin in settings.cors_allowed_origins.split(",")
+            if origin.strip()
+        }
+    )
 
 
 @asynccontextmanager
@@ -38,7 +54,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
+
     is_production = settings.environment.lower() == "production"
+
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
@@ -48,6 +66,35 @@ def create_app() -> FastAPI:
         openapi_url=None if is_production else "/openapi.json",
         lifespan=lifespan,
     )
+
+    cors_origins = get_cors_origins(settings)
+
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_credentials=True,
+            allow_methods=[
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS",
+            ],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "Accept",
+            ],
+        )
+        logger.info(
+            "CORS enabled for %d explicitly configured origin(s)",
+            len(cors_origins),
+        )
+    else:
+        logger.info("CORS is disabled: no frontend origins are configured")
+
     app.include_router(api_router, prefix="/api/v1")
 
     if dev_routes_enabled(settings):
@@ -59,6 +106,7 @@ def create_app() -> FastAPI:
         logger.error(
             "ENABLE_DEV_ROUTES is set but ignored because ENVIRONMENT is production."
         )
+
     return app
 
 
