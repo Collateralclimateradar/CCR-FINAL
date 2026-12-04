@@ -443,9 +443,9 @@ def screen_collateral_climate_location(
 
     screened_at = datetime.now(timezone.utc)
 
-    # Refresh the collateral from the database after the provider call.
-    # This prevents using stale ORM values if the location changed
-    # while the external provider request was running.
+    # Refresh and lock the collateral row after the provider call.
+    # On PostgreSQL, FOR UPDATE prevents concurrent updates to this
+    # collateral until the screening transaction commits or rolls back.
     collateral_statement = (
         select(Collateral)
         .where(
@@ -453,6 +453,7 @@ def screen_collateral_climate_location(
             Collateral.organization_id == org.id,
             Collateral.is_archived.is_(False),
         )
+        .with_for_update()
         .execution_options(populate_existing=True)
     )
 
