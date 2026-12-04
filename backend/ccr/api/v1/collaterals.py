@@ -1,3 +1,4 @@
+
 """Role-protected routes for organization collaterals and valuations."""
 
 import uuid
@@ -53,10 +54,31 @@ EDITOR_ROLES = (UserRole.ADMIN, UserRole.ANALYST)
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
+
 async def _read_csv_upload(file: UploadFile) -> bytes:
-    """Read an uploaded CSV, rejecting files over the size limit."""
+    """Read a CSV upload with a strict size limit."""
+
+    filename = file.filename
+
+    if not isinstance(filename, str) or not filename.strip():
+        raise HTTPException(
+            status_code=422,
+            detail="A CSV filename is required.",
+        )
+
+    if not filename.lower().endswith(".csv"):
+        raise HTTPException(
+            status_code=422,
+            detail="Only CSV files are supported.",
+        )
 
     content = await file.read(MAX_UPLOAD_BYTES + 1)
+
+    if not isinstance(content, bytes):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid uploaded file content.",
+        )
 
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(
@@ -64,7 +86,14 @@ async def _read_csv_upload(file: UploadFile) -> bytes:
             detail="File too large. Maximum size is 10 MB.",
         )
 
+    if not content:
+        raise HTTPException(
+            status_code=422,
+            detail="The uploaded CSV file is empty.",
+        )
+
     return content
+
 
 @router.post(
     "/import/preview",
@@ -93,6 +122,7 @@ async def preview_collateral_import(
 
     finally:
         await file.close()
+
 
 @router.post(
     "/import",
@@ -137,6 +167,7 @@ async def execute_collateral_csv_import(
     finally:
         await file.close()
 
+
 def _get_collateral_or_404(
     db: Session,
     organization_id: uuid.UUID,
@@ -163,6 +194,7 @@ def _get_collateral_or_404(
         )
 
     return collateral
+
 
 @router.post(
     "",
@@ -228,6 +260,7 @@ def create_collateral(
 
     return collateral
 
+
 @router.get(
     "",
     response_model=list[CollateralRead],
@@ -258,6 +291,7 @@ def list_collaterals(
 
     return db.scalars(stmt).all()
 
+
 @router.get(
     "/{collateral_id}",
     response_model=CollateralRead,
@@ -276,6 +310,7 @@ def read_collateral(
         collateral_id,
         include_archived=include_archived,
     )
+
 
 @router.patch(
     "/{collateral_id}",
@@ -382,6 +417,7 @@ def update_collateral(
 
     return collateral
 
+
 @router.delete(
     "/{collateral_id}",
     response_model=CollateralRead,
@@ -443,6 +479,7 @@ def archive_collateral(
     db.refresh(collateral)
 
     return collateral
+
 
 @router.post(
     "/{collateral_id}/restore",
@@ -513,6 +550,7 @@ def restore_collateral(
 
     return collateral
 
+
 @router.post(
     "/{collateral_id}/valuations",
     response_model=ValuationRead,
@@ -579,6 +617,7 @@ def create_valuation(
     db.refresh(valuation)
 
     return valuation
+
 
 @router.get(
     "/{collateral_id}/valuations",
