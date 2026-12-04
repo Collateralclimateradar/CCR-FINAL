@@ -6,10 +6,9 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
-from sqlalchemy import create_engine
 
 import ccr.models  # noqa: F401
 from ccr.core.security import hash_password
@@ -50,28 +49,15 @@ def cleanup_test_app(engine):
     engine.dispose()
 
 
-def create_bank(client, role="admin"):
-    """Create a test bank user and return organization ID and auth headers."""
+def create_user_headers(client, organization_id, role="admin"):
+    """Create a user in an existing organization and return auth headers."""
 
-    response = client.post(
-        "/api/v1/organizations",
-        json={"name": f"Allocation Bank {uuid.uuid4().hex[:8]}"},
-    )
-    assert response.status_code == 201, response.text
-
-    organization_id = response.json()["id"]
     password = "Test-Password-2026!"
     email = f"allocation-{uuid.uuid4().hex}@example.com"
 
     with Session(client.test_engine) as db:
-        organization = db.get(
-            Organization,
-            uuid.UUID(organization_id),
-        )
-        assert organization is not None
-
         user = User(
-            organization_id=organization.id,
+            organization_id=uuid.UUID(organization_id),
             email=email,
             full_name="Allocation API Test User",
             role=role,
@@ -87,9 +73,26 @@ def create_bank(client, role="admin"):
     )
     assert login.status_code == 200, login.text
 
-    headers = {
+    return {
         "Authorization": f"Bearer {login.json()['access_token']}"
     }
+
+
+def create_bank(client, role="admin"):
+    """Create a test bank user and return organization ID and auth headers."""
+
+    response = client.post(
+        "/api/v1/organizations",
+        json={"name": f"Allocation Bank {uuid.uuid4().hex[:8]}"},
+    )
+    assert response.status_code == 201, response.text
+
+    organization_id = response.json()["id"]
+    headers = create_user_headers(
+        client,
+        organization_id,
+        role=role,
+    )
     return organization_id, headers
 
 
@@ -352,6 +355,164 @@ def test_viewer_cannot_create_allocation():
             )
 
             assert response.status_code == 403
+
+    finally:
+        cleanup_test_app(engine)
+
+
+def test_viewer_cannot_update_or_delete_allocation():
+    client, engine = setup_test_app()
+
+    try:
+        with client:
+            organization_id, admin_headers = create_bank(client)
+            loan_id, collateral_id = create_loan_and_collateral(
+                client,
+                organization_id,
+            )
+
+            url = allocation_url(organization_id, loan_id)
+
+            created = client.post(
+                url,
+                json={
+                    "collateral_id": collateral_id,
+                    "allocated_exposure_amount": "100000.00",
+                },
+                headers=admin_headers,
+            )
+            assert created.status_code == 201, created.text
+
+            allocation_id = created.json()["id"]
+            viewer_headers = create_user_headers(
+                client,
+                organization_id,
+                role="viewer",
+            )
+
+            updated = client.patch(
+                f"{url}/{allocation_id}",
+                json={"allocated_exposure_amount": "200000.00"},
+                headers=viewer_headers,
+            )
+            assert updated.status_code == 403
+
+            deleted = client.delete(
+                f"{url}/{allocation_id}",
+                headers=viewer_headers,
+            )
+            assert deleted.status_code == 403
+
+            listed = client.get(url, headers=admin_headers)
+            assert listed.status_code == 200
+            assert len(listed.json()) == 1
+            assert listed.json()[0]["id"] == allocation_id
+
+    finally:
+        cleanup_test_app(engine)
+
+
+def test_update_rejects_allocation_belonging_to_another_loan():
+    client, engine = setup_test_app()
+
+    try:
+        with client:
+            organization_id, headers = create_bank(client)
+
+            first_loan_id, first_collateral_id = (
+                create_loan_and_collateral(client, organization_id)
+            )
+            second_loan_id, _ = create_loan_and_collateral(
+                client,
+                organization_id,
+            )
+
+            first_url = allocation_url(
+                organization_id,
+                first_loan_id,
+            )
+            second_url = allocation_url(
+                organization_id,
+                second_loan_id,
+            )
+
+            created = client.post(
+                first_url,
+                json={
+                    "collateral_id": first_collateral_id,
+                    "allocated_exposure_amount": "100000.00",
+                },
+                headers=headers,
+            )
+            assert created.status_code == 201, created.text
+
+            allocation_id = created.json()["id"]
+
+            response = client.patch(
+                f"{second_url}/{allocation_id}",
+                json={"allocated_exposure_amount": "200000.00"},
+                headers=headers,
+            )
+
+            assert response.status_code == 404
+
+            listed = client.get(first_url, headers=headers)
+            assert listed.status_code == 200
+            assert Decimal(
+                listed.json()[0]["allocated_exposure_amount"]
+            ) == Decimal("100000.00")
+
+    finally:
+        cleanup_test_app(engine)
+
+
+def test_delete_rejects_allocation_belonging_to_another_loan():
+    client, engine = setup_test_app()
+
+    try:
+        with client:
+            organization_id, headers = create_bank(client)
+
+            first_loan_id, first_collateral_id = (
+                create_loan_and_collateral(client, organization_id)
+            )
+            second_loan_id, _ = create_loan_and_collateral(
+                client,
+                organization_id,
+            )
+
+            first_url = allocation_url(
+                organization_id,
+                first_loan_id,
+            )
+            second_url = allocation_url(
+                organization_id,
+                second_loan_id,
+            )
+
+            created = client.post(
+                first_url,
+                json={
+                    "collateral_id": first_collateral_id,
+                    "allocated_exposure_amount": "100000.00",
+                },
+                headers=headers,
+            )
+            assert created.status_code == 201, created.text
+
+            allocation_id = created.json()["id"]
+
+            response = client.delete(
+                f"{second_url}/{allocation_id}",
+                headers=headers,
+            )
+
+            assert response.status_code == 404
+
+            listed = client.get(first_url, headers=headers)
+            assert listed.status_code == 200
+            assert len(listed.json()) == 1
+            assert listed.json()[0]["id"] == allocation_id
 
     finally:
         cleanup_test_app(engine)
