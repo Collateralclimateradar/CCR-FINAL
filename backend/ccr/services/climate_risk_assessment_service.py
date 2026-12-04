@@ -61,6 +61,13 @@ def create_climate_risk_assessment(
     ):
         raise ValueError("Model version must be a non-empty string.")
 
+    if source is not None and (
+        not isinstance(source, str) or not source.strip()
+    ):
+        raise ValueError(
+            "Assessment source must be a non-empty string or None."
+        )
+
     normalized_score = normalize_score(risk_score)
     risk_level = classify_risk(normalized_score)
 
@@ -84,7 +91,7 @@ def create_climate_risk_assessment(
         risk_score=normalized_score,
         risk_level=risk_level,
         assessment_date=assessment_date,
-        source=source,
+        source=source.strip() if source is not None else None,
         model_version=model_version.strip(),
         is_synthetic=collateral.is_synthetic,
     )
