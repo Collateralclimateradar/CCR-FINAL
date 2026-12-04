@@ -356,6 +356,108 @@ def test_allocations_are_summed_separately_by_currency(exposure_db):
     assert len(report.items[0].loan_allocations) == 3
 
 
+def test_report_aggregates_allocations_across_multiple_collaterals(
+    exposure_db,
+):
+    organization = create_organization(exposure_db)
+
+    collateral_a = create_collateral(
+        exposure_db,
+        organization,
+        external_ref="MULTI-COLLATERAL-A",
+    )
+    collateral_b = create_collateral(
+        exposure_db,
+        organization,
+        external_ref="MULTI-COLLATERAL-B",
+    )
+
+    loan_aed_a = create_loan(
+        exposure_db,
+        organization,
+        currency="AED",
+        external_ref="MULTI-LOAN-AED-A",
+    )
+    loan_aed_b = create_loan(
+        exposure_db,
+        organization,
+        currency="AED",
+        external_ref="MULTI-LOAN-AED-B",
+    )
+    loan_usd = create_loan(
+        exposure_db,
+        organization,
+        currency="USD",
+        external_ref="MULTI-LOAN-USD",
+    )
+
+    create_allocation(
+        exposure_db,
+        organization,
+        loan_aed_a,
+        collateral_a,
+        "1000.00",
+    )
+    create_allocation(
+        exposure_db,
+        organization,
+        loan_aed_b,
+        collateral_b,
+        "2000.00",
+    )
+    create_allocation(
+        exposure_db,
+        organization,
+        loan_usd,
+        collateral_b,
+        "500.00",
+    )
+
+    report = get_collateral_climate_exposure_report(
+        exposure_db,
+        organization_id=organization.id,
+    )
+
+    expected_report_total = {
+        "AED": Decimal("3000.00"),
+        "USD": Decimal("500.00"),
+    }
+
+    assert report.collateral_count == 2
+    assert report.allocated_exposure_by_currency == (
+        expected_report_total
+    )
+
+    items_by_reference = {
+        item.external_reference: item
+        for item in report.items
+    }
+
+    assert set(items_by_reference) == {
+        "MULTI-COLLATERAL-A",
+        "MULTI-COLLATERAL-B",
+    }
+
+    assert (
+        items_by_reference[
+            "MULTI-COLLATERAL-A"
+        ].allocated_exposure_by_currency
+        == {
+            "AED": Decimal("1000.00"),
+        }
+    )
+
+    assert (
+        items_by_reference[
+            "MULTI-COLLATERAL-B"
+        ].allocated_exposure_by_currency
+        == {
+            "AED": Decimal("2000.00"),
+            "USD": Decimal("500.00"),
+        }
+    )
+
+
 def test_multiple_hazards_and_elevated_levels_are_reported(
     exposure_db,
 ):
