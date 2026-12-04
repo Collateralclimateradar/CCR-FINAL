@@ -6,8 +6,9 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -29,12 +30,14 @@ router = APIRouter(
 
 EDITOR_ROLES = (UserRole.ADMIN, UserRole.ANALYST)
 
+HazardType = Literal["flood", "coastal", "extreme_heat"]
+
 
 class ClimateAssessmentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     collateral_id: uuid.UUID
-    hazard_type: Literal["flood", "coastal", "extreme_heat"]
+    hazard_type: HazardType
     risk_score: Decimal = Field(
         ge=0,
         le=100,
@@ -63,6 +66,49 @@ class ClimateAssessmentRead(BaseModel):
     source: str | None
     model_version: str
     is_synthetic: bool
+
+
+@router.get(
+    "",
+    response_model=list[ClimateAssessmentRead],
+)
+def list_climate_assessments(
+    org: Organization = Depends(
+        get_authorized_organization_or_404
+    ),
+    db: Session = Depends(get_db),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    hazard_type: HazardType | None = Query(default=None),
+    collateral_id: uuid.UUID | None = Query(default=None),
+):
+    """List climate assessments belonging to the authorized organization."""
+
+    statement = select(ClimateRiskAssessment).where(
+        ClimateRiskAssessment.organization_id == org.id
+    )
+
+    if hazard_type is not None:
+        statement = statement.where(
+            ClimateRiskAssessment.hazard_type == hazard_type
+        )
+
+    if collateral_id is not None:
+        statement = statement.where(
+            ClimateRiskAssessment.collateral_id == collateral_id
+        )
+
+    statement = (
+        statement
+        .order_by(
+            ClimateRiskAssessment.assessment_date.desc(),
+            ClimateRiskAssessment.id,
+        )
+        .limit(limit)
+        .offset(offset)
+    )
+
+    return db.scalars(statement).all()
 
 
 @router.post(
@@ -105,6 +151,7 @@ def create_climate_assessment(
                 "risk_score": str(assessment.risk_score),
                 "risk_level": assessment.risk_level,
                 "assessment_date": str(assessment.assessment_date),
+                "source": assessment.source,
                 "model_version": assessment.model_version,
                 "is_synthetic": assessment.is_synthetic,
             },
