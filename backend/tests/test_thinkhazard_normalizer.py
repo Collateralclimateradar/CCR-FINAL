@@ -1,11 +1,12 @@
 
 """Tests for ThinkHazard result normalization."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from ccr.services.climate_data_provider import (
+    ClimateDataValidationError,
     ClimateHazard,
     HazardLevel,
 )
@@ -106,22 +107,15 @@ def test_normalizes_hazard_levels():
 
 
 def test_combines_river_and_urban_flood_using_highest_level():
-    results = normalize(
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize(hazards=(ClimateHazard.FLOOD,))
 
     assert len(results) == 1
-
-    flood = results[0]
-
-    assert flood.hazard == ClimateHazard.FLOOD
-    assert flood.level == HazardLevel.HIGH
+    assert results[0].hazard == ClimateHazard.FLOOD
+    assert results[0].level == HazardLevel.HIGH
 
 
 def test_preserves_all_flood_mnemonics_when_higher_level_is_first():
-    results = normalize(
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize(hazards=(ClimateHazard.FLOOD,))
 
     assert len(results) == 1
     assert results[0].reference_url == (
@@ -200,10 +194,7 @@ def test_normalizes_very_high_level():
         }
     ]
 
-    results = normalize(
-        payload,
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize(payload, hazards=(ClimateHazard.FLOOD,))
 
     assert len(results) == 1
     assert results[0].level == HazardLevel.VERY_HIGH
@@ -228,10 +219,7 @@ def test_very_high_level_takes_precedence_over_high():
         },
     ]
 
-    results = normalize(
-        payload,
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize(payload, hazards=(ClimateHazard.FLOOD,))
 
     assert len(results) == 1
     assert results[0].level == HazardLevel.VERY_HIGH
@@ -242,9 +230,7 @@ def test_very_high_level_takes_precedence_over_high():
 
 
 def test_filters_unrequested_hazards():
-    results = normalize(
-        hazards=(ClimateHazard.COASTAL,),
-    )
+    results = normalize(hazards=(ClimateHazard.COASTAL,))
 
     assert len(results) == 1
     assert results[0].hazard == ClimateHazard.COASTAL
@@ -261,9 +247,7 @@ def test_preserves_source_and_coordinates():
 
 
 def test_preserves_reference_url():
-    results = normalize(
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize(hazards=(ClimateHazard.FLOOD,))
 
     assert len(results) == 1
     assert results[0].reference_url == (
@@ -281,19 +265,15 @@ def test_sets_administrative_area_metadata():
     assert len(results) == 1
 
     result = results[0]
-
     assert result.assessment_scope == "administrative_area"
     assert result.administrative_area == "Ajman"
     assert result.administrative_level == "admin1"
 
 
 def test_defaults_to_unspecified_scope_without_area_metadata():
-    results = normalize(
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize(hazards=(ClimateHazard.FLOOD,))
 
     result = results[0]
-
     assert result.assessment_scope == "unspecified"
     assert result.administrative_area is None
     assert result.administrative_level is None
@@ -323,10 +303,7 @@ def test_preserves_very_low_raw_category():
         }
     ]
 
-    results = normalize(
-        payload,
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize(payload, hazards=(ClimateHazard.FLOOD,))
 
     assert len(results) == 1
     assert results[0].level == HazardLevel.LOW
@@ -341,10 +318,7 @@ def test_uses_level_mnemonic_when_title_is_missing():
         }
     ]
 
-    results = normalize(
-        payload,
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize(payload, hazards=(ClimateHazard.FLOOD,))
 
     assert results[0].raw_category == "HIG"
 
@@ -357,10 +331,25 @@ def test_ignores_unsupported_hazard_types():
                 "mnemonic": "HIG",
                 "title": "High",
             },
-        }
+        },
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        },
     ]
 
-    assert normalize(payload, hazards=()) == []
+    results = normalize(
+        payload,
+        hazards=(ClimateHazard.FLOOD,),
+    )
+
+    assert len(results) == 1
+    assert results[0].hazard == ClimateHazard.FLOOD
+    assert results[0].level == HazardLevel.HIGH
+    assert results[0].reference_url.endswith("/FL")
 
 
 def test_returns_empty_list_when_no_hazards_are_requested():
@@ -368,10 +357,7 @@ def test_returns_empty_list_when_no_hazards_are_requested():
 
 
 def test_returns_unknown_for_missing_requested_hazards():
-    results = normalize(
-        [],
-        hazards=(ClimateHazard.FLOOD,),
-    )
+    results = normalize([], hazards=(ClimateHazard.FLOOD,))
 
     assert len(results) == 1
     assert results[0].hazard == ClimateHazard.FLOOD
@@ -382,13 +368,11 @@ def test_returns_unknown_for_missing_requested_hazards():
 
 @pytest.mark.parametrize(
     "division_code",
-    [0, -1, True, "", "invalid-code", "are002"],
+    [0, -1, True, "", "invalid-code", "are002", None, 1.5],
 )
 def test_rejects_invalid_division_codes(division_code):
     with pytest.raises(ThinkHazardNormalizationError):
-        normalize(
-            division_code=division_code,
-        )
+        normalize(division_code=division_code)
 
 
 @pytest.mark.parametrize(
@@ -400,14 +384,13 @@ def test_rejects_invalid_division_codes(division_code):
         (0, -181),
         (float("nan"), 0),
         (0, float("inf")),
+        (True, 0),
+        ("invalid", 0),
     ],
 )
 def test_rejects_invalid_coordinates(latitude, longitude):
     with pytest.raises(ThinkHazardNormalizationError):
-        normalize(
-            latitude=latitude,
-            longitude=longitude,
-        )
+        normalize(latitude=latitude, longitude=longitude)
 
 
 def test_rejects_non_list_payload():
@@ -418,6 +401,41 @@ def test_rejects_non_list_payload():
 def test_rejects_non_object_hazard_entry():
     with pytest.raises(ThinkHazardNormalizationError, match="object"):
         normalize(payload=["invalid"])
+
+
+@pytest.mark.parametrize(
+    "hazard_type",
+    [None, [], "flood", 123],
+)
+def test_rejects_invalid_hazard_type_object(hazard_type):
+    payload = [
+        {
+            "hazardtype": hazard_type,
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        }
+    ]
+
+    with pytest.raises(ThinkHazardNormalizationError):
+        normalize(payload)
+
+
+@pytest.mark.parametrize(
+    "hazard_level",
+    [None, [], "high", 123],
+)
+def test_rejects_invalid_hazard_level_object(hazard_level):
+    payload = [
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": hazard_level,
+        }
+    ]
+
+    with pytest.raises(ThinkHazardNormalizationError):
+        normalize(payload)
 
 
 def test_rejects_missing_hazard_type():
@@ -446,6 +464,41 @@ def test_rejects_missing_hazard_level_mnemonic():
         normalize(payload)
 
 
+@pytest.mark.parametrize(
+    "mnemonic",
+    [None, "", 123, []],
+)
+def test_rejects_invalid_hazard_mnemonic(mnemonic):
+    payload = [
+        {
+            "hazardtype": {"mnemonic": mnemonic},
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        }
+    ]
+
+    with pytest.raises(ThinkHazardNormalizationError):
+        normalize(payload)
+
+
+@pytest.mark.parametrize(
+    "mnemonic",
+    [None, "", 123, []],
+)
+def test_rejects_invalid_hazard_level_mnemonic(mnemonic):
+    payload = [
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": {"mnemonic": mnemonic},
+        }
+    ]
+
+    with pytest.raises(ThinkHazardNormalizationError):
+        normalize(payload)
+
+
 def test_rejects_unsupported_level_for_supported_hazard():
     payload = [
         {
@@ -464,18 +517,48 @@ def test_rejects_unsupported_level_for_supported_hazard():
         normalize(payload)
 
 
-def test_rejects_invalid_retrieved_at():
+def test_rejects_invalid_retrieved_at_type():
     with pytest.raises(ThinkHazardNormalizationError):
+        normalize(retrieved_at="not-a-datetime")
+
+
+def test_rejects_naive_retrieved_at():
+    naive_datetime = datetime(2026, 1, 15, 10, 30)
+
+    with pytest.raises(ClimateDataValidationError):
         normalize(
-            retrieved_at="not-a-datetime",
+            hazards=(ClimateHazard.FLOOD,),
+            retrieved_at=naive_datetime,
+        )
+
+
+def test_rejects_future_retrieved_at():
+    future_datetime = datetime.now(timezone.utc) + timedelta(days=1)
+
+    with pytest.raises(ClimateDataValidationError):
+        normalize(
+            hazards=(ClimateHazard.FLOOD,),
+            retrieved_at=future_datetime,
         )
 
 
 def test_rejects_invalid_hazard_collection():
     with pytest.raises(ThinkHazardNormalizationError, match="hazards"):
-        normalize(
-            hazards=[ClimateHazard.FLOOD],
-        )
+        normalize(hazards=[ClimateHazard.FLOOD])
+
+
+@pytest.mark.parametrize(
+    "hazards",
+    [
+        "flood",
+        [ClimateHazard.FLOOD],
+        (ClimateHazard.FLOOD.value,),
+        (None,),
+    ],
+)
+def test_rejects_invalid_hazard_collection_types(hazards):
+    with pytest.raises(ThinkHazardNormalizationError):
+        normalize(hazards=hazards)
 
 
 def test_requires_administrative_area_and_level_together():
@@ -483,9 +566,7 @@ def test_requires_administrative_area_and_level_together():
         ThinkHazardNormalizationError,
         match="provided together",
     ):
-        normalize(
-            administrative_area="Ajman",
-        )
+        normalize(administrative_area="Ajman")
 
 
 @pytest.mark.parametrize(
@@ -518,3 +599,37 @@ def test_accepts_legacy_positive_integer_division_code():
 
     assert len(results) == 1
     assert "/12345/" in results[0].reference_url
+
+
+def test_preserves_first_seen_hazard_order():
+    payload = [
+        {
+            "hazardtype": {"mnemonic": "EH"},
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        },
+        {
+            "hazardtype": {"mnemonic": "CF"},
+            "hazardlevel": {
+                "mnemonic": "MED",
+                "title": "Medium",
+            },
+        },
+        {
+            "hazardtype": {"mnemonic": "FL"},
+            "hazardlevel": {
+                "mnemonic": "HIG",
+                "title": "High",
+            },
+        },
+    ]
+
+    results = normalize(payload)
+
+    assert [result.hazard for result in results] == [
+        ClimateHazard.EXTREME_HEAT,
+        ClimateHazard.COASTAL,
+        ClimateHazard.FLOOD,
+    ]
