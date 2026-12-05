@@ -1,0 +1,126 @@
+
+// CCR — Arabic translations
+
+export default {
+  // Official platform identity.
+  // Climate Guard AI 1.0 is the AI engine, not the platform name.
+  'app.name': 'Collateral Climate Radar',
+  'app.tagline': 'Making Climate Risk Visible Across Real Estate Collateral.',
+
+  'a11y.skipToContent': 'تخطَّ إلى المحتوى الرئيسي',
+  'nav.primary': 'التنقل الرئيسي',
+  'nav.overview': 'نظرة عامة',
+  'nav.openMenu': 'فتح قائمة التنقل',
+  'nav.closeMenu': 'إغلاق قائمة التنقل',
+  'shell.organization': 'معرّف المؤسسة',
+
+  'role.admin': 'مدير النظام',
+  'role.analyst': 'محلل',
+  'role.viewer': 'مشاهد',
+
+  'prefs.otherLanguage': 'English',
+  'prefs.switchLanguage': 'التبديل إلى الإنجليزية',
+  'prefs.darkMode': 'الوضع الداكن',
+  'prefs.lightMode': 'الوضع الفاتح',
+
+  'common.refresh': 'تحديث',
+  'common.refreshing': 'جارٍ التحديث…',
+  'common.retry': 'إعادة المحاولة',
+  'common.loading': 'جارٍ التحميل…',
+  'common.close': 'إغلاق',
+  'common.notRecorded': 'غير مسجّل',
+  'common.signOut': 'تسجيل الخروج',
+  'common.lastUpdated': 'آخر تحديث: {time}',
+
+  'login.title': 'تسجيل الدخول',
+  'login.subtitle': 'استخدم بيانات الدخول الخاصة بمؤسستك للوصول إلى المنصة.',
+  'login.email': 'البريد الإلكتروني',
+  'login.password': 'كلمة المرور',
+  'login.submit': 'تسجيل الدخول',
+  'login.submitting': 'جارٍ تسجيل الدخول…',
+  'login.required': 'هذا الحقل مطلوب.',
+  'login.invalidEmail': 'أدخل بريدًا إلكترونيًا صالحًا.',
+  'login.invalidCredentials': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+  'login.expired': 'انتهت جلستك. يرجى تسجيل الدخول مجددًا.',
+  'login.network': 'تعذّر الوصول إلى المنصة. يرجى تسجيل الدخول مجددًا عند عودة الاتصال.',
+  'login.authorizedOnly': 'مخصّصة للمستخدمين المصرّح لهم في المؤسسة فقط.',
+  'login.brandNote': 'ذكاء المخاطر المناخية للضمانات العقارية في دولة الإمارات العربية المتحدة.',
+
+  'error.network': 'تعذّر الوصول إلى الخادم. تحقق من الاتصال وأعد المحاولة.',
+  'error.timeout': 'استغرق الطلب وقتًا أطول من المعتاد. أعد المحاولة.',
+  'error.unauthorized': 'لم تعد جلستك صالحة. يرجى تسجيل الدخول مجددًا.',
+  'error.forbidden': 'صلاحيات دورك لا تسمح بهذا الإجراء.',
+  'error.notFound': 'لم يتم العثور على السجل المطلوب.',
+  'error.conflict': 'يتعارض الطلب مع بيانات موجودة.',
+  'error.validation': 'لم يتم قبول البيانات المُرسلة.',
+  'error.unavailable': 'الخدمة غير متاحة مؤقتًا. أعد المحاولة بعد قليل.',
+  'error.server': 'تعذّر على الخادم إكمال الطلب.',
+  'error.unknown': 'حدث خطأ غير متوقع.',
+
+  'level.low': 'منخفض',
+  'level.moderate': 'متوسط',
+  'level.high': 'مرتفع',
+  'level.very_high': 'مرتفع جدًا',
+  'level.unknown': 'غير معروف',
+  'level.notScreened': 'لم يُفحص',
+
+  'hazard.flood': 'الفيضانات',
+  'hazard.coastal': 'المخاطر الساحلية',
+  'hazard.extreme_heat': 'الحرارة الشديدة',
+
+  'overview.title': 'نظرة عامة',
+  'overview.subtitle': 'تغطية الفحص المناخي والتعرّض المخصّص للقروض عبر محفظة الضمانات.',
+  'overview.loadError': 'تعذّر تحميل النظرة العامة.',
+  'overview.refreshFailed': 'تعذّر تحديث بعض بيانات النظرة العامة.',
+  'overview.empty.title': 'لا توجد سجلات ضمانات',
+  'overview.empty.text': 'لا توجد سجلات ضمانات لهذه المؤسسة في تقرير التعرّض حتى الآن.',
+  'overview.partial': 'عدد الصفوف التفصيلية المُرجَعة ({loaded}) أقل من عدد الضمانات ({total}). تستند التوزيعات أدناه إلى الصفوف المُرجَعة.',
+
+  'overview.stat.collaterals': 'الضمانات',
+  'overview.stat.collaterals.def': 'سجلات الضمانات المشمولة في تقرير التعرّض.',
+  'overview.stat.screened': 'لديها فحص محفوظ',
+  'overview.stat.screened.def': 'ضمانات لديها فحص مناخي محفوظ واحد على الأقل.',
+  'overview.stat.needs': 'تحتاج إلى فحص',
+  'overview.stat.needs.def': 'ضمانات يحدّد النظام أنها تحتاج إلى فحص أول أو محدَّث.',
+  'overview.stat.elevated': 'مؤشر خطر مرتفع',
+  'overview.stat.elevated.def': 'ضمانات لديها تصنيف خطر واحد على الأقل يصنّفه النظام كمرتفع.',
+  'overview.stat.elevated.foot': 'من أصل {screened} تم فحصها',
+
+  'overview.coverage.title': 'تغطية الفحص',
+  'overview.coverage.text': '{screened} من أصل {total} ضمانًا ({percent})',
+  'overview.coverage.note': 'تعكس التغطية الفحوصات المحفوظة فقط. الضمان الذي لا يملك فحصًا لم يُقيَّم بعد، وهذا لا يعني انخفاض المخاطر.',
+
+  'overview.exposure.title': 'التعرّض المخصّص للقروض',
+  'overview.exposure.def': 'تعرّض القروض المخصّص للضمانات حسب العملة. لا يمثل قيمة الضمانات ولا تقديرًا للخسائر المرتبطة بالمناخ.',
+  'overview.exposure.empty': 'لا توجد تخصيصات قروض مسجّلة.',
+
+  'overview.hazards.title': 'تصنيف الأخطار حسب الضمانات',
+  'overview.hazards.def': 'عدد الضمانات في كل تصنيف وفق أحدث فحص محفوظ. «لم يُفحص» تعني عدم وجود نتيجة لذلك الخطر.',
+
+  'overview.regions.title': 'الضمانات حسب المنطقة',
+  'overview.regions.def': 'المناطق كما هي مسجّلة في كل ضمان.',
+  'overview.regions.region': 'المنطقة',
+  'overview.regions.collaterals': 'الضمانات',
+  'overview.regions.screened': 'تم فحصها',
+  'overview.regions.elevated': 'مرتفع',
+
+  'overview.activity.title': 'النشاط الأخير',
+  'overview.activity.empty': 'لم يُسجَّل أي نشاط بعد.',
+  'overview.activity.error': 'تعذّر تحميل النشاط الأخير.',
+
+  'overview.notice.title': 'حول هذا الفحص',
+  'overview.notice.text': 'النتائج عبارة عن فحص للأخطار المناخية على مستوى المنطقة الإدارية، وليست تحديدًا لمخاطر العقار نفسه ولا تقييمًا هندسيًا ولا تقديرًا للخسارة المالية. تصنيفات الأخطار: ThinkHazard! (GFDRR / البنك الدولي).',
+
+  'audit.action.collateral.created': 'إنشاء ضمان',
+  'audit.action.collateral.updated': 'تحديث ضمان',
+  'audit.action.collateral.archived': 'أرشفة ضمان',
+  'audit.action.collateral.restored': 'استعادة ضمان',
+  'audit.action.valuation.created': 'تسجيل تقييم',
+  'audit.action.climate_assessment.created': 'تسجيل تقييم مناخي',
+  'audit.action.collateral.climate_location_screened': 'إجراء فحص مناخي',
+  'audit.action.collateral.climate_screening_ai_analyzed': 'إنشاء تحليل ذكي للفحص',
+  'audit.entity.collateral': 'ضمان',
+  'audit.entity.valuation': 'تقييم',
+  'audit.entity.climate_risk_assessment': 'تقييم مناخي',
+  'audit.entity.climate_location_screening': 'فحص مناخي',
+};
