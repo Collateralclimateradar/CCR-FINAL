@@ -1,0 +1,103 @@
+
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#101D2B">
+
+  <meta
+    name="description"
+    content="Collateral Climate Radar — Making Climate Risk Visible Across Real Estate Collateral."
+  >
+
+  <!--
+    API configuration.
+    Localhost is for local development only.
+    Replace with the approved API URL in deployed environments.
+  -->
+  <meta
+    name="ccr-api-base"
+    content="http://127.0.0.1:8000/api/v1"
+  >
+
+  <title>Collateral Climate Radar</title>
+
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23101D2B'/%3E%3Cpath d='M5 13c2.2-1.8 4.3-1.8 7 0s4.8 1.8 7 0' fill='none' stroke='%23D4B77A' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"
+  >
+
+  <!-- Font loading -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    rel="preconnect"
+    href="https://fonts.gstatic.com"
+    crossorigin
+  >
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <!-- Application styles -->
+  <link rel="stylesheet" href="assets/css/design-system.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+
+  <!--
+    Apply saved preferences before the page is painted.
+    Storage keys must remain synchronized with config.js.
+  -->
+  <script>
+    (function () {
+      try {
+        var root = document.documentElement;
+
+        var lang = localStorage.getItem('ccr.lang');
+        var theme = localStorage.getItem('ccr.theme');
+
+        if (lang === 'ar' || lang === 'en') {
+          root.lang = lang;
+          root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+        }
+
+        if (theme === 'light' || theme === 'dark') {
+          root.dataset.theme = theme;
+        }
+      } catch (error) {
+        // Browser storage may be unavailable.
+        // HTML defaults remain active.
+      }
+    })();
+  </script>
+</head>
+
+<body>
+  <!-- Main application mount point -->
+  <div id="app"></div>
+
+  <!-- Accessible application notifications -->
+  <div
+    id="toast-region"
+    class="toast-region"
+    aria-live="polite"
+    aria-atomic="false"
+  ></div>
+
+  <noscript>
+    <main>
+      <p style="padding:24px;font-family:sans-serif">
+        JavaScript is required to use Collateral Climate Radar.
+        <br>
+        يتطلب تشغيل منصة كولترال كلايمت رادار تفعيل JavaScript.
+      </p>
+    </main>
+  </noscript>
+
+  <!-- Application entry point -->
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
