@@ -1,0 +1,73 @@
+
+name: Apply Render Database Migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type APPLY to authorize database migrations"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ccr-render-database-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Apply Alembic migrations
+    if: github.ref == 'refs/heads/ccr-saas-developmenT'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Require explicit confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRMATION" != "APPLY" ]; then
+            echo "Migration cancelled: confirmation must be APPLY."
+            exit 1
+          fi
+
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+
+      - name: Verify migration configuration
+        env:
+          DATABASE_URL: ${{ secrets.CCR_PRODUCTION_DATABASE_URL }}
+          ENVIRONMENT: production
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Required database secret is missing."
+            exit 1
+          fi
+
+          alembic heads
+
+      - name: Apply database migrations
+        env:
+          DATABASE_URL: ${{ secrets.CCR_PRODUCTION_DATABASE_URL }}
+          ENVIRONMENT: production
+        run: alembic upgrade head
+
+      - name: Verify current database revision
+        env:
+          DATABASE_URL: ${{ secrets.CCR_PRODUCTION_DATABASE_URL }}
+          ENVIRONMENT: production
+        run: alembic current
