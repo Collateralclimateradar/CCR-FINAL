@@ -23,6 +23,7 @@ from ccr.api.v1.loan_collateral_allocations import (
     router as loan_collateral_allocations_router,
 )
 from ccr.api.v1.organizations import router as organizations_router
+from ccr.api.v1.platform_admin import router as platform_admin_router
 
 # Always available.
 api_router = APIRouter()
@@ -35,6 +36,9 @@ api_router.include_router(climate_screening_ai_router)
 api_router.include_router(collaterals_router)
 api_router.include_router(loan_collateral_allocations_router)
 api_router.include_router(collateral_climate_exposure_router)
+
+# Internal CCR platform administration.
+api_router.include_router(platform_admin_router)
 
 # DEVELOPMENT ONLY: organization creation has no production
 # onboarding flow yet. Keep it disabled in production.
