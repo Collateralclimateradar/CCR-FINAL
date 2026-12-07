@@ -3,6 +3,7 @@
 Everything the caller may see is decided from the database record of the user,
 never from values the caller sends.
 """
+
 import logging
 import uuid
 
@@ -37,30 +38,59 @@ def get_current_user(
 ) -> User:
     if credentials is None:
         raise _unauthorized()
+
     try:
-        user_id: uuid.UUID = decode_access_token(credentials.credentials, get_settings())
+        user_id: uuid.UUID = decode_access_token(
+            credentials.credentials,
+            get_settings(),
+        )
     except AuthNotConfiguredError:
-        logger.error("Login is not configured: JWT_SECRET is missing or too short.")
-        raise HTTPException(status_code=503, detail="Authentication is not configured.")
+        logger.error(
+            "Login is not configured: JWT_SECRET is missing or too short."
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Authentication is not configured.",
+        )
     except InvalidTokenError:
         raise _unauthorized()
 
     user = db.get(User, user_id)
     if user is None or not user.is_active:
         raise _unauthorized()
+
     organization = db.get(Organization, user.organization_id)
     if organization is None or not organization.is_active:
         raise _unauthorized()
+
     return user
 
 
 def require_roles(*allowed: UserRole):
     """Dependency factory: only users with one of these roles may continue."""
+
     allowed_values = {role.value for role in allowed}
 
     def checker(user: User = Depends(get_current_user)) -> User:
         if user.role not in allowed_values:
-            raise HTTPException(status_code=403, detail="Not allowed for your role.")
+            raise HTTPException(
+                status_code=403,
+                detail="Not allowed for your role.",
+            )
         return user
 
     return checker
+
+
+def require_platform_admin(
+    user: User = Depends(get_current_user),
+) -> User:
+    """Allow only internal CCR platform administrators."""
+
+    if user.role != UserRole.PLATFORM_ADMIN.value:
+        raise HTTPException(
+            status_code=403,
+            detail="Platform administrator access required.",
+        )
+
+    return user
