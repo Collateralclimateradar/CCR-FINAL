@@ -1,4 +1,3 @@
-
 name: Apply Render Database Migrations
 
 on:
@@ -28,6 +27,9 @@ jobs:
         working-directory: backend
 
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
       - name: Require explicit confirmation
         env:
           CONFIRMATION: ${{ inputs.confirm }}
@@ -36,9 +38,6 @@ jobs:
             echo "Migration cancelled: confirmation must be APPLY."
             exit 1
           fi
-
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
 
       - name: Set up Python
         uses: actions/setup-python@v7.1.0
