@@ -12,11 +12,14 @@
     content="Collateral Climate Radar — Making Climate Risk Visible Across Real Estate Collateral."
   >
 
-  <!-- Local development API. Replace when the HTTPS backend is deployed. -->
   <meta
     name="ccr-api-base"
     content="http://127.0.0.1:8000/api/v1"
   >
+
+  <!-- Add a licensed ArcGIS API key here when available.
+       Restrict the key to the approved CCR website origins. -->
+  <meta name="ccr-map-api-key" content="">
 
   <title>Collateral Climate Radar</title>
 
@@ -26,22 +29,23 @@
   >
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link
-    rel="preconnect"
-    href="https://fonts.gstatic.com"
-    crossorigin
-  >
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
   <link
     href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   >
 
-  <!-- Correct paths relative to the frontend publishing directory -->
+  <!-- Leaflet -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  >
+
   <link rel="stylesheet" href="./css/design-system.css">
   <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/satellite-map.css">
 
-  <!-- Restore saved preferences before first paint -->
   <script>
     (function () {
       try {
@@ -58,7 +62,7 @@
           root.dataset.theme = theme;
         }
       } catch (error) {
-        // Keep the default HTML preferences.
+        // Keep default preferences.
       }
     })();
   </script>
@@ -84,6 +88,12 @@
     </main>
   </noscript>
 
+  <script
+    defer
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  ></script>
+
   <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/maps/satellite-map.js"></script>
 </body>
 </html>
