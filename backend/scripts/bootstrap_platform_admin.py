@@ -1,14 +1,5 @@
 
-"""Safely create the first internal CCR platform administrator.
-
-Required environment variables:
-- DATABASE_URL
-- CCR_PLATFORM_ADMIN_EMAIL
-- CCR_PLATFORM_ADMIN_FULL_NAME
-- CCR_PLATFORM_ADMIN_PASSWORD
-
-This script never prints secret values and never resets an existing password.
-"""
+"""Safely create the first internal CCR platform administrator."""
 
 import os
 import sys
@@ -26,28 +17,31 @@ EXPECTED_DATABASE_REVISION = "0015_platform_admin_role"
 INTERNAL_ORGANIZATION_NAME = "CCR Internal"
 
 
-def required_env(name: str) -> str:
-    value = os.environ.get(name, "").strip()
+def required_env(name: str, strip: bool = True) -> str:
+    value = os.environ.get(name, "")
+    value = value.strip() if strip else value
+
     if not value:
         raise ValueError(f"Required environment variable is missing: {name}")
+
     return value
 
 
 def normalize_database_url(value: str) -> str:
     url = make_url(value)
+
     if url.drivername in {"postgres", "postgresql"}:
         url = url.set(drivername="postgresql+psycopg")
+
     return url.render_as_string(hide_password=False)
 
 
 def main() -> None:
-    database_url = normalize_database_url(
-        required_env("DATABASE_URL")
-    )
+    database_url = normalize_database_url(required_env("DATABASE_URL"))
 
     raw_email = required_env("CCR_PLATFORM_ADMIN_EMAIL")
     full_name = required_env("CCR_PLATFORM_ADMIN_FULL_NAME")
-    password = required_env("CCR_PLATFORM_ADMIN_PASSWORD")
+    password = required_env("CCR_PLATFORM_ADMIN_PASSWORD", strip=False)
 
     try:
         email = validate_email(
@@ -75,7 +69,6 @@ def main() -> None:
     try:
         with Session(engine) as session:
             with session.begin():
-                # Refuse to run against an un-migrated or unexpected database.
                 revision = session.execute(
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one_or_none()
@@ -105,9 +98,7 @@ def main() -> None:
                     )
 
                 existing_user = session.scalars(
-                    select(User).where(
-                        func.lower(User.email) == email
-                    )
+                    select(User).where(func.lower(User.email) == email)
                 ).first()
 
                 if existing_user is not None:
@@ -151,7 +142,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:
-        # Do not print exception details: database errors may contain connection data.
         print(
             "Bootstrap failed. Check the workflow logs and configuration. "
             f"Error type: {type(exc).__name__}",
