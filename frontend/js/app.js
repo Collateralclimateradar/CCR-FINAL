@@ -67,6 +67,7 @@ if (!root) {
 const model = {
   loading: false,
   refreshing: false,
+  loginSubmitting: false,
   error: null,
 
   report: null,
@@ -476,6 +477,10 @@ function renderLogin() {
           return;
         }
 
+        // Keep the login screen mounted while authentication
+        // updates the application store.
+        model.loginSubmitting = true;
+
         submitButton.disabled = true;
 
         submitButton.textContent = label(
@@ -500,6 +505,9 @@ function renderLogin() {
           errorBox.textContent = errorMessage(error);
           errorBox.hidden = false;
         } finally {
+          // Re-enable normal rendering after the login attempt.
+          model.loginSubmitting = false;
+
           submitButton.disabled = false;
 
           submitButton.textContent = label(
@@ -1726,7 +1734,7 @@ function renderApplication() {
         class: 'skip-link',
         href: '#main-content',
       },
-      label('a11y.skipToContent', 'Skip to main content'),
+      label('a11y.skipToContent', 'Skip to content'),
     ),
 
     renderSidebar(),
@@ -1804,7 +1812,14 @@ function initializeRouter() {
 async function initialize() {
   applyPreferences();
 
-  unsubscribeStore = subscribe(() => {
+  // Do not rebuild the login form while a login attempt is
+  // updating session state. This preserves the entered values
+  // and keeps the error message attached to the visible form.
+  unsubscribeStore = subscribe((state) => {
+    if (model.loginSubmitting && !state.user) {
+      return;
+    }
+
     render();
   });
 
