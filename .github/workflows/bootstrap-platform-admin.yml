@@ -1,0 +1,72 @@
+
+name: Bootstrap CCR Platform Administrator
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type CREATE_PLATFORM_ADMIN to authorize account creation"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ccr-platform-admin-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    name: Create first CCR platform administrator
+    if: github.ref == 'refs/heads/ccr-saas-developmenT'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Require explicit confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRMATION" != "CREATE_PLATFORM_ADMIN" ]; then
+            echo "Bootstrap cancelled: confirmation did not match."
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+
+      - name: Verify required secrets
+        env:
+          DATABASE_URL: ${{ secrets.CCR_PRODUCTION_DATABASE_URL }}
+          ADMIN_EMAIL: ${{ secrets.CCR_PLATFORM_ADMIN_EMAIL }}
+          ADMIN_NAME: ${{ secrets.CCR_PLATFORM_ADMIN_FULL_NAME }}
+          ADMIN_PASSWORD: ${{ secrets.CCR_PLATFORM_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || \
+             [ -z "$ADMIN_EMAIL" ] || \
+             [ -z "$ADMIN_NAME" ] || \
+             [ -z "$ADMIN_PASSWORD" ]; then
+            echo "One or more required GitHub secrets are missing."
+            exit 1
+          fi
+
+      - name: Create platform administrator
+        env:
+          DATABASE_URL: ${{ secrets.CCR_PRODUCTION_DATABASE_URL }}
+          CCR_PLATFORM_ADMIN_EMAIL: ${{ secrets.CCR_PLATFORM_ADMIN_EMAIL }}
+          CCR_PLATFORM_ADMIN_FULL_NAME: ${{ secrets.CCR_PLATFORM_ADMIN_FULL_NAME }}
+          CCR_PLATFORM_ADMIN_PASSWORD: ${{ secrets.CCR_PLATFORM_ADMIN_PASSWORD }}
+        run: python scripts/bootstrap_platform_admin.py
