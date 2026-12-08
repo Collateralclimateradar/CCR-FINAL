@@ -69,4 +69,5 @@ jobs:
           CCR_PLATFORM_ADMIN_EMAIL: ${{ secrets.CCR_PLATFORM_ADMIN_EMAIL }}
           CCR_PLATFORM_ADMIN_FULL_NAME: ${{ secrets.CCR_PLATFORM_ADMIN_FULL_NAME }}
           CCR_PLATFORM_ADMIN_PASSWORD: ${{ secrets.CCR_PLATFORM_ADMIN_PASSWORD }}
+          PYTHONPATH: .
         run: python scripts/bootstrap_platform_admin.py
