@@ -11,6 +11,7 @@
  */
 
 import { h } from './core/dom.js';
+import { mountCollateralMap } from './maps/satellite-map.js';
 
 import {
   getState,
@@ -90,6 +91,7 @@ const routes = {
 let stopRouter = null;
 let unsubscribeStore = null;
 let requestVersion = 0;
+let cleanupCollateralMap = null;
 
 // ---------------------------------------------------------
 // Translation helpers
@@ -1242,6 +1244,68 @@ function renderOverview() {
       ),
     ),
 
+    h(
+      'section',
+      { class: 'card ccr-map-card' },
+
+      h(
+        'div',
+        { class: 'card__header' },
+        h(
+          'h2',
+          {},
+          localized('خريطة مواقع الضمانات', 'Collateral locations map'),
+        ),
+        h(
+          'p',
+          { class: 'muted' },
+          localized(
+            'تعرض الخريطة الضمانات التي تتوفر لها إحداثيات محفوظة.',
+            'The map displays collateral records with saved coordinates.',
+          ),
+        ),
+      ),
+
+      h(
+        'div',
+        { class: 'card__body' },
+
+        h(
+          'div',
+          {
+            id: 'ccr-collateral-map',
+            class: 'ccr-map-container',
+          },
+        ),
+
+        h(
+          'div',
+          { class: 'ccr-map-legend' },
+
+          h(
+            'span',
+            { class: 'ccr-map-legend__item' },
+            h('span', { class: 'ccr-map-legend__dot ccr-map-legend__dot--elevated' }),
+            localized('مؤشر مخاطر مرتفعة', 'Elevated hazard indicator'),
+          ),
+
+          h(
+            'span',
+            { class: 'ccr-map-legend__item' },
+            h('span', { class: 'ccr-map-legend__dot ccr-map-legend__dot--screened' }),
+            localized('تم حفظ الفحص', 'Screening saved'),
+          ),
+
+          h(
+            'span',
+            { class: 'ccr-map-legend__item' },
+            h('span', { class: 'ccr-map-legend__dot ccr-map-legend__dot--unassessed' }),
+            localized('لم يتم الفحص', 'Not screened'),
+          ),
+        ),
+      ),
+    ),
+
     report?.assessment_notice
       ? h(
           'div',
@@ -1771,13 +1835,36 @@ function renderApplication() {
     ),
   );
 
+  if (cleanupCollateralMap) {
+    cleanupCollateralMap();
+    cleanupCollateralMap = null;
+  }
+
   root.replaceChildren(shell);
+
+  if (getState().route === 'overview') {
+    const mapContainer = root.querySelector('#ccr-collateral-map');
+
+    if (mapContainer) {
+      cleanupCollateralMap = mountCollateralMap(
+        mapContainer,
+        model.collaterals,
+        model.report?.items || [],
+        currentLanguage(),
+      );
+    }
+  }
 }
 
 function render() {
   applyPreferences();
 
   if (!getState().user) {
+    if (cleanupCollateralMap) {
+      cleanupCollateralMap();
+      cleanupCollateralMap = null;
+    }
+
     root.replaceChildren(renderLogin());
     return;
   }
@@ -1865,6 +1952,11 @@ initialize().catch((error) => {
 // ---------------------------------------------------------
 
 export function destroyApplication() {
+  if (cleanupCollateralMap) {
+    cleanupCollateralMap();
+    cleanupCollateralMap = null;
+  }
+
   if (stopRouter) {
     stopRouter();
     stopRouter = null;
