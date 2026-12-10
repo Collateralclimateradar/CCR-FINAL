@@ -1,9 +1,6 @@
-
 // CCR — API Endpoint Registry
 // Centralises frontend access to backend API routes.
-//
 // Keep route definitions aligned with the FastAPI backend.
-// This file does not perform HTTP requests directly.
 
 import { request } from './client.js';
 import { AI_TIMEOUT_MS } from '../config.js';
@@ -94,6 +91,13 @@ export const collateralApi = {
         offset,
         include_archived: includeArchived ? 'true' : undefined,
       },
+    }),
+
+  // Create a collateral record.
+  create: (orgId, payload) =>
+    request(`${org(orgId)}/collaterals`, {
+      method: 'POST',
+      json: payload,
     }),
 
   get: (orgId, collateralId) =>
