@@ -76,6 +76,8 @@ const model = {
   auditLogs: [],
 
   search: '',
+  addCollateralOpen: false,
+  addCollateralSubmitting: false,
   mobileNavigationOpen: false,
 
   lastUpdated: null,
@@ -829,6 +831,8 @@ function renderTopbar() {
           model.collaterals = [];
           model.auditLogs = [];
           model.error = null;
+          model.addCollateralOpen = false;
+          model.addCollateralSubmitting = false;
           render();
         },
       ),
@@ -1328,6 +1332,294 @@ function renderOverview() {
 }
 
 // ---------------------------------------------------------
+// Collateral creation
+// ---------------------------------------------------------
+
+function canCreateCollateral() {
+  const role = String(getState().user?.role || '').toUpperCase();
+  return role === 'ADMIN' || role === 'ANALYST';
+}
+
+function renderAddCollateralForm() {
+  if (!model.addCollateralOpen || !canCreateCollateral()) {
+    return null;
+  }
+
+  const externalRefInput = h('input', {
+    id: 'ccr-new-external-ref',
+    name: 'external_ref',
+    type: 'text',
+    maxlength: 100,
+    required: true,
+    autocomplete: 'off',
+  });
+
+  const ownerReferenceInput = h('input', {
+    id: 'ccr-new-owner-reference',
+    name: 'owner_reference',
+    type: 'text',
+    maxlength: 100,
+    autocomplete: 'off',
+  });
+
+  const propertyTypeInput = h('input', {
+    id: 'ccr-new-property-type',
+    name: 'property_type',
+    type: 'text',
+    maxlength: 50,
+    required: true,
+    placeholder: localized('مثال: residential', 'Example: residential'),
+  });
+
+  const countryCodeInput = h('input', {
+    id: 'ccr-new-country-code',
+    name: 'country_code',
+    type: 'text',
+    value: 'AE',
+    maxlength: 2,
+    minlength: 2,
+    pattern: '[A-Za-z]{2}',
+    required: true,
+    autocomplete: 'country',
+  });
+
+  const regionInput = h('input', {
+    id: 'ccr-new-region',
+    name: 'region',
+    type: 'text',
+    maxlength: 100,
+    autocomplete: 'address-level1',
+  });
+
+  const cityInput = h('input', {
+    id: 'ccr-new-city',
+    name: 'city',
+    type: 'text',
+    maxlength: 100,
+    autocomplete: 'address-level2',
+  });
+
+  const latitudeInput = h('input', {
+    id: 'ccr-new-latitude',
+    name: 'latitude',
+    type: 'number',
+    step: 'any',
+    min: '-90',
+    max: '90',
+    placeholder: localized('اختياري', 'Optional'),
+  });
+
+  const longitudeInput = h('input', {
+    id: 'ccr-new-longitude',
+    name: 'longitude',
+    type: 'number',
+    step: 'any',
+    min: '-180',
+    max: '180',
+    placeholder: localized('اختياري', 'Optional'),
+  });
+
+  const descriptionInput = h('textarea', {
+    id: 'ccr-new-description',
+    name: 'description',
+    rows: 3,
+    maxlength: 2000,
+  });
+
+  const syntheticInput = h('input', {
+    id: 'ccr-new-is-synthetic',
+    name: 'is_synthetic',
+    type: 'checkbox',
+    checked: true,
+  });
+
+  const submitButton = h(
+    'button',
+    {
+      type: 'submit',
+      class: 'btn btn--primary',
+      disabled: model.addCollateralSubmitting,
+    },
+    localized('حفظ الضمان', 'Save collateral'),
+  );
+
+  const form = h(
+    'form',
+    {
+      class: 'form-grid',
+      onSubmit: async (event) => {
+        event.preventDefault();
+
+        if (model.addCollateralSubmitting) return;
+
+        const externalRef = externalRefInput.value.trim();
+        const propertyType = propertyTypeInput.value.trim();
+        const countryCode = countryCodeInput.value.trim().toUpperCase();
+        const latitudeText = latitudeInput.value.trim();
+        const longitudeText = longitudeInput.value.trim();
+
+        if (!externalRef || !propertyType) {
+          notify(
+            localized('أدخل المرجع ونوع العقار.', 'Enter the reference and property type.'),
+            'warning',
+          );
+          return;
+        }
+
+        if (!/^[A-Z]{2}$/.test(countryCode)) {
+          notify(
+            localized('رمز الدولة يجب أن يتكون من حرفين.', 'Country code must contain two letters.'),
+            'warning',
+          );
+          countryCodeInput.focus();
+          return;
+        }
+
+        if ((latitudeText === '') !== (longitudeText === '')) {
+          notify(
+            localized('أدخل خط العرض وخط الطول معًا، أو اتركهما فارغين.', 'Enter both coordinates or leave both blank.'),
+            'warning',
+          );
+          return;
+        }
+
+        const latitude = latitudeText === '' ? null : Number(latitudeText);
+        const longitude = longitudeText === '' ? null : Number(longitudeText);
+
+        if (
+          (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) ||
+          (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180))
+        ) {
+          notify(
+            localized('الإحداثيات خارج النطاق الصحيح.', 'The coordinates are outside the valid range.'),
+            'warning',
+          );
+          return;
+        }
+
+        const organizationId = getState().user?.organization_id;
+
+        if (!organizationId) {
+          notify(
+            localized('لم يتم العثور على المؤسسة الحالية.', 'The current organization could not be found.'),
+            'error',
+          );
+          return;
+        }
+
+        const payload = {
+          external_ref: externalRef,
+          owner_reference: ownerReferenceInput.value.trim() || null,
+          property_type: propertyType,
+          description: descriptionInput.value.trim() || null,
+          country_code: countryCode,
+          region: regionInput.value.trim() || null,
+          city: cityInput.value.trim() || null,
+          latitude,
+          longitude,
+          is_synthetic: syntheticInput.checked,
+        };
+
+        model.addCollateralSubmitting = true;
+        submitButton.disabled = true;
+        submitButton.textContent = localized('جارٍ الحفظ…', 'Saving…');
+
+        try {
+          await collateralApi.create(organizationId, payload);
+          model.addCollateralOpen = false;
+          model.search = '';
+          notify(
+            localized('تم تسجيل الضمان بنجاح.', 'Collateral created successfully.'),
+            'success',
+          );
+          await loadWorkspaceData();
+        } catch (error) {
+          notify(errorMessage(error), 'error');
+        } finally {
+          model.addCollateralSubmitting = false;
+          if (model.addCollateralOpen) {
+            render();
+          }
+        }
+      },
+    },
+
+    h('div', { class: 'grid-2' },
+      h('div', { class: 'field' },
+        h('label', { for: 'ccr-new-external-ref' }, localized('مرجع الضمان *', 'Collateral reference *')),
+        externalRefInput,
+      ),
+      h('div', { class: 'field' },
+        h('label', { for: 'ccr-new-property-type' }, localized('نوع العقار *', 'Property type *')),
+        propertyTypeInput,
+      ),
+      h('div', { class: 'field' },
+        h('label', { for: 'ccr-new-owner-reference' }, localized('مرجع المالك', 'Owner reference')),
+        ownerReferenceInput,
+      ),
+      h('div', { class: 'field' },
+        h('label', { for: 'ccr-new-country-code' }, localized('رمز الدولة *', 'Country code *')),
+        countryCodeInput,
+      ),
+      h('div', { class: 'field' },
+        h('label', { for: 'ccr-new-region' }, localized('الإمارة / المنطقة', 'Emirate / region')),
+        regionInput,
+      ),
+      h('div', { class: 'field' },
+        h('label', { for: 'ccr-new-city' }, localized('المدينة', 'City')),
+        cityInput,
+      ),
+      h('div', { class: 'field' },
+        h('label', { for: 'ccr-new-latitude' }, localized('خط العرض', 'Latitude')),
+        latitudeInput,
+      ),
+      h('div', { class: 'field' },
+        h('label', { for: 'ccr-new-longitude' }, localized('خط الطول', 'Longitude')),
+        longitudeInput,
+      ),
+    ),
+
+    h('div', { class: 'field' },
+      h('label', { for: 'ccr-new-description' }, localized('الوصف', 'Description')),
+      descriptionInput,
+    ),
+
+    h('div', { class: 'field' },
+      h('label', { class: 'checkbox-label', for: 'ccr-new-is-synthetic' },
+        syntheticInput,
+        localized('سجل تجريبي / بيانات اصطناعية', 'Synthetic demo record'),
+      ),
+      h('p', { class: 'muted' },
+        localized(
+          'يُفضّل إبقاء هذا الخيار مفعّلًا أثناء التجربة. لا تدخل بيانات عملاء أو بيانات مصرفية حقيقية في بيئة العرض.',
+          'Keep this enabled for demos. Do not enter real customer or bank data in the demo environment.',
+        ),
+      ),
+    ),
+
+    h('div', { class: 'toolbar' },
+      submitButton,
+      button(
+        localized('إلغاء', 'Cancel'),
+        () => {
+          model.addCollateralOpen = false;
+          render();
+        },
+      ),
+    ),
+  );
+
+  return card(
+    localized('إضافة ضمان عقاري', 'Add real estate collateral'),
+    form,
+    localized(
+      'أدخل بيانات الأصل. الإحداثيات اختيارية، لكن يلزم إدخال خط العرض والطول معًا.',
+      'Enter the asset details. Coordinates are optional, but latitude and longitude must be provided together.',
+    ),
+  );
+}
+
+// ---------------------------------------------------------
 // Collateral page
 // ---------------------------------------------------------
 
@@ -1475,12 +1767,28 @@ function renderCollaterals() {
         'Collateral records belonging to your organization.',
       ),
       [
+        ...(canCreateCollateral()
+          ? [
+              button(
+                model.addCollateralOpen
+                  ? localized('إغلاق النموذج', 'Close form')
+                  : localized('إضافة ضمان', 'Add collateral'),
+                () => {
+                  model.addCollateralOpen = !model.addCollateralOpen;
+                  render();
+                },
+                model.addCollateralOpen ? 'secondary' : 'primary',
+              ),
+            ]
+          : []),
         button(
           label('common.refresh', 'Refresh'),
           refreshWorkspace,
         ),
       ],
     ),
+
+    renderAddCollateralForm(),
 
     h(
       'div',
