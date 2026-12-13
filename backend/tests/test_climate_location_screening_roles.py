@@ -1,4 +1,3 @@
-
 """Role-based access tests for climate location screening."""
 
 import uuid
@@ -188,8 +187,11 @@ def status_url(organization_id, collateral_id):
     )
 
 
-@pytest.mark.parametrize("role", ["admin", "analyst"])
-def test_admin_and_analyst_can_start_screening(role_client, role):
+@pytest.mark.parametrize(
+    "role",
+    ["admin", "analyst", "platform_admin"],
+)
+def test_authorized_roles_can_start_screening(role_client, role):
     organization_id = create_bank(role_client)
     headers = create_user(role_client, organization_id, role)
     collateral_id = create_collateral(
@@ -292,3 +294,43 @@ def test_viewer_can_read_screening_history_and_status(role_client):
 
     # Reading saved data must not call the provider again.
     assert len(role_client.test_provider.calls) == 1
+
+
+def test_platform_admin_cannot_screen_another_organizations_collateral(
+    role_client,
+):
+    own_organization_id = create_bank(role_client)
+    other_organization_id = create_bank(role_client)
+
+    headers = create_user(
+        role_client,
+        own_organization_id,
+        "platform_admin",
+    )
+
+    other_collateral_id = create_collateral(
+        role_client,
+        other_organization_id,
+    )
+
+    response = role_client.post(
+        screening_url(
+            other_organization_id,
+            other_collateral_id,
+        ),
+        headers=headers,
+        json={"hazards": ["flood"]},
+    )
+
+    assert response.status_code == 404
+    assert role_client.test_provider.calls == []
+
+    with Session(role_client.test_engine) as db:
+        screenings = db.scalars(
+            select(ClimateLocationScreening).where(
+                ClimateLocationScreening.organization_id
+                == uuid.UUID(other_organization_id)
+            )
+        ).all()
+
+        assert screenings == []
