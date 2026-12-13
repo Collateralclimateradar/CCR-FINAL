@@ -1,4 +1,3 @@
-
 """Authenticated geographic climate screening for bank collateral."""
 
 import uuid
@@ -395,7 +394,11 @@ def screen_collateral_climate_location(
     ),
     db: Session = Depends(get_db),
     user: User = Depends(
-        require_roles(UserRole.ADMIN, UserRole.ANALYST)
+        require_roles(
+            UserRole.ADMIN,
+            UserRole.ANALYST,
+            UserRole.PLATFORM_ADMIN,
+        )
     ),
     provider: ThinkHazardProvider = Depends(
         get_climate_data_provider
