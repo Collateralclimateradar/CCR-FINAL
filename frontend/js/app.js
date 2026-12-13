@@ -78,6 +78,7 @@ const model = {
   search: '',
   addCollateralOpen: false,
   addCollateralSubmitting: false,
+  screeningInProgress: new Set(),
   mobileNavigationOpen: false,
 
   lastUpdated: null,
@@ -1340,6 +1341,45 @@ function canCreateCollateral() {
   return role === 'ADMIN' || role === 'ANALYST';
 }
 
+function canRunClimateScreening() {
+  const role = String(getState().user?.role || '').toUpperCase();
+  return role === 'ADMIN' || role === 'ANALYST' || role === 'PLATFORM_ADMIN';
+}
+
+async function runClimateScreening(item) {
+  const user = getState().user || {};
+  const organizationId = user.organization_id;
+  const collateralId = item?.id;
+  const requestKey = String(collateralId ?? '');
+
+  if (!canRunClimateScreening()) {
+    notify(localized('ليست لديك صلاحية تشغيل الفحص المناخي.', 'You are not authorized to run climate screening.'), 'error');
+    return;
+  }
+  if (!organizationId || !collateralId) {
+    notify(localized('بيانات المؤسسة أو الضمان غير مكتملة.', 'Organization or collateral information is missing.'), 'error');
+    return;
+  }
+  if (item.latitude == null || item.longitude == null) {
+    notify(localized('إحداثيات الضمان مطلوبة قبل الفحص.', 'Collateral coordinates are required before screening.'), 'warning');
+    return;
+  }
+  if (model.screeningInProgress.has(requestKey)) return;
+
+  model.screeningInProgress.add(requestKey);
+  render();
+  try {
+    await collateralApi.screen(organizationId, collateralId);
+    notify(localized('اكتمل الفحص المناخي وحُفظت نتائجه.', 'Climate screening completed and results were saved.'), 'success');
+    await loadWorkspaceData();
+  } catch (error) {
+    notify(errorMessage(error), 'error');
+  } finally {
+    model.screeningInProgress.delete(requestKey);
+    render();
+  }
+}
+
 function renderAddCollateralForm() {
   if (!model.addCollateralOpen || !canCreateCollateral()) {
     return null;
@@ -1690,6 +1730,7 @@ function renderCollaterals() {
               h('th', {}, localized('المدينة', 'City')),
               h('th', {}, localized('الفحص', 'Screening')),
               h('th', {}, localized('مصدر البيانات', 'Data type')),
+              ...(canRunClimateScreening() ? [h('th', {}, localized('الإجراء', 'Action'))] : []),
             ),
           ),
 
@@ -1743,6 +1784,31 @@ function renderCollaterals() {
                         'info',
                       ),
                 ),
+                ...(canRunClimateScreening()
+                  ? [
+                      h(
+                        'td',
+                        {},
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            class: 'btn btn--secondary',
+                            disabled:
+                              model.screeningInProgress.has(String(item.id)) ||
+                              item.latitude == null || item.longitude == null,
+                            title: item.latitude == null || item.longitude == null
+                              ? localized('الإحداثيات مطلوبة للفحص', 'Coordinates are required')
+                              : localized('تشغيل الفحص المناخي', 'Run climate screening'),
+                            onClick: () => runClimateScreening(item),
+                          },
+                          model.screeningInProgress.has(String(item.id))
+                            ? localized('جارٍ الفحص…', 'Screening…')
+                            : localized('فحص مناخي', 'Climate screening'),
+                        ),
+                      ),
+                    ]
+                  : []),
               );
             }),
           ),
@@ -1845,13 +1911,31 @@ function renderExposure() {
             {},
 
             ...items.map((item) => {
-              const hazards = (item.hazards || []).map((hazard) =>
-                h(
-                  'span',
-                  { class: 'badge' },
-                  `${hazardLabel(hazard.hazard)}: ${levelLabel(hazard.level)}`,
-                ),
-              );
+              const hazards = (item.hazards || []).map((hazard) => {
+                const metadata = [
+                  hazard.source || item.source
+                    ? `${localized('المصدر', 'Source')}: ${safeText(hazard.source || item.source)}`
+                    : null,
+                  hazard.retrieved_at || item.retrieved_at
+                    ? `${localized('تاريخ البيانات', 'Retrieved')}: ${date(hazard.retrieved_at || item.retrieved_at)}`
+                    : null,
+                  hazard.assessment_scope || item.assessment_scope
+                    ? `${localized('نطاق التقييم', 'Scope')}: ${safeText(hazard.assessment_scope || item.assessment_scope)}`
+                    : null,
+                  hazard.administrative_area || item.administrative_area
+                    ? `${localized('النطاق الإداري', 'Area')}: ${safeText(hazard.administrative_area || item.administrative_area)}`
+                    : null,
+                  hazard.administrative_level || item.administrative_level
+                    ? `${localized('المستوى الإداري', 'Admin level')}: ${safeText(hazard.administrative_level || item.administrative_level)}`
+                    : null,
+                ].filter(Boolean);
+                return h(
+                  'div',
+                  { class: 'hazard-detail' },
+                  h('span', { class: 'badge' }, `${hazardLabel(hazard.hazard)}: ${levelLabel(hazard.level)}`),
+                  ...(metadata.length ? [h('small', { class: 'muted' }, metadata.join(' · '))] : []),
+                );
+              });
 
               const allocations = Object.entries(
                 item.allocated_exposure_by_currency || {},
