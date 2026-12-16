@@ -1338,7 +1338,11 @@ function renderOverview() {
 
 function canCreateCollateral() {
   const role = String(getState().user?.role || '').toUpperCase();
-  return role === 'ADMIN' || role === 'ANALYST';
+  return role === 'ADMIN' || role === 'ANALYST' || role === 'PLATFORM_ADMIN';
+}
+
+function isPlatformAdmin() {
+  return String(getState().user?.role || '').toUpperCase() === 'PLATFORM_ADMIN';
 }
 
 function canRunClimateScreening() {
@@ -1384,6 +1388,8 @@ function renderAddCollateralForm() {
   if (!model.addCollateralOpen || !canCreateCollateral()) {
     return null;
   }
+
+  const platformAdmin = isPlatformAdmin();
 
   const externalRefInput = h('input', {
     id: 'ccr-new-external-ref',
@@ -1471,6 +1477,7 @@ function renderAddCollateralForm() {
     name: 'is_synthetic',
     type: 'checkbox',
     checked: true,
+    disabled: platformAdmin,
   });
 
   const submitButton = h(
@@ -1557,7 +1564,7 @@ function renderAddCollateralForm() {
           city: cityInput.value.trim() || null,
           latitude,
           longitude,
-          is_synthetic: syntheticInput.checked,
+          is_synthetic: platformAdmin ? true : syntheticInput.checked,
         };
 
         model.addCollateralSubmitting = true;
@@ -1652,10 +1659,15 @@ function renderAddCollateralForm() {
   return card(
     localized('إضافة ضمان عقاري', 'Add real estate collateral'),
     form,
-    localized(
-      'أدخل بيانات الأصل. الإحداثيات اختيارية، لكن يلزم إدخال خط العرض والطول معًا.',
-      'Enter the asset details. Coordinates are optional, but latitude and longitude must be provided together.',
-    ),
+    platformAdmin
+      ? localized(
+          'يمكن لمسؤول المنصة إنشاء سجلات تجريبية اصطناعية فقط داخل المؤسسة الحالية. لا تمنحه هذه الصلاحية تعديل السجلات أو استيرادها أو إنشاء تقييمات.',
+          'Platform administrators can create synthetic demo records only within the current organization. This does not grant record editing, imports or valuation permissions.',
+        )
+      : localized(
+          'أدخل بيانات الأصل. الإحداثيات اختيارية، لكن يلزم إدخال خط العرض والطول معًا.',
+          'Enter the asset details. Coordinates are optional, but latitude and longitude must be provided together.',
+        ),
   );
 }
 
