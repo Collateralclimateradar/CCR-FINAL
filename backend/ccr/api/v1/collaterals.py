@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ccr.api.auth_deps import require_roles
+from ccr.api.auth_deps import get_current_user, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import (
@@ -51,6 +51,24 @@ router = APIRouter(
 )
 
 EDITOR_ROLES = (UserRole.ADMIN, UserRole.ANALYST)
+
+
+def require_collateral_create_access(
+    user: User = Depends(get_current_user),
+) -> User:
+    """Allow bank editors and platform admins to create synthetic demo records."""
+    allowed = {
+        UserRole.ADMIN.value,
+        UserRole.ANALYST.value,
+        UserRole.PLATFORM_ADMIN.value,
+    }
+    if user.role not in allowed:
+        raise HTTPException(
+            status_code=403,
+            detail="Not allowed to create collateral.",
+        )
+    return user
+
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
@@ -207,9 +225,18 @@ def create_collateral(
         get_authorized_organization_or_404
     ),
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(*EDITOR_ROLES)),
+    user: User = Depends(require_collateral_create_access),
 ):
     """Create a collateral and audit it in the same transaction."""
+
+    if (
+        user.role == UserRole.PLATFORM_ADMIN.value
+        and payload.is_synthetic is not True
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Platform administrators may create synthetic demo collateral only.",
+        )
 
     collateral = Collateral(
         organization_id=org.id,
