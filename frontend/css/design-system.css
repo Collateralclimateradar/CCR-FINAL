@@ -1,76 +1,64 @@
 
 /* ==========================================================
-   CCR — SWISS ENTERPRISE DESIGN SYSTEM
-   Product: Collateral Climate Radar
+   CCR — COLLATERAL CLIMATE RADAR
+   Swiss Design Foundation + Enterprise Banking Experience
    AI Engine: Climate Guard AI 1.0
-   Supports: Arabic RTL / English LTR / Light / Dark
+   Arabic RTL / English LTR / Light / Dark
    ========================================================== */
-
-/* ---------- Swiss design tokens ---------- */
 
 :root {
   color-scheme: light;
 
-  /* Core palette */
-  --swiss-red: #E4002B;
-  --swiss-red-hover: #BE0024;
-  --swiss-black: #111111;
-  --swiss-white: #FFFFFF;
-  --swiss-neutral: #F7F7F8;
+  /* Brand */
+  --brand-primary: #244B68;
+  --brand-primary-hover: #193B54;
+  --brand-secondary: #397D80;
+  --brand-secondary-hover: #2C686B;
 
-  /* Brand compatibility */
-  --navy: #111111;
-  --petroleum: #252525;
-  --gold: #E4002B;
-  --risk-green: #247A55;
-
-  /* Surfaces */
-  --bg: #F7F7F8;
+  /* Neutral palette */
+  --bg: #F5F7F8;
   --surface: #FFFFFF;
-  --surface-alt: #F7F7F8;
+  --surface-alt: #EEF2F4;
   --surface-raised: #FFFFFF;
 
   /* Borders */
-  --border: #E2E2E4;
-  --border-strong: #C9C9CC;
+  --border: #DCE3E7;
+  --border-strong: #BAC7CE;
 
-  /* Text */
-  --text: #111111;
-  --text-muted: #55555A;
-  --text-subtle: #77777D;
+  /* Typography colors */
+  --text: #202B33;
+  --text-muted: #586873;
+  --text-subtle: #74838C;
 
   /* Actions */
-  --primary: #E4002B;
-  --primary-hover: #BE0024;
+  --primary: var(--brand-primary);
+  --primary-hover: var(--brand-primary-hover);
   --on-primary: #FFFFFF;
-  --focus: #E4002B;
+  --focus: #397D80;
 
   /* Semantic status */
-  --success-text: #176B45;
-  --success-bg: #EAF4EE;
+  --success-text: #21664D;
+  --success-bg: #E8F2ED;
+  --warning-text: #805B19;
+  --warning-bg: #F6F0E2;
+  --danger-text: #A3333D;
+  --danger-bg: #F7EAEB;
+  --info-text: #285D78;
+  --info-bg: #EAF1F5;
 
-  --warning-text: #805B12;
-  --warning-bg: #F8F1DF;
-
-  --danger-text: #A51F32;
-  --danger-bg: #F9E9EC;
-
-  --info-text: #285B78;
-  --info-bg: #EAF1F6;
-
-  /* Hazard levels */
-  --lvl-low: #247A55;
-  --lvl-moderate: #B78624;
-  --lvl-high: #C45B35;
-  --lvl-very_high: #A51F32;
-  --lvl-unknown: #85858B;
+  /* Climate hazard levels */
+  --lvl-low: #39816A;
+  --lvl-moderate: #B58A36;
+  --lvl-high: #C16B3F;
+  --lvl-very_high: #A83D46;
+  --lvl-unknown: #7D8990;
 
   /* Sidebar */
   --sidebar-bg: #FFFFFF;
-  --sidebar-text: #29292D;
-  --sidebar-muted: #77777D;
-  --sidebar-active: #FBECEF;
-  --sidebar-border: #E2E2E4;
+  --sidebar-text: #263640;
+  --sidebar-muted: #71808A;
+  --sidebar-active: #EAF0F3;
+  --sidebar-border: #DCE3E7;
 
   /* Typography */
   --font:
@@ -107,72 +95,72 @@
   --sidebar-width: 260px;
   --header-height: 64px;
 
-  /* Swiss geometry */
-  --radius-sm: 2px;
-  --radius: 3px;
-  --radius-lg: 4px;
-  --radius-xl: 6px;
+  /* Geometry */
+  --radius-sm: 3px;
+  --radius: 5px;
+  --radius-lg: 7px;
+  --radius-xl: 9px;
   --radius-full: 999px;
 
-  /* Minimal elevation */
-  --shadow-1: none;
-  --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.04);
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.12);
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgba(25, 45, 58, 0.04);
+  --shadow-2: 0 3px 12px rgba(25, 45, 58, 0.06);
+  --shadow-pop: 0 12px 32px rgba(25, 45, 58, 0.14);
 
   /* Motion */
   --transition-fast: 140ms ease;
   --transition-normal: 200ms ease;
 }
 
-/* ---------- Dark accessibility theme ---------- */
+/* ---------- Dark theme ---------- */
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #151515;
-  --surface: #1D1D1F;
-  --surface-alt: #252527;
-  --surface-raised: #29292B;
+  --bg: #151E25;
+  --surface: #1D2932;
+  --surface-alt: #25343E;
+  --surface-raised: #2A3944;
 
-  --border: #39393C;
-  --border-strong: #515155;
+  --border: #354650;
+  --border-strong: #4B606D;
 
-  --text: #F2F2F3;
-  --text-muted: #C1C1C5;
-  --text-subtle: #99999F;
+  --text: #EAF0F3;
+  --text-muted: #B9C7CE;
+  --text-subtle: #91A2AC;
 
-  --primary: #FF3152;
-  --primary-hover: #E4002B;
-  --on-primary: #FFFFFF;
-  --focus: #FF526C;
+  --primary: #79A9C5;
+  --primary-hover: #98BED3;
+  --on-primary: #14232D;
+  --focus: #70B7B2;
 
-  --success-text: #80C9A0;
-  --success-bg: #193426;
+  --success-text: #8BC8A8;
+  --success-bg: #203D32;
 
-  --warning-text: #E5C77C;
-  --warning-bg: #3A301C;
+  --warning-text: #E2C47F;
+  --warning-bg: #403720;
 
-  --danger-text: #F09AA7;
-  --danger-bg: #3D2026;
+  --danger-text: #E99AA1;
+  --danger-bg: #45272C;
 
   --info-text: #91C3DE;
-  --info-bg: #1D303B;
+  --info-bg: #243A48;
 
-  --lvl-low: #4BA879;
-  --lvl-moderate: #D1A64A;
-  --lvl-high: #D77A56;
-  --lvl-very_high: #D45B70;
-  --lvl-unknown: #85858B;
+  --lvl-low: #69B391;
+  --lvl-moderate: #D3B16A;
+  --lvl-high: #D78C69;
+  --lvl-very_high: #DB7881;
+  --lvl-unknown: #A0ADB4;
 
-  --sidebar-bg: #1A1A1C;
-  --sidebar-text: #E6E6E8;
-  --sidebar-muted: #A0A0A5;
-  --sidebar-active: #3B2027;
-  --sidebar-border: #39393C;
+  --sidebar-bg: #19242C;
+  --sidebar-text: #E5EDF1;
+  --sidebar-muted: #A6B6BF;
+  --sidebar-active: #2B414D;
+  --sidebar-border: #354650;
 
-  --shadow-1: none;
-  --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.2);
-  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.15);
+  --shadow-2: 0 3px 12px rgba(0, 0, 0, 0.2);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 /* ---------- Reset and base ---------- */
@@ -199,18 +187,14 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-
   background: var(--bg);
   color: var(--text);
-
   font-family: var(--font);
   font-size: var(--fs-md);
   font-weight: 400;
   line-height: 1.6;
-
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
   font-variant-numeric: tabular-nums;
 }
 
@@ -224,20 +208,20 @@ p {
 
 h1 {
   font-size: clamp(1.5rem, 2vw, 2rem);
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.25;
   letter-spacing: -0.035em;
 }
 
 h2 {
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.4;
 }
 
 h3 {
   font-size: var(--fs-md);
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.5;
 }
 
@@ -279,7 +263,7 @@ img {
 }
 
 ::selection {
-  background: var(--swiss-red);
+  background: var(--brand-secondary);
   color: #FFFFFF;
 }
 
@@ -314,19 +298,14 @@ img {
   align-items: center;
   justify-content: center;
   gap: var(--sp-2);
-
   min-height: 40px;
   padding: 0 var(--sp-4);
-
   border: 1px solid transparent;
   border-radius: var(--radius);
-
   font-size: var(--fs-md);
   font-weight: 600;
   line-height: 1;
-
   white-space: nowrap;
-
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast),
@@ -354,7 +333,7 @@ img {
 
 .btn--secondary:hover:not(:disabled) {
   background: var(--surface-alt);
-  border-color: var(--text);
+  border-color: var(--primary);
 }
 
 .btn--ghost {
@@ -381,17 +360,13 @@ img {
 .icon-btn {
   display: inline-grid;
   place-items: center;
-
   width: 40px;
   height: 40px;
-
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius);
-
   background: transparent;
   color: var(--text-muted);
-
   transition:
     background-color var(--transition-fast),
     color var(--transition-fast);
@@ -422,13 +397,10 @@ textarea.input {
   width: 100%;
   min-height: 42px;
   padding: var(--sp-2) var(--sp-3);
-
   background: var(--surface);
   color: var(--text);
-
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-
   transition:
     border-color var(--transition-fast),
     box-shadow var(--transition-fast);
@@ -447,7 +419,11 @@ textarea.input {
 .input:focus-visible {
   outline: none;
   border-color: var(--focus);
-  box-shadow: 0 0 0 2px rgba(228, 0, 43, 0.12);
+  box-shadow: 0 0 0 3px rgba(57, 125, 128, 0.14);
+}
+
+:root[data-theme="dark"] .input:focus-visible {
+  box-shadow: 0 0 0 3px rgba(112, 183, 178, 0.18);
 }
 
 .input[aria-invalid="true"] {
@@ -480,27 +456,22 @@ textarea.input {
 .form-error {
   margin-bottom: var(--sp-4);
   padding: var(--sp-3);
-
   background: var(--danger-bg);
   color: var(--danger-text);
-
   border: 1px solid var(--border);
   border-inline-start: 3px solid var(--danger-text);
   border-radius: var(--radius);
-
   font-size: var(--fs-sm);
 }
 
-/* ---------- Surfaces and cards ---------- */
+/* ---------- Cards and surfaces ---------- */
 
 .card {
   min-width: 0;
-
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-
-  box-shadow: none;
+  box-shadow: var(--shadow-1);
 }
 
 .card__header {
@@ -509,13 +480,12 @@ textarea.input {
 
 .card__title {
   font-size: var(--fs-lg);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .card__def {
   max-width: 70ch;
   margin-top: var(--sp-1);
-
   font-size: var(--fs-sm);
   color: var(--text-subtle);
 }
@@ -540,12 +510,10 @@ textarea.input {
 .stat-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-
-  box-shadow: none;
+  box-shadow: var(--shadow-1);
 }
 
 .stat {
@@ -565,12 +533,10 @@ textarea.input {
 
 .stat__value {
   margin-top: var(--sp-1);
-
   font-size: clamp(1.5rem, 2vw, 2rem);
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.2;
   letter-spacing: -0.04em;
-
   overflow-wrap: anywhere;
 }
 
@@ -591,19 +557,14 @@ textarea.input {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
-
   padding: 3px var(--sp-2);
-
   border: 1px solid var(--border);
-  border-radius: 2px;
-
+  border-radius: 3px;
   background: var(--surface);
   color: var(--text-muted);
-
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.5;
-
   white-space: nowrap;
 }
 
@@ -633,14 +594,11 @@ textarea.input {
 
 .notice {
   padding: var(--sp-3) var(--sp-4);
-
   border: 1px solid var(--border);
   border-inline-start: 3px solid currentColor;
   border-radius: var(--radius);
-
   background: var(--info-bg);
   color: var(--info-text);
-
   font-size: var(--fs-sm);
 }
 
@@ -687,12 +645,9 @@ textarea.input {
   position: sticky;
   top: 0;
   z-index: 1;
-
   background: var(--surface-alt);
-
   font-weight: 600;
   color: var(--text-muted);
-
   white-space: nowrap;
 }
 
@@ -717,14 +672,11 @@ textarea.input {
 
 .meter {
   display: block;
-
   width: 100%;
   height: 8px;
-
   appearance: none;
   border: 0;
-  border-radius: 0;
-
+  border-radius: 2px;
   overflow: hidden;
   background: var(--border);
 }
@@ -734,11 +686,11 @@ textarea.input {
 }
 
 .meter::-webkit-progress-value {
-  background: var(--primary);
+  background: var(--brand-secondary);
 }
 
 .meter::-moz-progress-bar {
-  background: var(--primary);
+  background: var(--brand-secondary);
 }
 
 .meter-text {
@@ -752,7 +704,7 @@ textarea.input {
   color: var(--text-subtle);
 }
 
-/* Hazard distribution segments */
+/* Hazard distribution */
 
 .seg--low {
   background: var(--lvl-low);
@@ -775,13 +727,11 @@ textarea.input {
 }
 
 .seg--none {
-  background:
-    repeating-linear-gradient(
-      135deg,
-      var(--border-strong) 0 4px,
-      transparent 4px 8px
-    );
-
+  background: repeating-linear-gradient(
+    135deg,
+    var(--border-strong) 0 4px,
+    transparent 4px 8px
+  );
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
@@ -791,12 +741,9 @@ textarea.input {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-2) var(--sp-4);
-
   margin: 0 0 var(--sp-4);
   padding: 0;
-
   list-style: none;
-
   font-size: var(--fs-sm);
   color: var(--text-muted);
 }
@@ -810,7 +757,7 @@ textarea.input {
 .swatch {
   width: 12px;
   height: 12px;
-  border-radius: 1px;
+  border-radius: 2px;
   flex: none;
 }
 
@@ -832,11 +779,9 @@ textarea.input {
 
 .dist__bar {
   display: flex;
-
   height: 12px;
   overflow: hidden;
-
-  border-radius: 1px;
+  border-radius: 2px;
   background: var(--border);
 }
 
@@ -862,7 +807,6 @@ textarea.input {
   display: flex;
   justify-content: space-between;
   gap: var(--sp-4);
-
   padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--border);
 }
@@ -879,10 +823,8 @@ textarea.input {
 
 .amounts dd {
   margin: 0;
-
   font-size: var(--fs-lg);
   font-weight: 600;
-
   overflow-wrap: anywhere;
 }
 
@@ -923,9 +865,7 @@ textarea.input {
   display: grid;
   justify-items: center;
   gap: var(--sp-2);
-
   padding: var(--sp-6) var(--sp-5);
-
   text-align: center;
 }
 
@@ -946,7 +886,7 @@ textarea.input {
   padding: var(--sp-6) var(--sp-5);
 }
 
-/* Skeleton loading */
+/* Skeleton */
 
 .skeleton {
   display: grid;
@@ -955,18 +895,14 @@ textarea.input {
 
 .skeleton__line {
   display: block;
-
   height: 14px;
-  border-radius: 1px;
-
-  background:
-    linear-gradient(
-      90deg,
-      var(--border) 25%,
-      var(--surface-alt) 50%,
-      var(--border) 75%
-    );
-
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--border) 25%,
+    var(--surface-alt) 50%,
+    var(--border) 75%
+  );
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
@@ -981,15 +917,11 @@ textarea.input {
 
 .spinner {
   display: inline-block;
-
   width: 18px;
   height: 18px;
-
   border: 2px solid var(--border-strong);
-  border-top-color: var(--primary);
-
+  border-top-color: var(--brand-secondary);
   border-radius: 50%;
-
   animation: spin 0.8s linear infinite;
 }
 
@@ -1005,12 +937,9 @@ textarea.input {
   position: fixed;
   inset-block-end: var(--sp-5);
   inset-inline-end: var(--sp-5);
-
   z-index: 1000;
-
   display: grid;
   gap: var(--sp-2);
-
   width: min(420px, calc(100vw - 32px));
   pointer-events: none;
 }
@@ -1020,16 +949,12 @@ textarea.input {
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-
   padding: var(--sp-3) var(--sp-4);
-
   border: 1px solid var(--border);
   border-inline-start: 3px solid var(--info-text);
   border-radius: var(--radius);
-
   background: var(--surface);
   color: var(--text);
-
   box-shadow: var(--shadow-pop);
   pointer-events: auto;
 }
@@ -1050,22 +975,18 @@ textarea.input {
 
 .sr-only {
   position: absolute;
-
   width: 1px;
   height: 1px;
-
   padding: 0;
   margin: -1px;
-
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
-
   white-space: nowrap;
   border: 0;
 }
 
 [aria-live] {
-  /* Live regions remain available to assistive technology. */
+  /* Keep live regions available to assistive technology. */
 }
 
 /* ---------- Responsive ---------- */
@@ -1162,7 +1083,7 @@ textarea.input {
 
   body {
     background: #FFFFFF;
-    color: #111111;
+    color: #202B33;
   }
 
   .card,
