@@ -1,47 +1,70 @@
 
-/* ==========================================================
-   CCR — CLIMATE GUARD AI
-   Application shell, navigation, workspace and authentication
-   Supports LTR / RTL, desktop, tablet and mobile
-   ========================================================== */
+/**
+ * CCR — Enterprise Swiss Application Layout
+ * Platform: Collateral Climate Radar
+ * AI Engine: Climate Guard AI 1.0
+ *
+ * Scope:
+ * - Application shell
+ * - Sidebar and navigation
+ * - Workspace and topbar
+ * - Authentication layout
+ * - Responsive navigation
+ * - Arabic RTL / English LTR
+ *
+ * No application logic or API behavior is changed.
+ */
 
-/* ---------- Layout tokens ---------- */
+/* =========================================================
+   LAYOUT TOKENS
+   ========================================================= */
 
 :root {
-  --sidebar-w: 248px;
-  --topbar-h: 56px;
-  --page-max: 1280px;
-  --mobile-sidebar-w: min(280px, calc(100vw - 48px));
+  --sidebar-w: 256px;
+  --topbar-h: 68px;
+  --page-max: 1480px;
+  --mobile-sidebar-w: min(290px, calc(100vw - 44px));
   --sidebar-transition: 220ms ease;
+
+  --layout-line: var(--border);
+  --layout-accent: var(--primary);
+  --layout-sidebar: var(--surface);
+  --layout-sidebar-text: var(--text);
+  --layout-sidebar-muted: var(--text-subtle);
 }
 
-/* ---------- Application shell ---------- */
+/* =========================================================
+   APPLICATION SHELL
+   ========================================================= */
 
 .app-shell {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
+  background: var(--bg);
 }
 
 .app-shell > * {
   min-width: 0;
 }
 
-/* ---------- Skip navigation ---------- */
+/* =========================================================
+   ACCESSIBILITY
+   ========================================================= */
 
 .skip-link {
   position: absolute;
-  inset-inline-start: var(--sp-3);
   top: -60px;
+  inset-inline-start: 16px;
   z-index: 200;
 
-  padding: var(--sp-2) var(--sp-4);
+  padding: 10px 16px;
 
-  background: var(--surface);
   color: var(--text);
+  background: var(--surface);
 
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
 
@@ -49,10 +72,12 @@
 }
 
 .skip-link:focus {
-  top: max(var(--sp-3), env(safe-area-inset-top));
+  top: max(16px, env(safe-area-inset-top));
 }
 
-/* ---------- Sidebar ---------- */
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
 
 .sidebar {
   position: sticky;
@@ -68,56 +93,72 @@
 
   overflow: hidden;
 
-  background: var(--sidebar-bg);
-  color: var(--sidebar-text);
+  background: var(--layout-sidebar);
+  color: var(--layout-sidebar-text);
 
-  border-inline-end: 1px solid var(--sidebar-border);
+  border-inline-end: 1px solid var(--layout-line);
 }
 
 .sidebar :focus-visible {
-  outline-color: var(--gold);
+  outline-color: var(--primary);
 }
+
+/* =========================================================
+   BRAND
+   ========================================================= */
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: 13px;
 
   flex: none;
-  min-height: var(--topbar-h);
+  min-height: 76px;
 
-  padding-inline: var(--sp-5);
+  padding-inline: 24px;
 
-  border-bottom: 1px solid var(--sidebar-border);
+  background: var(--surface);
+
+  border-bottom: 1px solid var(--layout-line);
 }
 
 .brand__mark {
   display: grid;
   place-items: center;
 
+  width: 34px;
+  height: 34px;
   flex: none;
 
-  color: var(--gold);
+  color: #FFFFFF;
+  background: var(--primary);
+
+  border-radius: 3px;
+
+  font-size: 19px;
+  line-height: 1;
 }
 
 .brand__text {
   min-width: 0;
 
-  color: #FFFFFF;
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 
   overflow-wrap: anywhere;
 }
 
-/* ---------- Navigation ---------- */
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
 
 .nav {
   flex: 1;
   min-height: 0;
 
-  padding: var(--sp-4) var(--sp-3);
+  padding: 25px 14px;
 
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -126,7 +167,7 @@
 
 .nav__list {
   display: grid;
-  gap: 2px;
+  gap: 5px;
 
   margin: 0;
   padding: 0;
@@ -135,18 +176,25 @@
 }
 
 .nav__link {
+  position: relative;
+
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: 12px;
 
-  min-height: 44px;
-  padding-inline: var(--sp-3);
+  min-height: 46px;
+  padding: 0 13px;
 
-  color: var(--sidebar-text);
+  color: var(--text-muted);
+  background: transparent;
+
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+
   text-decoration: none;
 
-  border-radius: var(--radius);
-  border-inline-start: 3px solid transparent;
+  font-size: var(--fs-md);
+  font-weight: 500;
 
   transition:
     background-color var(--transition-fast),
@@ -155,62 +203,74 @@
 }
 
 .nav__link:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: #FFFFFF;
+  color: var(--text);
+  background: var(--surface-alt);
 }
 
 .nav__link[aria-current="page"] {
+  color: var(--text);
   background: var(--sidebar-active);
-  color: #FFFFFF;
 
-  border-inline-start-color: var(--gold);
+  border-color: rgba(228, 0, 43, 0.12);
+  border-inline-start: 3px solid var(--primary);
 
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .nav__link:focus-visible {
-  outline-color: var(--gold);
-  outline-offset: -2px;
+  outline-color: var(--primary);
+  outline-offset: 2px;
 }
 
-/* ---------- Sidebar footer ---------- */
+/* =========================================================
+   SIDEBAR FOOTER
+   ========================================================= */
 
 .sidebar__footer {
   display: grid;
-  gap: 2px;
+  gap: 7px;
 
   flex: none;
 
-  padding: var(--sp-4) var(--sp-5);
+  padding: 19px 22px;
 
-  border-top: 1px solid var(--sidebar-border);
+  background: var(--surface);
+
+  border-top: 1px solid var(--layout-line);
 
   font-size: var(--fs-xs);
 }
 
 .sidebar__label {
-  color: var(--sidebar-muted);
+  color: var(--layout-sidebar-muted);
+  font-weight: 500;
 }
 
 .sidebar__value {
   min-width: 0;
 
-  color: var(--sidebar-text);
+  color: var(--text-muted);
 
   font-family: var(--font-mono);
+  font-size: 11px;
+
   direction: ltr;
   text-align: start;
 
   overflow-wrap: anywhere;
 }
 
-/* Mobile backdrop: hidden until navigation opens. */
+/* =========================================================
+   MOBILE NAVIGATION BACKDROP
+   ========================================================= */
 
 .sidebar-backdrop {
   display: none;
 }
 
-/* ---------- Workspace ---------- */
+/* =========================================================
+   WORKSPACE
+   ========================================================= */
 
 .workspace {
   display: flex;
@@ -221,7 +281,9 @@
   min-height: 100dvh;
 }
 
-/* ---------- Topbar ---------- */
+/* =========================================================
+   TOPBAR
+   ========================================================= */
 
 .topbar {
   position: sticky;
@@ -230,15 +292,16 @@
 
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: 16px;
 
   flex: none;
   min-height: var(--topbar-h);
 
-  padding-inline: var(--sp-5);
+  padding-inline: 26px;
 
   background: var(--surface);
-  border-bottom: 1px solid var(--border);
+
+  border-bottom: 1px solid var(--layout-line);
 }
 
 .topbar__menu {
@@ -248,22 +311,27 @@
 
 .topbar__spacer {
   flex: 1;
-  min-width: 0;
+  min-width: 12px;
 }
 
 .prefs {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+
   flex: none;
 }
 
-/* ---------- User identity ---------- */
+/* =========================================================
+   USER IDENTITY
+   ========================================================= */
 
 .user {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: 11px;
 
   min-width: 0;
 }
@@ -272,36 +340,38 @@
   display: grid;
   place-items: center;
 
-  flex: none;
-
   width: 36px;
   height: 36px;
+  flex: none;
 
-  border-radius: 50%;
+  color: #FFFFFF;
+  background: #252525;
 
-  background: var(--petroleum);
-  color: var(--gold);
+  border: 1px solid var(--border);
+  border-radius: 3px;
 
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 :root[data-theme="dark"] .avatar {
+  color: var(--text);
   background: var(--surface-alt);
 }
 
 .user__text {
   display: grid;
-  gap: 2px;
+  gap: 3px;
 
   min-width: 0;
 
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .user__name {
   overflow: hidden;
 
+  color: var(--text);
   font-size: var(--fs-sm);
   font-weight: 600;
 
@@ -312,23 +382,25 @@
 .user__role {
   overflow: hidden;
 
-  font-size: var(--fs-xs);
   color: var(--text-subtle);
+  font-size: var(--fs-xs);
 
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* ---------- Main content ---------- */
+/* =========================================================
+   MAIN CONTENT
+   ========================================================= */
 
 .main {
   flex: 1;
   min-width: 0;
 
   padding:
-    var(--sp-5)
-    var(--sp-6)
-    var(--sp-7);
+    30px
+    34px
+    52px;
 
   outline: none;
 }
@@ -341,7 +413,9 @@
   margin-inline: auto;
 }
 
-/* ---------- Page header ---------- */
+/* =========================================================
+   PAGE HEADER
+   ========================================================= */
 
 .page-header {
   display: flex;
@@ -349,34 +423,47 @@
   justify-content: space-between;
 
   flex-wrap: wrap;
-  gap: var(--sp-4);
+  gap: 20px;
 
+  min-width: 0;
+  margin-bottom: 25px;
+}
+
+.page-header > div:first-child {
   min-width: 0;
 }
 
+.page-header h1 {
+  color: var(--text);
+  letter-spacing: -0.035em;
+}
+
 .page-header__desc {
-  max-width: 70ch;
-  margin-top: var(--sp-1);
+  max-width: 72ch;
+  margin-top: 7px;
 
   color: var(--text-muted);
+  font-size: var(--fs-md);
+  line-height: 1.7;
 }
 
 .page-header__meta {
-  margin-top: var(--sp-1);
+  margin-top: 7px;
 
-  font-size: var(--fs-xs);
   color: var(--text-subtle);
+  font-size: var(--fs-xs);
 }
 
 .page-header__actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-
-  gap: var(--sp-2);
+  gap: 8px;
 }
 
-/* ---------- Authentication layout ---------- */
+/* =========================================================
+   AUTHENTICATION
+   ========================================================= */
 
 .auth {
   display: grid;
@@ -386,54 +473,62 @@
 
   min-height: 100vh;
   min-height: 100dvh;
+
+  background: var(--surface);
 }
 
 .auth__brand {
+  position: relative;
+
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 
-  gap: var(--sp-6);
+  gap: 35px;
 
   min-width: 0;
-  padding: var(--sp-7);
+  padding: clamp(32px, 5vw, 76px);
 
-  background: var(--navy);
-  color: #C9D3DB;
+  color: #FFFFFF;
+  background: #151515;
 
-  border-inline-end: 1px solid var(--sidebar-border);
+  border-inline-end: 1px solid #303030;
 }
 
 .auth__logo {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
+  gap: 13px;
 
-  color: var(--gold);
+  color: #FFFFFF;
 }
 
 .auth__logo strong {
   color: #FFFFFF;
 
-  font-size: var(--fs-xl);
-  font-weight: 600;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.035em;
 }
 
 .auth__tagline {
-  max-width: 18ch;
+  max-width: 19ch;
 
   color: #FFFFFF;
 
-  font-size: 1.75rem;
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: clamp(25px, 3vw, 43px);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.035em;
 }
 
 .auth__brand-note {
-  max-width: 44ch;
+  max-width: 46ch;
+  margin-top: 20px;
 
-  font-size: var(--fs-sm);
-  color: var(--sidebar-muted);
+  color: #B8B8B8;
+  font-size: var(--fs-md);
+  line-height: 1.8;
 }
 
 .auth__panel {
@@ -443,59 +538,138 @@
   place-items: center;
 
   min-width: 0;
-  padding: var(--sp-6);
+  padding: 42px;
 }
 
 .auth__prefs {
   position: absolute;
-  top: var(--sp-4);
-  inset-inline-end: var(--sp-4);
+  top: 22px;
+  inset-inline-end: 22px;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
 .auth__card {
-  width: min(100%, 420px);
+  width: min(100%, 440px);
   min-width: 0;
 }
 
 .auth__card h1 {
-  font-size: var(--fs-xl);
+  margin-bottom: 8px;
+  color: var(--text);
+  font-size: 25px;
 }
 
 .auth__sub {
-  margin: var(--sp-2) 0 var(--sp-5);
+  margin: 0 0 30px;
+
   color: var(--text-muted);
+  font-size: var(--fs-md);
+  line-height: 1.7;
 }
 
 .auth__note {
-  margin-top: var(--sp-5);
+  margin-top: 22px;
 
-  font-size: var(--fs-xs);
   color: var(--text-subtle);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
 }
 
-/* ---------- Initial application boot ---------- */
+/* Authentication form controls */
+
+.auth__card .field {
+  margin-bottom: 19px;
+}
+
+.auth__card .field label {
+  display: block;
+  margin-bottom: 7px;
+
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.auth__card input {
+  width: 100%;
+  min-height: 47px;
+}
+
+/* =========================================================
+   BOOT STATE
+   ========================================================= */
 
 .boot {
   display: grid;
   place-content: center;
   justify-items: center;
 
-  gap: var(--sp-3);
+  gap: 13px;
 
   min-height: 100vh;
   min-height: 100dvh;
 
-  padding: var(--sp-5);
+  padding: 25px;
 
   color: var(--text-muted);
   text-align: center;
 }
 
-/* ---------- Tablet ---------- */
+/* =========================================================
+   SHARED APPLICATION ELEMENTS
+   ========================================================= */
 
-@media (max-width: 1100px) {
+.muted {
+  color: var(--text-muted);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.hazard-detail {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+
+  margin-block: 4px;
+}
+
+.hazard-detail small {
+  color: var(--text-subtle);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.stat__note {
+  margin-top: 8px;
+
+  color: var(--text-subtle);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+/* =========================================================
+   TABLET
+   ========================================================= */
+
+@media (max-width: 1200px) {
+  :root {
+    --sidebar-w: 230px;
+  }
+
   .main {
-    padding-inline: var(--sp-4);
+    padding-inline: 24px;
+  }
+
+  .topbar {
+    padding-inline: 20px;
   }
 }
 
@@ -503,8 +677,6 @@
   .app-shell {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  /* Sidebar becomes an off-canvas navigation drawer. */
 
   .sidebar {
     position: fixed;
@@ -528,8 +700,6 @@
       visibility 0s linear var(--sidebar-transition);
   }
 
-  /* RTL drawer enters from the right. */
-
   [dir="rtl"] .sidebar {
     transform: translateX(100%);
   }
@@ -541,11 +711,8 @@
     transform: translateX(0);
 
     transition-delay: 0s;
-
     box-shadow: var(--shadow-pop);
   }
-
-  /* Backdrop behind the open drawer. */
 
   .app-shell.is-nav-open .sidebar-backdrop {
     display: block;
@@ -555,7 +722,10 @@
 
     z-index: 30;
 
-    background: rgba(8, 14, 21, 0.55);
+    padding: 0;
+    border: 0;
+
+    background: rgba(0, 0, 0, 0.48);
   }
 
   .topbar__menu {
@@ -564,17 +734,15 @@
 
   .main {
     padding:
-      var(--sp-5)
-      var(--sp-4)
-      var(--sp-6);
-  }
-
-  .grid-2 {
-    grid-template-columns: minmax(0, 1fr);
+      25px
+      22px
+      40px;
   }
 }
 
-/* ---------- Small tablet / mobile ---------- */
+/* =========================================================
+   SMALL TABLET
+   ========================================================= */
 
 @media (max-width: 800px) {
   .auth {
@@ -582,51 +750,87 @@
   }
 
   .auth__brand {
-    gap: var(--sp-4);
+    gap: 24px;
 
-    padding: var(--sp-5);
+    padding: 34px 28px;
 
     border-inline-end: 0;
-    border-bottom: 1px solid var(--sidebar-border);
+    border-bottom: 1px solid #303030;
   }
 
   .auth__tagline {
-    max-width: none;
-    font-size: var(--fs-xl);
+    max-width: 24ch;
+    font-size: 27px;
   }
 
   .auth__brand-note {
-    display: none;
+    margin-top: 12px;
   }
 
   .auth__panel {
-    align-items: start;
-
-    padding:
-      var(--sp-5)
-      var(--sp-4);
+    display: block;
+    padding: 35px 26px;
   }
 
   .auth__prefs {
     position: static;
+    justify-content: flex-end;
 
-    justify-self: end;
+    margin-bottom: 35px;
+  }
 
-    margin-bottom: var(--sp-4);
+  .auth__card {
+    margin-inline: auto;
   }
 }
 
-/* ---------- Mobile ---------- */
+/* =========================================================
+   MOBILE
+   ========================================================= */
 
 @media (max-width: 640px) {
-  .topbar {
-    gap: var(--sp-2);
-    padding-inline: var(--sp-3);
+  :root {
+    --topbar-h: 62px;
   }
 
-  .btn__label,
+  .topbar {
+    gap: 9px;
+    padding-inline: 12px;
+  }
+
+  .topbar .prefs {
+    gap: 3px;
+  }
+
+  .topbar .prefs .btn {
+    min-height: 35px;
+    padding-inline: 9px;
+    font-size: 11px;
+  }
+
+  .user {
+    gap: 8px;
+  }
+
   .user__text {
     display: none;
+  }
+
+  .avatar {
+    width: 33px;
+    height: 33px;
+  }
+
+  .main {
+    padding:
+      21px
+      13px
+      34px;
+  }
+
+  .page-header {
+    gap: 15px;
+    margin-bottom: 19px;
   }
 
   .page-header__actions {
@@ -637,42 +841,40 @@
     flex: 1;
   }
 
-  .main {
-    padding:
-      var(--sp-4)
-      var(--sp-3)
-      var(--sp-5);
-  }
-
-  .card__header {
-    padding:
-      var(--sp-4)
-      var(--sp-4)
-      0;
-  }
-
-  .card__body {
-    padding: var(--sp-4);
-  }
-}
-
-/* ---------- Very small screens ---------- */
-
-@media (max-width: 380px) {
-  :root {
-    --sp-4: 12px;
-  }
-
-  .topbar {
-    gap: var(--sp-1);
-  }
-
   .auth__brand {
-    padding: var(--sp-4);
+    padding: 27px 21px;
   }
 
   .auth__tagline {
-    font-size: var(--fs-lg);
+    font-size: 24px;
+  }
+
+  .auth__panel {
+    padding: 27px 20px;
+  }
+
+  .auth__prefs {
+    margin-bottom: 28px;
+  }
+}
+
+/* =========================================================
+   VERY SMALL SCREENS
+   ========================================================= */
+
+@media (max-width: 380px) {
+  .topbar {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+
+  .topbar .prefs .btn {
+    padding-inline: 7px;
+    font-size: 10px;
+  }
+
+  .main {
+    padding-inline: 10px;
   }
 
   .page-header__actions {
@@ -683,9 +885,40 @@
   .page-header__actions > .btn {
     width: 100%;
   }
+
+  .auth__brand {
+    padding: 23px 17px;
+  }
+
+  .auth__panel {
+    padding-inline: 16px;
+  }
 }
 
-/* ---------- Reduced motion ---------- */
+/* =========================================================
+   DARK THEME
+   ========================================================= */
+
+:root[data-theme="dark"] .brand__mark {
+  color: #FFFFFF;
+  background: var(--primary);
+}
+
+:root[data-theme="dark"] .nav__link[aria-current="page"] {
+  color: var(--text);
+  background: var(--sidebar-active);
+  border-color: var(--border);
+  border-inline-start-color: var(--primary);
+}
+
+:root[data-theme="dark"] .avatar {
+  color: var(--text);
+  background: var(--surface-alt);
+}
+
+/* =========================================================
+   REDUCED MOTION
+   ========================================================= */
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar {
@@ -702,7 +935,9 @@
   }
 }
 
-/* ---------- Print ---------- */
+/* =========================================================
+   PRINT
+   ========================================================= */
 
 @media print {
   .sidebar,
