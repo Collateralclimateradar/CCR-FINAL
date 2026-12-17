@@ -1,8 +1,8 @@
 
 /* ==========================================================
    CCR — COLLATERAL CLIMATE RADAR
-   Swiss Design Foundation + Enterprise Banking Experience
-   AI Engine: Climate Guard AI 1.0
+   Swiss Design Foundation
+   Enterprise Banking Typography System
    Arabic RTL / English LTR / Light / Dark
    ========================================================== */
 
@@ -60,10 +60,23 @@
   --sidebar-active: #EAF0F3;
   --sidebar-border: #DCE3E7;
 
-  /* Typography */
-  --font:
+  /* Language-aware typography */
+  --font-latin:
+    "Inter",
     "Helvetica Neue",
-    Helvetica,
+    Arial,
+    sans-serif;
+
+  --font-arabic:
+    "IBM Plex Sans Arabic",
+    Tahoma,
+    Arial,
+    sans-serif;
+
+  --font:
+    "Inter",
+    "IBM Plex Sans Arabic",
+    "Helvetica Neue",
     Arial,
     Tahoma,
     sans-serif;
@@ -74,6 +87,7 @@
     "Liberation Mono",
     monospace;
 
+  /* Type scale */
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
   --fs-md: 0.875rem;
@@ -81,7 +95,7 @@
   --fs-xl: 1.25rem;
   --fs-2xl: 1.5rem;
 
-  /* Spacing — 4px base */
+  /* Spacing */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -163,7 +177,7 @@
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
-/* ---------- Reset and base ---------- */
+/* ---------- Reset ---------- */
 
 *,
 *::before,
@@ -198,6 +212,47 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Language-aware typography ---------- */
+
+:lang(ar) {
+  font-family: var(--font-arabic);
+}
+
+:lang(en),
+:lang(en) * {
+  font-family: var(--font-latin);
+}
+
+[dir="rtl"],
+[dir="ltr"] {
+  text-align: start;
+}
+
+.auth__tagline,
+.auth__brand-note,
+.brand__text,
+.user__name,
+.user__role {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+.auth__tagline {
+  direction: auto;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.brand__text,
+.auth__logo strong {
+  font-family: var(--font-latin);
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: left;
+}
+
+/* ---------- Headings ---------- */
+
 h1,
 h2,
 h3,
@@ -224,6 +279,8 @@ h3 {
   font-weight: 650;
   line-height: 1.5;
 }
+
+/* ---------- Links and controls ---------- */
 
 a {
   color: var(--primary);
@@ -464,7 +521,7 @@ textarea.input {
   font-size: var(--fs-sm);
 }
 
-/* ---------- Cards and surfaces ---------- */
+/* ---------- Cards ---------- */
 
 .card {
   min-width: 0;
@@ -505,7 +562,7 @@ textarea.input {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* ---------- Stat strip ---------- */
+/* ---------- Statistics ---------- */
 
 .stat-strip {
   display: grid;
@@ -551,7 +608,7 @@ textarea.input {
   color: var(--text-subtle);
 }
 
-/* ---------- Badges and notices ---------- */
+/* ---------- Badges ---------- */
 
 .badge {
   display: inline-flex;
@@ -591,6 +648,8 @@ textarea.input {
   color: var(--info-text);
   border-color: transparent;
 }
+
+/* ---------- Notices ---------- */
 
 .notice {
   padding: var(--sp-3) var(--sp-4);
@@ -704,7 +763,7 @@ textarea.input {
   color: var(--text-subtle);
 }
 
-/* Hazard distribution */
+/* ---------- Hazard levels ---------- */
 
 .seg--low {
   background: var(--lvl-low);
@@ -735,7 +794,7 @@ textarea.input {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
-/* Legends */
+/* ---------- Legends ---------- */
 
 .legend {
   display: flex;
@@ -761,7 +820,7 @@ textarea.input {
   flex: none;
 }
 
-/* Distribution */
+/* ---------- Distribution ---------- */
 
 .dist {
   display: grid;
@@ -886,7 +945,7 @@ textarea.input {
   padding: var(--sp-6) var(--sp-5);
 }
 
-/* Skeleton */
+/* ---------- Skeleton ---------- */
 
 .skeleton {
   display: grid;
@@ -913,7 +972,7 @@ textarea.input {
   }
 }
 
-/* Spinner */
+/* ---------- Spinner ---------- */
 
 .spinner {
   display: inline-block;
@@ -983,10 +1042,6 @@ textarea.input {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-[aria-live] {
-  /* Keep live regions available to assistive technology. */
 }
 
 /* ---------- Responsive ---------- */
