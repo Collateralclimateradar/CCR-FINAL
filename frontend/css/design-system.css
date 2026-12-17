@@ -1,83 +1,89 @@
 
 /* ==========================================================
-   CLIMATE GUARD AI — DESIGN SYSTEM
-   Product: CCR — Collateral Climate Radar
-   Purpose: Enterprise banking interface
-   Supports: English LTR / Arabic RTL / Light / Dark
+   CCR — SWISS ENTERPRISE DESIGN SYSTEM
+   Product: Collateral Climate Radar
+   AI Engine: Climate Guard AI 1.0
+   Supports: Arabic RTL / English LTR / Light / Dark
    ========================================================== */
 
-/* ---------- Design tokens ---------- */
+/* ---------- Swiss design tokens ---------- */
 
 :root {
   color-scheme: light;
 
-  /* Official brand palette */
-  --navy: #101D2B;
-  --petroleum: #183B46;
-  --gold: #D4B77A;
-  --risk-green: #25866B;
+  /* Core palette */
+  --swiss-red: #E4002B;
+  --swiss-red-hover: #BE0024;
+  --swiss-black: #111111;
+  --swiss-white: #FFFFFF;
+  --swiss-neutral: #F7F7F8;
+
+  /* Brand compatibility */
+  --navy: #111111;
+  --petroleum: #252525;
+  --gold: #E4002B;
+  --risk-green: #247A55;
 
   /* Surfaces */
-  --bg: #F3F5F6;
+  --bg: #F7F7F8;
   --surface: #FFFFFF;
-  --surface-alt: #F7F9FA;
+  --surface-alt: #F7F7F8;
   --surface-raised: #FFFFFF;
 
   /* Borders */
-  --border: #DCE1E5;
-  --border-strong: #C3CBD1;
+  --border: #E2E2E4;
+  --border-strong: #C9C9CC;
 
   /* Text */
-  --text: #14202B;
-  --text-muted: #4B5A67;
-  --text-subtle: #5E6B77;
+  --text: #111111;
+  --text-muted: #55555A;
+  --text-subtle: #77777D;
 
   /* Actions */
-  --primary: #183B46;
-  --primary-hover: #102C35;
+  --primary: #E4002B;
+  --primary-hover: #BE0024;
   --on-primary: #FFFFFF;
-  --focus: #1D6B7C;
+  --focus: #E4002B;
 
   /* Semantic status */
-  --success-text: #1B6A53;
-  --success-bg: #E3F1EC;
+  --success-text: #176B45;
+  --success-bg: #EAF4EE;
 
-  --warning-text: #7F5F17;
-  --warning-bg: #FAF1DC;
+  --warning-text: #805B12;
+  --warning-bg: #F8F1DF;
 
-  --danger-text: #9B3B2F;
-  --danger-bg: #F8E6E3;
+  --danger-text: #A51F32;
+  --danger-bg: #F9E9EC;
 
-  --info-text: #1D5E70;
-  --info-bg: #E2EEF1;
+  --info-text: #285B78;
+  --info-bg: #EAF1F6;
 
   /* Hazard levels */
-  --lvl-low: #25866B;
-  --lvl-moderate: #C79A3A;
-  --lvl-high: #C4663F;
-  --lvl-very_high: #8F2E3A;
-  --lvl-unknown: #8896A3;
+  --lvl-low: #247A55;
+  --lvl-moderate: #B78624;
+  --lvl-high: #C45B35;
+  --lvl-very_high: #A51F32;
+  --lvl-unknown: #85858B;
 
   /* Sidebar */
-  --sidebar-bg: #101D2B;
-  --sidebar-text: #C9D3DB;
-  --sidebar-muted: #8D9CA9;
-  --sidebar-active: #183B46;
-  --sidebar-border: #1E3043;
+  --sidebar-bg: #FFFFFF;
+  --sidebar-text: #29292D;
+  --sidebar-muted: #77777D;
+  --sidebar-active: #FBECEF;
+  --sidebar-border: #E2E2E4;
 
   /* Typography */
   --font:
-    "IBM Plex Sans Arabic",
-    "Segoe UI",
+    "Helvetica Neue",
+    Helvetica,
+    Arial,
     Tahoma,
-    system-ui,
-    -apple-system,
     sans-serif;
 
   --font-mono:
-    ui-monospace,
     "SFMono-Regular",
     Consolas,
+    "Liberation Mono",
     monospace;
 
   --fs-xs: 0.75rem;
@@ -101,82 +107,72 @@
   --sidebar-width: 260px;
   --header-height: 64px;
 
-  /* Shape */
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  /* Swiss geometry */
+  --radius-sm: 2px;
+  --radius: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
   --radius-full: 999px;
 
-  /* Elevation */
-  --shadow-1:
-    0 1px 2px rgba(16, 29, 43, 0.06);
-
-  --shadow-2:
-    0 4px 12px rgba(16, 29, 43, 0.08);
-
-  --shadow-pop:
-    0 8px 24px rgba(16, 29, 43, 0.18);
+  /* Minimal elevation */
+  --shadow-1: none;
+  --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.04);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.12);
 
   /* Motion */
-  --transition-fast: 150ms ease;
-  --transition-normal: 220ms ease;
+  --transition-fast: 140ms ease;
+  --transition-normal: 200ms ease;
 }
 
-/* ---------- Dark theme ---------- */
+/* ---------- Dark accessibility theme ---------- */
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg: #0F1923;
-  --surface: #16232F;
-  --surface-alt: #1B2A37;
-  --surface-raised: #1E2D3A;
+  --bg: #151515;
+  --surface: #1D1D1F;
+  --surface-alt: #252527;
+  --surface-raised: #29292B;
 
-  --border: #27384A;
-  --border-strong: #35495D;
+  --border: #39393C;
+  --border-strong: #515155;
 
-  --text: #E4E9ED;
-  --text-muted: #B2BDC7;
-  --text-subtle: #92A0AC;
+  --text: #F2F2F3;
+  --text-muted: #C1C1C5;
+  --text-subtle: #99999F;
 
-  --primary: #2C6A78;
-  --primary-hover: #357C8B;
+  --primary: #FF3152;
+  --primary-hover: #E4002B;
   --on-primary: #FFFFFF;
-  --focus: #D4B77A;
+  --focus: #FF526C;
 
-  --success-text: #6FC2A4;
-  --success-bg: #173A32;
+  --success-text: #80C9A0;
+  --success-bg: #193426;
 
-  --warning-text: #E0C27F;
-  --warning-bg: #3A3220;
+  --warning-text: #E5C77C;
+  --warning-bg: #3A301C;
 
-  --danger-text: #E59A8E;
-  --danger-bg: #3E2724;
+  --danger-text: #F09AA7;
+  --danger-bg: #3D2026;
 
-  --info-text: #8CC7D6;
-  --info-bg: #1B3640;
+  --info-text: #91C3DE;
+  --info-bg: #1D303B;
 
-  --lvl-low: #3FA386;
-  --lvl-moderate: #C9A14B;
-  --lvl-high: #CF7A55;
-  --lvl-very_high: #B8505C;
-  --lvl-unknown: #7A8896;
+  --lvl-low: #4BA879;
+  --lvl-moderate: #D1A64A;
+  --lvl-high: #D77A56;
+  --lvl-very_high: #D45B70;
+  --lvl-unknown: #85858B;
 
-  --sidebar-bg: #0B131B;
-  --sidebar-text: #C9D3DB;
-  --sidebar-muted: #8D9CA9;
-  --sidebar-active: #183B46;
-  --sidebar-border: #182636;
+  --sidebar-bg: #1A1A1C;
+  --sidebar-text: #E6E6E8;
+  --sidebar-muted: #A0A0A5;
+  --sidebar-active: #3B2027;
+  --sidebar-border: #39393C;
 
-  --shadow-1:
-    0 1px 2px rgba(0, 0, 0, 0.3);
-
-  --shadow-2:
-    0 4px 12px rgba(0, 0, 0, 0.25);
-
-  --shadow-pop:
-    0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-1: none;
+  --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.2);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 /* ---------- Reset and base ---------- */
@@ -210,7 +206,7 @@ body {
   font-family: var(--font);
   font-size: var(--fs-md);
   font-weight: 400;
-  line-height: 1.65;
+  line-height: 1.6;
 
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -227,9 +223,10 @@ p {
 }
 
 h1 {
-  font-size: var(--fs-2xl);
+  font-size: clamp(1.5rem, 2vw, 2rem);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
 }
 
 h2 {
@@ -245,7 +242,7 @@ h3 {
 }
 
 a {
-  color: var(--focus);
+  color: var(--primary);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
@@ -282,7 +279,7 @@ img {
 }
 
 ::selection {
-  background: var(--focus);
+  background: var(--swiss-red);
   color: #FFFFFF;
 }
 
@@ -325,7 +322,7 @@ img {
   border-radius: var(--radius);
 
   font-size: var(--fs-md);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1;
 
   white-space: nowrap;
@@ -333,8 +330,7 @@ img {
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast),
-    color var(--transition-fast),
-    box-shadow var(--transition-fast);
+    color var(--transition-fast);
 }
 
 .btn:disabled {
@@ -358,7 +354,7 @@ img {
 
 .btn--secondary:hover:not(:disabled) {
   background: var(--surface-alt);
-  border-color: var(--focus);
+  border-color: var(--text);
 }
 
 .btn--ghost {
@@ -416,7 +412,7 @@ img {
 
 .field__label {
   font-size: var(--fs-sm);
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
@@ -451,7 +447,7 @@ textarea.input {
 .input:focus-visible {
   outline: none;
   border-color: var(--focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent);
+  box-shadow: 0 0 0 2px rgba(228, 0, 43, 0.12);
 }
 
 .input[aria-invalid="true"] {
@@ -463,8 +459,6 @@ textarea.input {
   cursor: not-allowed;
   background: var(--surface-alt);
 }
-
-/* Email and password fields are LTR. */
 
 .input[type="email"],
 .input[type="password"],
@@ -490,7 +484,8 @@ textarea.input {
   background: var(--danger-bg);
   color: var(--danger-text);
 
-  border: 1px solid color-mix(in srgb, var(--danger-text) 25%, transparent);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--danger-text);
   border-radius: var(--radius);
 
   font-size: var(--fs-sm);
@@ -505,7 +500,7 @@ textarea.input {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 
-  box-shadow: var(--shadow-1);
+  box-shadow: none;
 }
 
 .card__header {
@@ -550,7 +545,7 @@ textarea.input {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 
-  box-shadow: var(--shadow-1);
+  box-shadow: none;
 }
 
 .stat {
@@ -571,9 +566,10 @@ textarea.input {
 .stat__value {
   margin-top: var(--sp-1);
 
-  font-size: 1.75rem;
+  font-size: clamp(1.5rem, 2vw, 2rem);
   font-weight: 600;
   line-height: 1.2;
+  letter-spacing: -0.04em;
 
   overflow-wrap: anywhere;
 }
@@ -598,13 +594,14 @@ textarea.input {
 
   padding: 3px var(--sp-2);
 
-  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  border-radius: 2px;
 
-  background: var(--surface-alt);
+  background: var(--surface);
   color: var(--text-muted);
 
   font-size: var(--fs-xs);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.5;
 
   white-space: nowrap;
@@ -613,28 +610,33 @@ textarea.input {
 .badge--success {
   background: var(--success-bg);
   color: var(--success-text);
+  border-color: transparent;
 }
 
 .badge--warning {
   background: var(--warning-bg);
   color: var(--warning-text);
+  border-color: transparent;
 }
 
 .badge--danger {
   background: var(--danger-bg);
   color: var(--danger-text);
+  border-color: transparent;
 }
 
 .badge--info {
   background: var(--info-bg);
   color: var(--info-text);
+  border-color: transparent;
 }
 
 .notice {
   padding: var(--sp-3) var(--sp-4);
 
-  border-radius: var(--radius);
+  border: 1px solid var(--border);
   border-inline-start: 3px solid currentColor;
+  border-radius: var(--radius);
 
   background: var(--info-bg);
   color: var(--info-text);
@@ -717,11 +719,11 @@ textarea.input {
   display: block;
 
   width: 100%;
-  height: 10px;
+  height: 8px;
 
   appearance: none;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: 0;
 
   overflow: hidden;
   background: var(--border);
@@ -733,17 +735,15 @@ textarea.input {
 
 .meter::-webkit-progress-value {
   background: var(--primary);
-  border-radius: var(--radius-full);
 }
 
 .meter::-moz-progress-bar {
   background: var(--primary);
-  border-radius: var(--radius-full);
 }
 
 .meter-text {
   margin-top: var(--sp-2);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .meter-note {
@@ -810,7 +810,7 @@ textarea.input {
 .swatch {
   width: 12px;
   height: 12px;
-  border-radius: 2px;
+  border-radius: 1px;
   flex: none;
 }
 
@@ -833,10 +833,10 @@ textarea.input {
 .dist__bar {
   display: flex;
 
-  height: 14px;
+  height: 12px;
   overflow: hidden;
 
-  border-radius: var(--radius-sm);
+  border-radius: 1px;
   background: var(--border);
 }
 
@@ -957,7 +957,7 @@ textarea.input {
   display: block;
 
   height: 14px;
-  border-radius: var(--radius-sm);
+  border-radius: 1px;
 
   background:
     linear-gradient(
@@ -1024,7 +1024,7 @@ textarea.input {
   padding: var(--sp-3) var(--sp-4);
 
   border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--info-text);
+  border-inline-start: 3px solid var(--info-text);
   border-radius: var(--radius);
 
   background: var(--surface);
@@ -1068,7 +1068,7 @@ textarea.input {
   /* Live regions remain available to assistive technology. */
 }
 
-/* ---------- Responsive layout ---------- */
+/* ---------- Responsive ---------- */
 
 @media (max-width: 1024px) {
   .stat-strip {
@@ -1091,7 +1091,7 @@ textarea.input {
   }
 
   h1 {
-    font-size: 1.35rem;
+    font-size: 1.4rem;
   }
 
   .grid-2 {
@@ -1162,7 +1162,7 @@ textarea.input {
 
   body {
     background: #FFFFFF;
-    color: #14202B;
+    color: #111111;
   }
 
   .card,
