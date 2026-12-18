@@ -1,9 +1,10 @@
 
 /* ==========================================================
    CCR — COLLATERAL CLIMATE RADAR
+   Enterprise Banking Design System
    Swiss Design Foundation
-   Enterprise Banking Typography System
    Arabic RTL / English LTR / Light / Dark
+   Responsive: Mobile / Tablet / Laptop / Desktop / TV
    ========================================================== */
 
 :root {
@@ -25,10 +26,15 @@
   --border: #DCE3E7;
   --border-strong: #BAC7CE;
 
-  /* Typography colors */
+  /* Typography */
   --text: #202B33;
   --text-muted: #586873;
   --text-subtle: #74838C;
+
+  --font-latin: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-arabic: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif;
+  --font: "Inter", "IBM Plex Sans Arabic", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   /* Actions */
   --primary: var(--brand-primary);
@@ -60,33 +66,6 @@
   --sidebar-active: #EAF0F3;
   --sidebar-border: #DCE3E7;
 
-  /* Language-aware typography */
-  --font-latin:
-    "Inter",
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
-
-  --font-arabic:
-    "IBM Plex Sans Arabic",
-    Tahoma,
-    Arial,
-    sans-serif;
-
-  --font:
-    "Inter",
-    "IBM Plex Sans Arabic",
-    "Helvetica Neue",
-    Arial,
-    Tahoma,
-    sans-serif;
-
-  --font-mono:
-    "SFMono-Regular",
-    Consolas,
-    "Liberation Mono",
-    monospace;
-
   /* Type scale */
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
@@ -95,7 +74,7 @@
   --fs-xl: 1.25rem;
   --fs-2xl: 1.5rem;
 
-  /* Spacing */
+  /* Responsive spacing */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -112,21 +91,27 @@
   /* Geometry */
   --radius-sm: 3px;
   --radius: 5px;
-  --radius-lg: 7px;
-  --radius-xl: 9px;
+  --radius-lg: 8px;
+  --radius-xl: 11px;
   --radius-full: 999px;
 
   /* Elevation */
-  --shadow-1: 0 1px 2px rgba(25, 45, 58, 0.04);
-  --shadow-2: 0 3px 12px rgba(25, 45, 58, 0.06);
-  --shadow-pop: 0 12px 32px rgba(25, 45, 58, 0.14);
+  --shadow-1: 0 1px 3px rgba(25, 45, 58, 0.045);
+  --shadow-2: 0 4px 14px rgba(25, 45, 58, 0.065);
+  --shadow-pop: 0 14px 36px rgba(25, 45, 58, 0.15);
 
   /* Motion */
   --transition-fast: 140ms ease;
   --transition-normal: 200ms ease;
+
+  /* Dashboard rhythm */
+  --dashboard-gap: 20px;
+  --dashboard-card-padding: 22px;
 }
 
-/* ---------- Dark theme ---------- */
+/* ==========================================================
+   DARK THEME
+   ========================================================== */
 
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -172,12 +157,14 @@
   --sidebar-active: #2B414D;
   --sidebar-border: #354650;
 
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.15);
-  --shadow-2: 0 3px 12px rgba(0, 0, 0, 0.2);
-  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.18);
+  --shadow-2: 0 4px 14px rgba(0, 0, 0, 0.22);
+  --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.38);
 }
 
-/* ---------- Reset ---------- */
+/* ==========================================================
+   RESET
+   ========================================================== */
 
 *,
 *::before,
@@ -211,8 +198,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
   font-variant-numeric: tabular-nums;
 }
-
-/* ---------- Language-aware typography ---------- */
 
 :lang(ar) {
   font-family: var(--font-arabic);
@@ -251,8 +236,6 @@ body {
   text-align: left;
 }
 
-/* ---------- Headings ---------- */
-
 h1,
 h2,
 h3,
@@ -264,14 +247,14 @@ p {
 h1 {
   font-size: clamp(1.5rem, 2vw, 2rem);
   font-weight: 650;
-  line-height: 1.25;
-  letter-spacing: -0.035em;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
 }
 
 h2 {
   font-size: var(--fs-lg);
   font-weight: 650;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 h3 {
@@ -279,8 +262,6 @@ h3 {
   font-weight: 650;
   line-height: 1.5;
 }
-
-/* ---------- Links and controls ---------- */
 
 a {
   color: var(--primary);
@@ -348,7 +329,9 @@ img {
   text-align: left;
 }
 
-/* ---------- Buttons ---------- */
+/* ==========================================================
+   BUTTONS
+   ========================================================== */
 
 .btn {
   display: inline-flex;
@@ -361,7 +344,7 @@ img {
   border-radius: var(--radius);
   font-size: var(--fs-md);
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.35;
   white-space: nowrap;
   transition:
     background-color var(--transition-fast),
@@ -434,7 +417,9 @@ img {
   color: var(--text);
 }
 
-/* ---------- Forms ---------- */
+/* ==========================================================
+   FORMS
+   ========================================================== */
 
 .field {
   display: grid;
@@ -443,9 +428,9 @@ img {
 }
 
 .field__label {
+  color: var(--text-muted);
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--text-muted);
 }
 
 .input,
@@ -506,8 +491,8 @@ textarea.input {
 }
 
 .field__error {
-  font-size: var(--fs-sm);
   color: var(--danger-text);
+  font-size: var(--fs-sm);
 }
 
 .form-error {
@@ -521,61 +506,113 @@ textarea.input {
   font-size: var(--fs-sm);
 }
 
-/* ---------- Cards ---------- */
+/* ==========================================================
+   CARDS — INDEPENDENT SURFACES
+   ========================================================== */
 
 .card {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
+  overflow: hidden;
 }
 
 .card__header {
-  padding: var(--sp-4) var(--sp-5) 0;
+  min-width: 0;
+  padding: var(--sp-4) var(--dashboard-card-padding) 0;
 }
 
 .card__title {
+  color: var(--text);
   font-size: var(--fs-lg);
   font-weight: 650;
+  line-height: 1.5;
 }
 
 .card__def {
   max-width: 70ch;
   margin-top: var(--sp-1);
-  font-size: var(--fs-sm);
   color: var(--text-subtle);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
 }
 
 .card__body {
-  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  flex: 1;
+  min-width: 0;
+  padding: var(--sp-4) var(--dashboard-card-padding) var(--dashboard-card-padding);
 }
 
 .stack {
   display: grid;
-  gap: var(--sp-5);
+  gap: var(--dashboard-gap);
 }
 
+/* Dashboard two-column sections */
 .grid-2 {
   display: grid;
-  gap: var(--sp-5);
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--dashboard-gap);
+  min-width: 0;
 }
 
-/* ---------- Statistics ---------- */
+.grid-2 > * {
+  min-width: 0;
+}
+
+/* Prevent nested content from expanding cards */
+.card *,
+.grid-2 > * {
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================
+   DASHBOARD STATISTICS — FOUR SEPARATE CARDS
+   ========================================================== */
 
 .stat-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--dashboard-gap);
+  min-width: 0;
+
+  /* Remove the old connected strip appearance */
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 142px;
+  padding: 20px 21px;
+
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
+
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
-.stat {
-  min-width: 0;
-  padding: var(--sp-4) var(--sp-5);
+.stat:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-2);
 }
 
 .stat + .stat {
@@ -583,42 +620,50 @@ textarea.input {
 }
 
 .stat__label {
+  color: var(--text-muted);
   font-size: var(--fs-sm);
   font-weight: 500;
-  color: var(--text-muted);
+  line-height: 1.6;
 }
 
 .stat__value {
-  margin-top: var(--sp-1);
-  font-size: clamp(1.5rem, 2vw, 2rem);
+  margin-top: 8px;
+  color: var(--text);
+  font-size: clamp(1.55rem, 2vw, 2rem);
   font-weight: 650;
-  line-height: 1.2;
-  letter-spacing: -0.04em;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
 .stat__foot {
-  font-size: var(--fs-sm);
+  margin-top: 7px;
   color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
-.stat__def {
-  margin-top: var(--sp-2);
-  font-size: var(--fs-xs);
+.stat__def,
+.stat__note {
+  margin-top: 9px;
   color: var(--text-subtle);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
 }
 
-/* ---------- Badges ---------- */
+/* ==========================================================
+   BADGES
+   ========================================================== */
 
 .badge {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-1);
   padding: 3px var(--sp-2);
-  border: 1px solid var(--border);
-  border-radius: 3px;
   background: var(--surface);
   color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 3px;
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.5;
@@ -649,16 +694,19 @@ textarea.input {
   border-color: transparent;
 }
 
-/* ---------- Notices ---------- */
+/* ==========================================================
+   NOTICES
+   ========================================================== */
 
 .notice {
   padding: var(--sp-3) var(--sp-4);
+  background: var(--info-bg);
+  color: var(--info-text);
   border: 1px solid var(--border);
   border-inline-start: 3px solid currentColor;
   border-radius: var(--radius);
-  background: var(--info-bg);
-  color: var(--info-text);
   font-size: var(--fs-sm);
+  line-height: 1.7;
 }
 
 .notice--warning {
@@ -676,13 +724,16 @@ textarea.input {
   font-weight: 600;
 }
 
-/* ---------- Tables ---------- */
+/* ==========================================================
+   TABLES
+   ========================================================== */
 
 .table-wrap {
   width: 100%;
   max-height: 420px;
   overflow: auto;
   overscroll-behavior: contain;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
@@ -705,8 +756,8 @@ textarea.input {
   top: 0;
   z-index: 1;
   background: var(--surface-alt);
-  font-weight: 600;
   color: var(--text-muted);
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -727,7 +778,9 @@ textarea.input {
   border-bottom: 0;
 }
 
-/* ---------- Data visualisation ---------- */
+/* ==========================================================
+   DATA VISUALISATION
+   ========================================================== */
 
 .meter {
   display: block;
@@ -754,16 +807,20 @@ textarea.input {
 
 .meter-text {
   margin-top: var(--sp-2);
+  color: var(--text);
   font-weight: 600;
 }
 
 .meter-note {
   margin-top: var(--sp-3);
-  font-size: var(--fs-sm);
   color: var(--text-subtle);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
 }
 
-/* ---------- Hazard levels ---------- */
+/* ==========================================================
+   CLIMATE HAZARD LEVELS
+   ========================================================== */
 
 .seg--low {
   background: var(--lvl-low);
@@ -794,7 +851,9 @@ textarea.input {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
 
-/* ---------- Legends ---------- */
+/* ==========================================================
+   LEGENDS
+   ========================================================== */
 
 .legend {
   display: flex;
@@ -802,9 +861,9 @@ textarea.input {
   gap: var(--sp-2) var(--sp-4);
   margin: 0 0 var(--sp-4);
   padding: 0;
+  color: var(--text-muted);
   list-style: none;
   font-size: var(--fs-sm);
-  color: var(--text-muted);
 }
 
 .legend li {
@@ -816,20 +875,24 @@ textarea.input {
 .swatch {
   width: 12px;
   height: 12px;
-  border-radius: 2px;
   flex: none;
+  border-radius: 2px;
 }
 
-/* ---------- Distribution ---------- */
+/* ==========================================================
+   DISTRIBUTION
+   ========================================================== */
 
 .dist {
   display: grid;
   gap: var(--sp-4);
+  min-width: 0;
 }
 
 .dist__row {
   display: grid;
   gap: var(--sp-1);
+  min-width: 0;
 }
 
 .dist__label {
@@ -850,11 +913,14 @@ textarea.input {
 }
 
 .dist__summary {
-  font-size: var(--fs-sm);
   color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
 }
 
-/* ---------- Financial amounts ---------- */
+/* ==========================================================
+   FINANCIAL AMOUNTS
+   ========================================================== */
 
 .amounts {
   display: grid;
@@ -876,8 +942,8 @@ textarea.input {
 }
 
 .amounts dt {
-  font-weight: 600;
   color: var(--text-muted);
+  font-weight: 600;
 }
 
 .amounts dd {
@@ -887,7 +953,9 @@ textarea.input {
   overflow-wrap: anywhere;
 }
 
-/* ---------- Activity ---------- */
+/* ==========================================================
+   ACTIVITY
+   ========================================================== */
 
 .activity {
   margin: 0;
@@ -914,27 +982,32 @@ textarea.input {
 }
 
 .activity__meta {
-  font-size: var(--fs-sm);
   color: var(--text-subtle);
+  font-size: var(--fs-sm);
 }
 
-/* ---------- Loading and empty states ---------- */
+/* ==========================================================
+   LOADING AND EMPTY STATES
+   ========================================================== */
 
 .state {
   display: grid;
   justify-items: center;
   gap: var(--sp-2);
+  min-width: 0;
   padding: var(--sp-6) var(--sp-5);
   text-align: center;
 }
 
 .state__title {
+  color: var(--text);
   font-weight: 600;
 }
 
 .state__text {
   max-width: 60ch;
   color: var(--text-muted);
+  line-height: 1.7;
 }
 
 .state--error .state__title {
@@ -942,10 +1015,13 @@ textarea.input {
 }
 
 .card > .state {
+  flex: 1;
   padding: var(--sp-6) var(--sp-5);
 }
 
-/* ---------- Skeleton ---------- */
+/* ==========================================================
+   SKELETON
+   ========================================================== */
 
 .skeleton {
   display: grid;
@@ -972,7 +1048,9 @@ textarea.input {
   }
 }
 
-/* ---------- Spinner ---------- */
+/* ==========================================================
+   SPINNER
+   ========================================================== */
 
 .spinner {
   display: inline-block;
@@ -990,7 +1068,9 @@ textarea.input {
   }
 }
 
-/* ---------- Toast notifications ---------- */
+/* ==========================================================
+   TOAST NOTIFICATIONS
+   ========================================================== */
 
 .toast-region {
   position: fixed;
@@ -1009,11 +1089,11 @@ textarea.input {
   justify-content: space-between;
   gap: var(--sp-3);
   padding: var(--sp-3) var(--sp-4);
+  background: var(--surface);
+  color: var(--text);
   border: 1px solid var(--border);
   border-inline-start: 3px solid var(--info-text);
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
   box-shadow: var(--shadow-pop);
   pointer-events: auto;
 }
@@ -1030,7 +1110,9 @@ textarea.input {
   border-inline-start-color: var(--warning-text);
 }
 
-/* ---------- Accessibility ---------- */
+/* ==========================================================
+   ACCESSIBILITY
+   ========================================================== */
 
 .sr-only {
   position: absolute;
@@ -1044,26 +1126,70 @@ textarea.input {
   border: 0;
 }
 
-/* ---------- Responsive ---------- */
+/* ==========================================================
+   RESPONSIVE — TABLET / IPAD LANDSCAPE
+   ========================================================== */
 
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
+  :root {
+    --dashboard-gap: 17px;
+    --dashboard-card-padding: 19px;
+  }
+
   .stat-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .stat:nth-child(3) {
-    border-inline-start: 0;
+  .stat {
+    min-height: 132px;
   }
 
-  .stat:nth-child(n + 3) {
-    border-top: 1px solid var(--border);
+  .grid-2 {
+    gap: 17px;
   }
 }
 
-@media (max-width: 768px) {
+/* ==========================================================
+   RESPONSIVE — IPAD PORTRAIT / SMALL TABLET
+   ========================================================== */
+
+@media (max-width: 900px) {
   :root {
-    --sp-5: 20px;
+    --dashboard-gap: 16px;
+    --dashboard-card-padding: 18px;
+  }
+
+  .grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card__header {
+    padding-inline: 18px;
+  }
+
+  .card__body {
+    padding: 15px 18px 19px;
+  }
+
+  .stat {
+    padding: 17px;
+  }
+}
+
+/* ==========================================================
+   RESPONSIVE — MOBILE
+   ========================================================== */
+
+@media (max-width: 640px) {
+  :root {
+    --dashboard-gap: 13px;
+    --dashboard-card-padding: 15px;
+    --sp-5: 19px;
     --sp-6: 24px;
+  }
+
+  html {
+    scrollbar-gutter: auto;
   }
 
   h1 {
@@ -1072,22 +1198,47 @@ textarea.input {
 
   .grid-2 {
     grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
 
-  .card__header {
-    padding-inline: var(--sp-4);
-  }
-
-  .card__body {
-    padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  .stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
   }
 
   .stat {
-    padding: var(--sp-3);
+    min-height: 125px;
+    padding: 15px;
   }
 
   .stat__value {
-    font-size: 1.5rem;
+    font-size: 1.55rem;
+  }
+
+  .card__header {
+    padding: 15px 16px 0;
+  }
+
+  .card__body {
+    padding: 13px 16px 17px;
+  }
+
+  .card > .state {
+    padding: 24px 16px;
+  }
+
+  .table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table {
+    min-width: 620px;
+  }
+
+  .toolbar {
+    gap: 7px;
   }
 
   .toast-region {
@@ -1097,14 +1248,35 @@ textarea.input {
   }
 }
 
-@media (max-width: 480px) {
-  .stat-strip {
-    grid-template-columns: minmax(0, 1fr);
+/* ==========================================================
+   RESPONSIVE — SMALL MOBILE
+   ========================================================== */
+
+@media (max-width: 380px) {
+  :root {
+    --dashboard-gap: 11px;
   }
 
-  .stat + .stat {
-    border-inline-start: 0;
-    border-top: 1px solid var(--border);
+  .stat-strip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .stat {
+    min-height: 0;
+    padding: 15px 16px;
+  }
+
+  .stat__value {
+    font-size: 1.45rem;
+  }
+
+  .card__header {
+    padding-inline: 14px;
+  }
+
+  .card__body {
+    padding-inline: 14px;
   }
 
   .btn {
@@ -1116,7 +1288,85 @@ textarea.input {
   }
 }
 
-/* ---------- Reduced motion ---------- */
+/* ==========================================================
+   RESPONSIVE — LARGE DESKTOP
+   ========================================================== */
+
+@media (min-width: 1600px) {
+  :root {
+    --dashboard-gap: 24px;
+    --dashboard-card-padding: 26px;
+    --content-max: 1720px;
+  }
+
+  .stat {
+    min-height: 158px;
+    padding: 25px;
+  }
+
+  .grid-2 {
+    gap: 24px;
+  }
+
+  .card__title {
+    font-size: 1.05rem;
+  }
+}
+
+/* ==========================================================
+   RESPONSIVE — ULTRA WIDE / TV
+   ========================================================== */
+
+@media (min-width: 2200px) {
+  :root {
+    --dashboard-gap: 28px;
+    --dashboard-card-padding: 30px;
+    --content-max: 1840px;
+  }
+
+  html {
+    font-size: 17px;
+  }
+
+  .stat {
+    min-height: 175px;
+    padding: 29px;
+  }
+
+  .stat__value {
+    font-size: 2.2rem;
+  }
+
+  .grid-2 {
+    gap: 28px;
+  }
+}
+
+/* ==========================================================
+   RTL / LTR SAFEGUARDS
+   ========================================================== */
+
+[dir="rtl"] .amounts__row,
+[dir="rtl"] .toolbar,
+[dir="rtl"] .legend {
+  direction: rtl;
+}
+
+[dir="ltr"] .amounts__row,
+[dir="ltr"] .toolbar,
+[dir="ltr"] .legend {
+  direction: ltr;
+}
+
+[dir="rtl"] .code,
+[dir="rtl"] .table .num {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* ==========================================================
+   REDUCED MOTION
+   ========================================================== */
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1129,7 +1379,9 @@ textarea.input {
   }
 }
 
-/* ---------- Print ---------- */
+/* ==========================================================
+   PRINT
+   ========================================================== */
 
 @media print {
   :root {
@@ -1142,9 +1394,14 @@ textarea.input {
   }
 
   .card,
-  .stat-strip {
+  .stat {
     box-shadow: none;
     break-inside: avoid;
+  }
+
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .toast-region,
