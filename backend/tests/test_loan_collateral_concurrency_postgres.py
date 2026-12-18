@@ -237,20 +237,20 @@ def test_concurrent_allocations_cannot_exceed_loan_balance():
                     LoanCollateral.loan_id == loan_id,
                 )
             )
+
             session.execute(
                 delete(Loan).where(Loan.id == loan_id)
             )
+
             session.execute(
                 delete(Collateral).where(
                     Collateral.organization_id == organization_id,
                     Collateral.id.in_(collateral_ids),
                 )
             )
-            session.execute(
-                delete(Organization).where(
-                    Organization.id == organization_id
-                )
-            )
+
+            # Keep the organization because immutable audit logs
+            # reference it through an ON DELETE RESTRICT foreign key.
             session.commit()
 
         engine.dispose()
