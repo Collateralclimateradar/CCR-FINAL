@@ -5,6 +5,8 @@ This service combines:
 - Active real-estate collateral records.
 - Loan exposure allocations linked to each collateral.
 - The latest persisted climate location screening.
+- The latest recorded collateral valuation.
+- Currency-safe valuation-to-credit linkage.
 - Hazard classifications and screening lifecycle status.
 
 Allocated loan exposure is not an estimate of climate-related financial loss.
@@ -14,6 +16,7 @@ assessments or calibrated probabilities of loss.
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -25,6 +28,10 @@ from ccr.models import (
     Collateral,
     Loan,
     LoanCollateral,
+    Valuation,
+)
+from ccr.services.climate_credit_linkage import (
+    calculate_credit_linkage,
 )
 from ccr.services.climate_screening_lifecycle import (
     assess_climate_screening_lifecycle,
@@ -34,7 +41,8 @@ from ccr.services.climate_screening_lifecycle import (
 ASSESSMENT_NOTICE = (
     "Climate hazard results may represent administrative-area screening. "
     "They are not property-level engineering assessments or financial "
-    "loss estimates."
+    "loss estimates. Credit linkage compares recorded collateral valuation "
+    "with allocated loan exposure only when currencies match."
 )
 
 ELEVATED_RISK_LEVELS = frozenset({"high", "very_high"})
@@ -68,6 +76,21 @@ class LoanExposureAllocation:
 
 
 @dataclass(frozen=True)
+class CollateralCreditLinkage:
+    """Recorded valuation and currency-safe credit linkage."""
+
+    status: str
+    currency: str | None
+    valuation_amount: Decimal | None
+    valuation_currency: str | None
+    valuation_date: date | None
+    valuation_is_synthetic: bool | None
+    allocated_exposure_amount: Decimal | None
+    exposure_to_value_pct: Decimal | None
+    collateral_coverage_multiple: Decimal | None
+
+
+@dataclass(frozen=True)
 class CollateralClimateExposure:
     """Climate and allocated loan exposure for one collateral."""
 
@@ -85,6 +108,7 @@ class CollateralClimateExposure:
     screening_is_synthetic: bool | None
     hazards: tuple[ClimateHazardExposure, ...]
     loan_allocations: tuple[LoanExposureAllocation, ...]
+    credit_linkage: CollateralCreditLinkage
     allocated_exposure_by_currency: dict[str, Decimal] = field(
         default_factory=dict
     )
@@ -104,6 +128,51 @@ class CollateralClimateExposureReport:
     assessment_notice: str = ASSESSMENT_NOTICE
 
 
+def _build_credit_linkage(
+    *,
+    valuation: Valuation | None,
+    allocated_exposure_by_currency: dict[str, Decimal],
+) -> CollateralCreditLinkage:
+    """Build a linkage result without estimating missing financial values."""
+
+    valuation_amount = (
+        Decimal(str(valuation.value_amount))
+        if valuation is not None
+        else None
+    )
+    valuation_currency = (
+        valuation.currency
+        if valuation is not None
+        else None
+    )
+
+    result = calculate_credit_linkage(
+        valuation_amount=valuation_amount,
+        valuation_currency=valuation_currency,
+        allocated_exposure_by_currency=allocated_exposure_by_currency,
+    )
+
+    return CollateralCreditLinkage(
+        status=result.status,
+        currency=result.currency,
+        valuation_amount=valuation_amount,
+        valuation_currency=valuation_currency,
+        valuation_date=(
+            valuation.valuation_date
+            if valuation is not None
+            else None
+        ),
+        valuation_is_synthetic=(
+            bool(valuation.is_synthetic)
+            if valuation is not None
+            else None
+        ),
+        allocated_exposure_amount=result.allocated_exposure_amount,
+        exposure_to_value_pct=result.exposure_to_value_pct,
+        collateral_coverage_multiple=result.collateral_coverage_multiple,
+    )
+
+
 def get_collateral_climate_exposure_report(
     db: Session,
     *,
@@ -112,9 +181,14 @@ def get_collateral_climate_exposure_report(
     """Build a read-only climate and allocated-loan exposure report.
 
     Only active collateral belonging to the requested organization is included.
-    The latest screening is selected independently for each collateral.
-    Loan allocations are grouped by currency; different currencies are never
-    added together.
+    The latest screening and latest valuation are selected independently for
+    each collateral.
+
+    Loan allocations are grouped by currency. Different currencies are never
+    added together or compared against a valuation in another currency.
+
+    Valuations are queried only for collateral IDs already scoped to the
+    requested organization.
 
     No provider calls or database writes are performed.
     """
@@ -165,6 +239,28 @@ def get_collateral_climate_exposure_report(
         latest_screening_by_collateral.setdefault(
             screening.collateral_id,
             screening,
+        )
+
+    valuation_statement = (
+        select(Valuation)
+        .where(
+            Valuation.collateral_id.in_(collateral_ids),
+        )
+        .order_by(
+            Valuation.collateral_id.asc(),
+            Valuation.valuation_date.desc(),
+            Valuation.id.desc(),
+        )
+    )
+
+    valuations = db.scalars(valuation_statement).all()
+
+    latest_valuation_by_collateral = {}
+
+    for valuation in valuations:
+        latest_valuation_by_collateral.setdefault(
+            valuation.collateral_id,
+            valuation,
         )
 
     latest_screening_ids = [
@@ -316,6 +412,11 @@ def get_collateral_climate_exposure_report(
                 + amount
             )
 
+        credit_linkage = _build_credit_linkage(
+            valuation=latest_valuation_by_collateral.get(collateral.id),
+            allocated_exposure_by_currency=collateral_totals_by_currency,
+        )
+
         collateral_hazards = tuple(
             hazards_by_collateral[collateral.id]
         )
@@ -342,6 +443,7 @@ def get_collateral_climate_exposure_report(
                 ),
                 hazards=collateral_hazards,
                 loan_allocations=collateral_allocations,
+                credit_linkage=credit_linkage,
                 allocated_exposure_by_currency=(
                     collateral_totals_by_currency
                 ),
