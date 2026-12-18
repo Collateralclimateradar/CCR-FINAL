@@ -2,7 +2,7 @@
 """Pydantic response schemas for collateral climate exposure reporting."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
@@ -37,8 +37,24 @@ class LoanExposureAllocationRead(BaseModel):
     is_synthetic: bool
 
 
+class CollateralCreditLinkageRead(BaseModel):
+    """Recorded valuation and currency-safe credit linkage."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    status: str
+    currency: str | None
+    valuation_amount: Decimal | None
+    valuation_currency: str | None
+    valuation_date: date | None
+    valuation_is_synthetic: bool | None
+    allocated_exposure_amount: Decimal | None
+    exposure_to_value_pct: Decimal | None
+    collateral_coverage_multiple: Decimal | None
+
+
 class CollateralClimateExposureRead(BaseModel):
-    """Climate and loan exposure details for one collateral."""
+    """Climate, valuation, and loan exposure details for one collateral."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -58,6 +74,7 @@ class CollateralClimateExposureRead(BaseModel):
 
     hazards: list[ClimateHazardExposureRead]
     loan_allocations: list[LoanExposureAllocationRead]
+    credit_linkage: CollateralCreditLinkageRead
 
     allocated_exposure_by_currency: dict[str, Decimal]
     has_elevated_climate_hazard: bool
