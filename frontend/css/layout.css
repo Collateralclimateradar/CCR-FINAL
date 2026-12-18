@@ -1,14 +1,14 @@
 
 /**
- * CCR — Enterprise Application Layout
- * Platform: Collateral Climate Radar
- * AI Engine: Climate Guard AI 1.0
+ * CCR — Responsive Enterprise Application Layout
+ * Collateral Climate Radar
+ * Climate Guard AI 1.0
  *
- * Design direction:
  * Swiss Design + Enterprise Banking
- * Consistent typography, precise spacing and clear hierarchy.
+ * Mobile / Tablet / Laptop / Desktop / Ultra-wide TV
+ * RTL / LTR
  *
- * No application logic or API behavior is changed.
+ * Layout and presentation only.
  */
 
 /* =========================================================
@@ -18,7 +18,7 @@
 :root {
   --sidebar-w: 256px;
   --topbar-h: 68px;
-  --page-max: 1480px;
+  --page-max: 1600px;
   --mobile-sidebar-w: min(290px, calc(100vw - 44px));
   --sidebar-transition: 220ms ease;
 
@@ -27,6 +27,12 @@
   --layout-sidebar: var(--surface);
   --layout-sidebar-text: var(--text);
   --layout-sidebar-muted: var(--text-subtle);
+
+  /* Active navigation fallback */
+  --sidebar-active: var(--surface-alt);
+
+  /* Safe responsive gutters */
+  --page-gutter: clamp(14px, 2.2vw, 34px);
 }
 
 /* =========================================================
@@ -38,12 +44,23 @@
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
+  width: 100%;
   background: var(--bg);
   font-family: var(--font);
 }
 
-.app-shell > * {
+.app-shell > *,
+.workspace > *,
+.main > *,
+.page > * {
   min-width: 0;
+}
+
+.app-shell,
+.workspace,
+.main,
+.page {
+  max-width: 100%;
 }
 
 /* =========================================================
@@ -85,6 +102,7 @@
   background: var(--layout-sidebar);
   color: var(--layout-sidebar-text);
   border-inline-end: 1px solid var(--layout-line);
+  isolation: isolate;
 }
 
 .sidebar :focus-visible {
@@ -122,11 +140,13 @@
 .brand__text {
   min-width: 0;
   color: var(--text);
-  font-family: var(--font);
+  font-family: var(--font-latin);
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.045em;
   overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 /* =========================================================
@@ -137,14 +157,16 @@
   flex: 1;
   min-height: 0;
   padding: 24px 14px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 .nav__list {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -155,6 +177,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
   min-height: 46px;
   padding: 0 13px;
   color: var(--text-muted);
@@ -165,6 +188,8 @@
   font-family: var(--font);
   font-size: var(--fs-md);
   font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
   transition:
     background-color var(--transition-fast),
     color var(--transition-fast),
@@ -197,6 +222,7 @@
   display: grid;
   gap: 7px;
   flex: none;
+  min-width: 0;
   padding: 19px 22px;
   background: var(--surface);
   border-top: 1px solid var(--layout-line);
@@ -236,6 +262,7 @@
   min-width: 0;
   min-height: 100vh;
   min-height: 100dvh;
+  overflow-x: clip;
 }
 
 /* =========================================================
@@ -250,10 +277,16 @@
   align-items: center;
   gap: 16px;
   flex: none;
+  min-width: 0;
   min-height: var(--topbar-h);
-  padding-inline: 26px;
+  padding-inline: var(--page-gutter);
+  padding-block: 7px;
   background: var(--surface);
   border-bottom: 1px solid var(--layout-line);
+}
+
+.topbar > * {
+  min-width: 0;
 }
 
 .topbar__menu {
@@ -263,7 +296,7 @@
 
 .topbar__spacer {
   flex: 1;
-  min-width: 12px;
+  min-width: 8px;
 }
 
 .prefs {
@@ -273,6 +306,7 @@
   flex-wrap: wrap;
   gap: 7px;
   flex: none;
+  min-width: 0;
 }
 
 /* =========================================================
@@ -284,6 +318,7 @@
   align-items: center;
   gap: 11px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .avatar {
@@ -335,8 +370,10 @@
 
 .main {
   flex: 1;
+  width: 100%;
   min-width: 0;
-  padding: 30px 34px 52px;
+  padding: clamp(20px, 2.2vw, 34px) var(--page-gutter)
+    clamp(34px, 3vw, 52px);
   outline: none;
 }
 
@@ -362,6 +399,7 @@
 }
 
 .page-header > div:first-child {
+  flex: 1 1 260px;
   min-width: 0;
 }
 
@@ -370,6 +408,7 @@
   font-family: var(--font);
   font-weight: 650;
   letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
 }
 
 .page-header__desc {
@@ -391,6 +430,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
 }
 
 /* =========================================================
@@ -428,10 +468,12 @@
 
 .auth__logo strong {
   color: #FFFFFF;
-  font-family: var(--font);
+  font-family: var(--font-latin);
   font-size: 21px;
   font-weight: 700;
   letter-spacing: 0.025em;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
 .auth__tagline {
@@ -458,7 +500,7 @@
   display: grid;
   place-items: center;
   min-width: 0;
-  padding: 42px;
+  padding: clamp(24px, 3vw, 42px);
 }
 
 .auth__prefs {
@@ -496,8 +538,6 @@
   font-size: var(--fs-xs);
   line-height: 1.7;
 }
-
-/* Authentication form controls */
 
 .auth__card .field {
   margin-bottom: 19px;
@@ -545,6 +585,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 9px;
+  min-width: 0;
 }
 
 .hazard-detail {
@@ -568,7 +609,7 @@
 }
 
 /* =========================================================
-   RTL / LTR TYPOGRAPHY
+   RTL / LTR
    ========================================================= */
 
 :lang(ar) {
@@ -589,22 +630,27 @@
 }
 
 /* =========================================================
-   TABLET
+   LARGE TABLET / SMALL LAPTOP
    ========================================================= */
 
 @media (max-width: 1200px) {
   :root {
     --sidebar-w: 230px;
+    --page-gutter: 22px;
   }
 
   .main {
-    padding-inline: 24px;
+    padding-inline: var(--page-gutter);
   }
 
   .topbar {
-    padding-inline: 20px;
+    gap: 12px;
   }
 }
+
+/* =========================================================
+   TABLET AND TOUCH DEVICES
+   ========================================================= */
 
 @media (max-width: 1024px) {
   .app-shell {
@@ -621,14 +667,14 @@
     height: 100dvh;
     visibility: hidden;
     pointer-events: none;
-    transform: translateX(-100%);
+    transform: translateX(-105%);
     transition:
       transform var(--sidebar-transition),
       visibility 0s linear var(--sidebar-transition);
   }
 
   [dir="rtl"] .sidebar {
-    transform: translateX(100%);
+    transform: translateX(105%);
   }
 
   .app-shell.is-nav-open .sidebar {
@@ -654,15 +700,27 @@
   }
 
   .main {
-    padding: 25px 22px 40px;
+    padding-block: 25px 40px;
   }
 }
 
 /* =========================================================
-   SMALL TABLET
+   TABLET PORTRAIT
    ========================================================= */
 
-@media (max-width: 800px) {
+@media (max-width: 900px) {
+  :root {
+    --page-gutter: 20px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .page-header {
+    gap: 16px;
+  }
+
   .auth {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -706,15 +764,17 @@
 @media (max-width: 640px) {
   :root {
     --topbar-h: 62px;
+    --page-gutter: 13px;
   }
 
   .topbar {
-    gap: 9px;
+    gap: 8px;
     padding-inline: 12px;
+    padding-block: 7px;
   }
 
   .topbar .prefs {
-    gap: 3px;
+    gap: 4px;
   }
 
   .topbar .prefs .btn {
@@ -737,7 +797,7 @@
   }
 
   .main {
-    padding: 21px 13px 34px;
+    padding: 21px var(--page-gutter) 34px;
   }
 
   .page-header {
@@ -750,7 +810,7 @@
   }
 
   .page-header__actions > .btn {
-    flex: 1;
+    flex: 1 1 auto;
   }
 
   .auth__brand {
@@ -771,7 +831,7 @@
 }
 
 /* =========================================================
-   VERY SMALL SCREENS
+   VERY SMALL PHONES
    ========================================================= */
 
 @media (max-width: 380px) {
@@ -808,8 +868,100 @@
 }
 
 /* =========================================================
+   LARGE DESKTOP
+   ========================================================= */
+
+@media (min-width: 1600px) {
+  :root {
+    --sidebar-w: 280px;
+    --topbar-h: 74px;
+    --page-max: 1720px;
+    --page-gutter: 36px;
+  }
+
+  .brand {
+    min-height: 82px;
+    padding-inline: 25px;
+  }
+
+  .nav {
+    padding: 28px 17px;
+  }
+
+  .nav__link {
+    min-height: 49px;
+    padding-inline: 15px;
+  }
+
+  .topbar {
+    gap: 20px;
+  }
+
+  .main {
+    padding-block: 34px 56px;
+  }
+}
+
+/* =========================================================
+   ULTRA-WIDE / TV
+   ========================================================= */
+
+@media (min-width: 2200px) {
+  :root {
+    --sidebar-w: 310px;
+    --topbar-h: 82px;
+    --page-max: 1840px;
+    --page-gutter: 48px;
+  }
+
+  .brand {
+    min-height: 90px;
+    padding-inline: 30px;
+  }
+
+  .brand__mark {
+    width: 40px;
+    height: 40px;
+  }
+
+  .brand__text {
+    font-size: 19px;
+  }
+
+  .nav {
+    padding: 32px 20px;
+  }
+
+  .nav__link {
+    min-height: 54px;
+    padding-inline: 18px;
+    font-size: var(--fs-lg);
+  }
+
+  .sidebar__footer {
+    padding: 24px 28px;
+  }
+
+  .topbar {
+    gap: 24px;
+  }
+
+  .main {
+    padding-block: 42px 64px;
+  }
+
+  .page-header {
+    margin-bottom: 32px;
+  }
+}
+
+/* =========================================================
    DARK THEME
    ========================================================= */
+
+:root[data-theme="dark"] {
+  --sidebar-active: var(--surface-alt);
+}
 
 :root[data-theme="dark"] .brand__mark {
   color: #FFFFFF;
@@ -826,6 +978,24 @@
 :root[data-theme="dark"] .avatar {
   color: var(--text);
   background: var(--surface-alt);
+}
+
+/* =========================================================
+   SAFE AREA — NOTCHED DEVICES
+   ========================================================= */
+
+@supports (padding: env(safe-area-inset-left)) {
+  @media (max-width: 640px) {
+    .topbar {
+      padding-inline-start: max(12px, env(safe-area-inset-left));
+      padding-inline-end: max(12px, env(safe-area-inset-right));
+    }
+
+    .main {
+      padding-inline-start: max(13px, env(safe-area-inset-left));
+      padding-inline-end: max(13px, env(safe-area-inset-right));
+    }
+  }
 }
 
 /* =========================================================
