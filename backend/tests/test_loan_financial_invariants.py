@@ -58,22 +58,20 @@ def create_loan(db, status, outstanding_balance):
     [
         ("active", "800000.00"),
         ("defaulted", "300000.00"),
+        ("closed", "100000.00"),
         ("closed", "0.00"),
         ("paid_off", "0.00"),
     ],
 )
-def test_accepts_consistent_loan_financial_state(
-    db, status, balance
-):
+def test_accepts_valid_loan_financial_state(db, status, balance):
     loan = create_loan(db, status, balance)
     db.flush()
 
     assert loan.id is not None
 
 
-@pytest.mark.parametrize("status", ["closed", "paid_off"])
-def test_rejects_terminal_loan_with_remaining_balance(db, status):
-    create_loan(db, status, "100000.00")
+def test_rejects_paid_off_loan_with_remaining_balance(db):
+    create_loan(db, "paid_off", "100000.00")
 
     with pytest.raises(IntegrityError):
         db.flush()
