@@ -60,6 +60,10 @@ class Loan(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "maturity_date IS NULL OR maturity_date >= origination_date",
             name="loan_maturity_after_origination",
         ),
+        CheckConstraint(
+            "status != 'paid_off' OR outstanding_balance = 0",
+            name="paid_off_balance_zero",
+        ),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
