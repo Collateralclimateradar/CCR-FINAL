@@ -2,7 +2,7 @@
 """Determine whether a collateral needs a new location screening."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -15,7 +15,7 @@ MAX_LONGITUDE = Decimal("180")
 
 @dataclass(frozen=True)
 class ClimateScreeningLifecycleStatus:
-    """Location-based lifecycle status for one collateral."""
+    """Location and freshness status for one collateral."""
 
     has_screening: bool
     location_available: bool
@@ -24,6 +24,8 @@ class ClimateScreeningLifecycleStatus:
     last_screened_at: datetime | None
     last_screened_latitude: float | None
     last_screened_longitude: float | None
+    freshness_status: str
+    screening_age_days: int | None
 
 
 def _as_decimal(value: Any) -> Decimal | None:
@@ -59,17 +61,66 @@ def _as_coordinate(
     return number
 
 
+def _screening_age_days(
+    screened_at: Any,
+    now: datetime,
+) -> int | None:
+    """Return whole elapsed days for a valid timezone-aware timestamp."""
+
+    if not isinstance(screened_at, datetime):
+        return None
+
+    if screened_at.tzinfo is None or screened_at.utcoffset() is None:
+        return None
+
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError("now must be timezone-aware.")
+
+    elapsed = now - screened_at
+
+    if elapsed.total_seconds() < 0:
+        return None
+
+    return elapsed.days
+
+
+def _validate_max_age_days(max_age_days: int | None) -> None:
+    """Reject invalid configured freshness periods."""
+
+    if max_age_days is None:
+        return
+
+    if (
+        isinstance(max_age_days, bool)
+        or not isinstance(max_age_days, int)
+        or max_age_days < 1
+    ):
+        raise ValueError("max_age_days must be a positive integer or None.")
+
+
 def assess_climate_screening_lifecycle(
     *,
     collateral: Any,
     latest_screening: Any | None,
+    max_age_days: int | None = None,
+    now: datetime | None = None,
 ) -> ClimateScreeningLifecycleStatus:
-    """Check whether the latest screening matches current collateral location.
+    """Assess location changes and optional screening-age policy.
 
-    No age-based expiry policy is applied. A new screening is needed when
-    no previous screening exists, coordinates are unavailable or invalid,
-    or the current coordinates differ from the stored screening coordinates.
+    Freshness meanings:
+    - fresh: a configured age policy exists and the screening is within it.
+    - stale: a configured age policy exists and the screening exceeds it.
+    - unknown: no policy exists or the screening timestamp is unusable.
+
+    No expiry period is assumed when max_age_days is None.
     """
+
+    _validate_max_age_days(max_age_days)
+
+    current_time = now or datetime.now(timezone.utc)
+
+    if current_time.tzinfo is None or current_time.utcoffset() is None:
+        raise ValueError("now must be timezone-aware.")
 
     current_latitude = _as_coordinate(
         getattr(collateral, "latitude", None),
@@ -96,6 +147,8 @@ def assess_climate_screening_lifecycle(
             last_screened_at=None,
             last_screened_latitude=None,
             last_screened_longitude=None,
+            freshness_status="unknown",
+            screening_age_days=None,
         )
 
     screened_latitude = _as_coordinate(
@@ -117,16 +170,34 @@ def assess_climate_screening_lifecycle(
         or current_longitude != screened_longitude
     )
 
+    last_screened_at = getattr(
+        latest_screening,
+        "screened_at",
+        None,
+    )
+
+    age_days = _screening_age_days(
+        last_screened_at,
+        current_time,
+    )
+
+    freshness_status = "unknown"
+
+    if max_age_days is not None and age_days is not None:
+        freshness_status = (
+            "stale"
+            if age_days > max_age_days
+            else "fresh"
+        )
+
+    is_stale = freshness_status == "stale"
+
     return ClimateScreeningLifecycleStatus(
         has_screening=True,
         location_available=location_available,
         location_changed_since_last_screening=location_changed,
-        needs_screening=location_changed,
-        last_screened_at=getattr(
-            latest_screening,
-            "screened_at",
-            None,
-        ),
+        needs_screening=location_changed or is_stale,
+        last_screened_at=last_screened_at,
         last_screened_latitude=(
             float(screened_latitude)
             if screened_latitude is not None
@@ -137,4 +208,6 @@ def assess_climate_screening_lifecycle(
             if screened_longitude is not None
             else None
         ),
+        freshness_status=freshness_status,
+        screening_age_days=age_days,
     )
