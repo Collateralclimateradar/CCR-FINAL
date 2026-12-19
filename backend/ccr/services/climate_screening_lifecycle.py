@@ -2,7 +2,7 @@
 """Determine whether a collateral needs a new location screening."""
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -184,9 +184,10 @@ def assess_climate_screening_lifecycle(
     freshness_status = "unknown"
 
     if max_age_days is not None and age_days is not None:
+        elapsed = current_time - last_screened_at
         freshness_status = (
             "stale"
-            if age_days > max_age_days
+            if elapsed > timedelta(days=max_age_days)
             else "fresh"
         )
 
