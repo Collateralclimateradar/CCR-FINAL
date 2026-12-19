@@ -39,6 +39,9 @@ from ccr.services.climate_location_screening import (
 from ccr.services.climate_screening_lifecycle import (
     assess_climate_screening_lifecycle,
 )
+from ccr.services.climate_screening_policy import (
+    get_climate_screening_max_age_days,
+)
 from ccr.services.thinkhazard_client import ThinkHazardClient
 from ccr.services.thinkhazard_provider import ThinkHazardProvider
 from ccr.services.uae_emirate_resolver import UAEEmirateResolver
@@ -155,7 +158,6 @@ class ClimateLocationScreeningStatusRead(BaseModel):
     last_screened_longitude: float | None
 
     # Screening freshness is distinct from provider data freshness.
-    # No age policy is assumed until CCR has an approved configuration.
     freshness_status: Literal["fresh", "stale", "unknown"]
     screening_age_days: int | None
 
@@ -251,11 +253,14 @@ def get_climate_location_screening_status(
             screened_at=screened_at,
         )
 
-    # No expiry period is supplied here. Until a bank-approved
-    # policy is configured, freshness_status correctly remains unknown.
+    # Use only this organization's configured policy.
+    # None means no age-based expiry is assumed.
+    max_age_days = get_climate_screening_max_age_days(org)
+
     lifecycle = assess_climate_screening_lifecycle(
         collateral=collateral,
         latest_screening=lifecycle_screening,
+        max_age_days=max_age_days,
     )
 
     latest_results: list[ClimateHazardResultRead] = []
