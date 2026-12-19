@@ -4,6 +4,7 @@
 import uuid
 from datetime import datetime, timezone
 from math import isclose
+from types import SimpleNamespace
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -229,11 +230,32 @@ def get_climate_location_screening_status(
         latest_screening_statement
     ).scalar_one_or_none()
 
+    # DateTime(timezone=True) is the database contract for screened_at.
+    # SQLite drops tzinfo when reading this column, so restore UTC at
+    # this persistence boundary. The lifecycle service itself continues
+    # to reject arbitrary naive timestamps from other callers.
+    lifecycle_screening = latest_screening
+
+    if latest_screening is not None:
+        screened_at = latest_screening.screened_at
+
+        if (
+            screened_at.tzinfo is None
+            or screened_at.utcoffset() is None
+        ):
+            screened_at = screened_at.replace(tzinfo=timezone.utc)
+
+        lifecycle_screening = SimpleNamespace(
+            latitude=latest_screening.latitude,
+            longitude=latest_screening.longitude,
+            screened_at=screened_at,
+        )
+
     # No expiry period is supplied here. Until a bank-approved
     # policy is configured, freshness_status correctly remains unknown.
     lifecycle = assess_climate_screening_lifecycle(
         collateral=collateral,
-        latest_screening=latest_screening,
+        latest_screening=lifecycle_screening,
     )
 
     latest_results: list[ClimateHazardResultRead] = []
