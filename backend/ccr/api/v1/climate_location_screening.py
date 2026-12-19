@@ -1,8 +1,10 @@
+
 """Authenticated geographic climate screening for bank collateral."""
 
 import uuid
 from datetime import datetime, timezone
 from math import isclose
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -150,6 +152,12 @@ class ClimateLocationScreeningStatusRead(BaseModel):
     last_screened_at: datetime | None
     last_screened_latitude: float | None
     last_screened_longitude: float | None
+
+    # Screening freshness is distinct from provider data freshness.
+    # No age policy is assumed until CCR has an approved configuration.
+    freshness_status: Literal["fresh", "stale", "unknown"]
+    screening_age_days: int | None
+
     assessment_notice: str
     latest_results: list[ClimateHazardResultRead]
 
@@ -221,6 +229,8 @@ def get_climate_location_screening_status(
         latest_screening_statement
     ).scalar_one_or_none()
 
+    # No expiry period is supplied here. Until a bank-approved
+    # policy is configured, freshness_status correctly remains unknown.
     lifecycle = assess_climate_screening_lifecycle(
         collateral=collateral,
         latest_screening=latest_screening,
@@ -248,8 +258,6 @@ def get_climate_location_screening_status(
             for result in stored_results
         ]
 
-    needs_screening = lifecycle.needs_screening
-
     return ClimateLocationScreeningStatusRead(
         collateral_id=collateral.id,
         has_screening=lifecycle.has_screening,
@@ -257,10 +265,12 @@ def get_climate_location_screening_status(
         location_changed_since_last_screening=(
             lifecycle.location_changed_since_last_screening
         ),
-        needs_screening=needs_screening,
+        needs_screening=lifecycle.needs_screening,
         last_screened_at=lifecycle.last_screened_at,
         last_screened_latitude=lifecycle.last_screened_latitude,
         last_screened_longitude=lifecycle.last_screened_longitude,
+        freshness_status=lifecycle.freshness_status,
+        screening_age_days=lifecycle.screening_age_days,
         assessment_notice=ASSESSMENT_NOTICE,
         latest_results=latest_results,
     )
