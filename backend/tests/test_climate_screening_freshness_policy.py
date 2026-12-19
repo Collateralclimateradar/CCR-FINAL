@@ -83,6 +83,17 @@ def test_screening_exactly_at_maximum_age_is_fresh():
     assert result.screening_age_days == 30
 
 
+def test_screening_exceeding_maximum_age_by_one_second_is_stale():
+    result = assess(
+        NOW - timedelta(days=30, seconds=1),
+        max_age_days=30,
+    )
+
+    assert result.freshness_status == "stale"
+    assert result.needs_screening is True
+    assert result.screening_age_days == 30
+
+
 def test_future_screening_timestamp_reports_unknown():
     result = assess(
         NOW + timedelta(days=1),
