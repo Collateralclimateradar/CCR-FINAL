@@ -143,9 +143,14 @@ def get_status(client, organization_id, collateral_id, headers):
 
 
 @pytest.mark.parametrize(
-    ("screening_age_days", "expected_freshness", "expected_needs_screening"),
+    (
+        "screening_age_days",
+        "expected_freshness",
+        "expected_needs_screening",
+    ),
     [
         (31, "stale", True),
+        (30, "fresh", False),
         (5, "fresh", False),
     ],
 )
