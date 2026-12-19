@@ -211,6 +211,8 @@ def test_status_without_previous_screening_requires_screening(
     assert data["last_screened_at"] is None
     assert data["last_screened_latitude"] is None
     assert data["last_screened_longitude"] is None
+    assert data["freshness_status"] == "unknown"
+    assert data["screening_age_days"] is None
     assert data["latest_results"] == []
 
 
@@ -242,6 +244,11 @@ def test_status_returns_latest_saved_results_without_provider_call(
     assert data["last_screened_latitude"] == 25.2048
     assert data["last_screened_longitude"] == 55.2708
     assert data["last_screened_at"] is not None
+
+    # No bank-approved age policy is configured yet.
+    assert data["freshness_status"] == "unknown"
+    assert isinstance(data["screening_age_days"], int)
+    assert data["screening_age_days"] >= 0
 
     assert len(data["latest_results"]) == 1
     result = data["latest_results"][0]
@@ -294,6 +301,8 @@ def test_status_detects_changed_collateral_coordinates(status_client):
     assert data["location_available"] is True
     assert data["location_changed_since_last_screening"] is True
     assert data["needs_screening"] is True
+    assert data["freshness_status"] == "unknown"
+    assert isinstance(data["screening_age_days"], int)
 
     # The previous result remains available as historical context.
     assert len(data["latest_results"]) == 1
@@ -330,7 +339,6 @@ def test_location_update_via_api_requires_new_screening(status_client):
     assert update_response.status_code == 200, update_response.text
     updated = update_response.json()
 
-    # Decimal coordinates are serialized as strings in the API response.
     assert updated["latitude"] == "25.300000"
     assert updated["longitude"] == "55.400000"
 
@@ -346,6 +354,8 @@ def test_location_update_via_api_requires_new_screening(status_client):
     assert data["location_available"] is True
     assert data["location_changed_since_last_screening"] is True
     assert data["needs_screening"] is True
+    assert data["freshness_status"] == "unknown"
+    assert isinstance(data["screening_age_days"], int)
 
     # The previous screening remains stored as historical context.
     assert len(data["latest_results"]) == 1
