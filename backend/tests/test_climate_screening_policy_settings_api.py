@@ -40,18 +40,31 @@ def policy_settings_client():
         engine.dispose()
 
 
-def create_user(client, engine, role, organization=None):
+def create_user(
+    client,
+    engine,
+    role,
+    organization_id=None,
+):
     password = "Test-Climate-Policy-2026!"
     email = f"{role}-{uuid.uuid4().hex}@example.com"
 
     with Session(engine) as db:
-        if organization is None:
+        if organization_id is None:
             organization = Organization(
                 name=f"Policy Bank {uuid.uuid4().hex[:10]}",
                 climate_screening_max_age_days=None,
             )
             db.add(organization)
             db.flush()
+            organization_id = str(organization.id)
+        else:
+            organization_id = str(organization_id)
+            organization = db.get(
+                Organization,
+                uuid.UUID(organization_id),
+            )
+            assert organization is not None
 
         user = User(
             organization_id=organization.id,
@@ -63,9 +76,6 @@ def create_user(client, engine, role, organization=None):
         )
         db.add(user)
         db.commit()
-        db.refresh(organization)
-
-        organization_id = str(organization.id)
 
     response = client.post(
         "/api/v1/auth/login",
@@ -128,13 +138,13 @@ def test_bank_admin_can_disable_age_based_freshness_policy(
         )
         db.add(organization)
         db.commit()
-        db.refresh(organization)
+        organization_id = str(organization.id)
 
     organization_id, headers = create_user(
         client,
         engine,
         "admin",
-        organization=organization,
+        organization_id=organization_id,
     )
 
     response = client.patch(
@@ -144,7 +154,10 @@ def test_bank_admin_can_disable_age_based_freshness_policy(
     )
 
     assert response.status_code == 200, response.text
-    assert response.json()["max_age_days"] is None
+    assert response.json() == {
+        "organization_id": organization_id,
+        "max_age_days": None,
+    }
 
     with Session(engine) as db:
         updated = db.get(
@@ -182,7 +195,8 @@ def test_user_cannot_change_another_organization_policy(
     policy_settings_client,
 ):
     client, engine = policy_settings_client
-    organization_id, headers = create_user(
+
+    _, headers = create_user(
         client,
         engine,
         "admin",
