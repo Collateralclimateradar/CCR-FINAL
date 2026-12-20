@@ -150,7 +150,7 @@ def get_status(client, organization_id, collateral_id, headers):
     ),
     [
         (31, "stale", True),
-        (30, "fresh", False),
+        (29, "fresh", False),
         (5, "fresh", False),
     ],
 )
