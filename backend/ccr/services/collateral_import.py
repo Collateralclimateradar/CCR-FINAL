@@ -115,8 +115,16 @@ def _normalize_row(
     return normalized
 
 
-def validate_collateral_csv(content: bytes) -> CSVValidationResult:
-    """Parse and validate CSV bytes without persisting any records."""
+def validate_collateral_csv(
+    content: bytes,
+    *,
+    first_row: int = 2,
+    max_bytes: int | None = MAX_CSV_BYTES,
+) -> CSVValidationResult:
+    """Parse and validate CSV bytes without persisting any records.
+
+    first_row: the number of the first data row in the uploaded file.
+    """
 
     if not isinstance(content, bytes):
         raise TypeError("CSV content must be bytes.")
@@ -124,7 +132,7 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
     if not content:
         raise CSVImportError("The uploaded CSV file is empty.")
 
-    if len(content) > MAX_CSV_BYTES:
+    if max_bytes is not None and len(content) > max_bytes:
         raise CSVImportError("The CSV file exceeds the 10 MB limit.")
 
     try:
@@ -184,8 +192,8 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
         valid_records = []
         total_rows = 0
 
-        for row_number, raw_row in enumerate(reader, start=2):
-            if row_number - 1 > MAX_CSV_ROWS:
+        for row_number, raw_row in enumerate(reader, start=first_row):
+            if row_number - first_row >= MAX_CSV_ROWS:
                 raise CSVImportError(
                     "The CSV file exceeds the 10,000 row limit."
                 )
