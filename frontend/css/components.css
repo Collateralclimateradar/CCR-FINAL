@@ -54,9 +54,31 @@ a.btn {
 }
 
 .icon-btn {
-  font-size: 20px;
-  line-height: 1;
   flex: none;
+}
+
+.icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-size: var(--fs-sm);
+}
+
+.back-link .icon {
+  width: 16px;
+  height: 16px;
+}
+
+[dir="rtl"] .icon--back {
+  transform: scaleX(-1);
 }
 
 .card__heading {
@@ -69,14 +91,31 @@ a.btn {
 
 .grid-3 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: var(--dashboard-gap);
 }
 
 .stat__link {
   margin-top: auto;
-  padding-top: var(--sp-2);
+  padding-top: var(--sp-3);
   font-size: var(--fs-sm);
+}
+
+/* The map and the hazard levels share one color scale, so they stay together. */
+.radar {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  gap: var(--dashboard-gap);
+}
+
+.grid-2 > .stack {
+  align-content: start;
+}
+
+@media (max-width: 1100px) {
+  .radar {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ---------- Tables ---------- */
@@ -93,15 +132,6 @@ a.btn {
   white-space: nowrap;
 }
 
-/* Actions stay on one line. The table scrolls sideways when needed. */
-.table .toolbar {
-  flex-wrap: nowrap;
-}
-
-.table .btn {
-  white-space: nowrap;
-}
-
 /* Prevent short cells from breaking inside words. */
 .card .table td,
 .card .table .code {
@@ -112,6 +142,145 @@ a.btn {
   max-width: 44ch;
 }
 
+.table a.code,
+.table .btn,
+.table .level {
+  white-space: nowrap;
+}
+
+/* Rows become blocks of labeled values where the columns do not fit. The
+   width of the table's own frame decides, not the width of the screen. */
+.table-wrap {
+  container-type: inline-size;
+}
+
+@container (max-width: 620px) {
+  .table-wrap .table,
+  .table-wrap .table tbody {
+    display: block;
+  }
+
+  .table-wrap .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-wrap .table tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr));
+    gap: var(--sp-3) var(--sp-4);
+    padding: var(--sp-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table-wrap .table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table-wrap .table td {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .table-wrap .table td:first-child,
+  .table-wrap .table td.actions {
+    grid-column: 1 / -1;
+  }
+
+  [dir="rtl"] .table-wrap .table .num {
+    text-align: right;
+  }
+
+  [dir="rtl"] .table-wrap .table .num::before {
+    direction: rtl;
+  }
+
+  .table-wrap .table td:first-child {
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+
+  .table-wrap .table td:not(:first-child, .actions)::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    display: block;
+    margin-bottom: 2px;
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+    white-space: normal;
+  }
+}
+
+@container (max-width: 940px) {
+  .table-wrap--wide .table,
+  .table-wrap--wide .table tbody {
+    display: block;
+  }
+
+  .table-wrap--wide .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-wrap--wide .table tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr));
+    gap: var(--sp-3) var(--sp-4);
+    padding: var(--sp-4);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table-wrap--wide .table tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table-wrap--wide .table td {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .table-wrap--wide .table td:first-child,
+  .table-wrap--wide .table td.actions {
+    grid-column: 1 / -1;
+  }
+
+  [dir="rtl"] .table-wrap--wide .table .num {
+    text-align: right;
+  }
+
+  [dir="rtl"] .table-wrap--wide .table .num::before {
+    direction: rtl;
+  }
+
+  .table-wrap--wide .table td:first-child {
+    font-size: var(--fs-md);
+    font-weight: 600;
+  }
+
+  .table-wrap--wide .table td:not(:first-child, .actions)::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    display: block;
+    margin-bottom: 2px;
+    color: var(--text-muted);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+    white-space: normal;
+  }
+}
 .pager {
   display: flex;
   align-items: center;
@@ -184,8 +353,21 @@ a.btn {
 }
 
 .input[type="file"] {
-  padding-block: 9px;
+  padding: 6px;
   height: auto;
+}
+
+.input[type="file"]::file-selector-button {
+  min-height: 32px;
+  margin-inline-end: var(--sp-3);
+  padding-inline: var(--sp-3);
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .input[type="number"],
@@ -292,13 +474,12 @@ a.btn {
 .hazards li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--sp-4);
-  max-width: 300px;
   white-space: nowrap;
 }
 
 .hazards__name {
+  min-width: 128px;
   color: var(--text-muted);
 }
 
@@ -306,7 +487,6 @@ a.btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 96px;
   font-weight: 600;
 }
 
@@ -416,6 +596,51 @@ a.btn {
 }
 
 /* ---------- Shell ---------- */
+
+.brand__text {
+  display: grid;
+  line-height: 1.35;
+}
+
+.brand__name {
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+html:has(.auth) {
+  scrollbar-gutter: auto;
+}
+
+[dir="rtl"] .auth__tagline {
+  text-align: right;
+}
+
+.auth__logo .brand__mark {
+  flex: none;
+}
+
+/* The form comes first on narrow screens, without scrolling. */
+@media (max-width: 900px) {
+  .auth {
+    grid-template-rows: auto 1fr;
+  }
+
+  .auth__brand {
+    gap: var(--sp-3);
+    padding-block: 20px;
+  }
+
+  .auth__tagline {
+    max-width: none;
+    font-size: 17px;
+  }
+
+  .auth__brand-note {
+    display: none;
+  }
+}
 
 svg.brand__mark {
   display: block;
@@ -537,8 +762,21 @@ svg.brand__mark {
     max-width: none;
   }
 
-  .run-status {
+  .run-status,
+  .desktop-only {
     display: none;
+  }
+
+  .inline-field {
+    flex: 1 1 100%;
+  }
+
+  .inline-field > span {
+    min-width: 40px;
+  }
+
+  .inline-field .input {
+    flex: 1;
   }
 
   .dialog__body {

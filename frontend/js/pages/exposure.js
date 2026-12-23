@@ -3,11 +3,11 @@
 import { exposureApi } from '../api/endpoints.js';
 import { h } from '../core/dom.js';
 import {
-  badge, busyButton, card, debounce, emptyState, hazardList, levelBar, levelLegend,
+  badge, busyButton, card, debounce, emptyState, hazardColumns, levelBar, levelLegend,
   loadInto, notice, page, pageHeader, pager, region, saveFile, table,
 } from '../ui/components.js';
 import {
-  HAZARDS, L, dateTime, hazardLabel, linkageLabel, money, num, place, propertyLabel, text,
+  HAZARDS, L, dateTime, hazardLabel, linkageLabel, money, num, place, placeName, placeQuery, propertyLabel, text,
 } from '../ui/text.js';
 import { t } from '../i18n/index.js';
 
@@ -22,7 +22,7 @@ const amounts = (byCurrency) => {
 
 export const groupName = (group, groupBy) => {
   if (group.name === null) return L('غير مسجل', 'Not recorded');
-  return groupBy === 'property_type' ? propertyLabel(group.name) : group.name;
+  return groupBy === 'property_type' ? propertyLabel(group.name) : placeName(group.name);
 };
 
 const screeningBadge = (item) => {
@@ -54,10 +54,11 @@ export function exposurePage(ctx) {
 
   const refreshGroups = loadInto(concentration, () => exposureApi.concentration(ctx.orgId, groupBy.value), (data) => {
     if (!data.groups.length) return emptyState(L('لا توجد ضمانات نشطة', 'No active collateral'), null);
+    const currencies = new Set(data.groups.flatMap((group) => Object.keys(group.allocated_exposure_by_currency)));
     const share = (group) => Object.entries(group.exposure_share_pct_by_currency)
       .map(([currency, value]) => h('div', { class: 'share' },
         h('span', { class: 'share__bar', 'aria-hidden': 'true' }, h('span', { style: { width: `${Number(value)}%` } })),
-        h('span', { class: 'code' }, `${currency} ${num(value)}%`)));
+        h('span', { class: 'code' }, `${currencies.size > 1 ? `${currency} ` : ''}${num(value)}%`)));
     return h('div', { class: 'stack' },
       table([
         { label: { region: L('المنطقة', 'Region'), city: L('المدينة', 'City'), property_type: L('نوع العقار', 'Property type') }[data.group_by], cell: (group) => groupName(group, data.group_by) },
@@ -76,7 +77,7 @@ export function exposurePage(ctx) {
   });
 
   function drawRows() {
-    const query = filters.q.toLowerCase();
+    const query = placeQuery(filters.q).toLowerCase();
     const found = report.items.filter((item) => FILTERS[filters.view](item)
       && (!query || [item.external_reference, item.region, item.city].some((value) => String(value ?? '').toLowerCase().includes(query))));
     if (!found.length) {
@@ -87,14 +88,19 @@ export function exposurePage(ctx) {
       table([
         { label: L('الضمان', 'Collateral'), cell: (item) => h('a', { class: 'code', href: `#/collaterals/${item.collateral_id}` }, item.external_reference) },
         { label: L('الموقع', 'Location'), cell: (item) => text(place(item)) },
-        { label: L('الأخطار', 'Hazards'), cell: (item) => hazardList(item.hazards) },
+        ...hazardColumns((item) => item.hazards),
         { label: L('الفحص', 'Screening'), cell: (item) => h('div', {}, screeningBadge(item), item.last_screened_at ? h('div', { class: 'field__hint' }, dateTime(item.last_screened_at)) : null) },
         { label: L('التعرّض المخصص', 'Allocated exposure'), num: true, cell: (item) => amounts(item.allocated_exposure_by_currency) },
         {
           label: L('التعرّض إلى القيمة', 'Exposure to value'), num: true,
-          cell: (item) => (item.credit_linkage.status === 'comparable' ? `${num(item.credit_linkage.exposure_to_value_pct)}%` : linkageLabel(item.credit_linkage.status)),
+          cell: (item) => {
+            const { status, exposure_to_value_pct: ratio } = item.credit_linkage;
+            // The exposure column already shows that nothing is allocated.
+            if (status === 'no_allocated_exposure') return '—';
+            return status === 'comparable' ? `${num(ratio)}%` : linkageLabel(status);
+          },
         },
-      ], found.slice(filters.offset, filters.offset + LIMIT), L('التعرّض حسب الضمان', 'Exposure by collateral')),
+      ], found.slice(filters.offset, filters.offset + LIMIT), L('التعرّض حسب الضمان', 'Exposure by collateral'), { wide: true }),
       pager({ offset: filters.offset, limit: LIMIT, total: found.length, onChange: (offset) => { filters.offset = offset; drawRows(); } }),
     ].filter(Boolean));
   }

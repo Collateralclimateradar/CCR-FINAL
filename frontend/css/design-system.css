@@ -503,8 +503,7 @@ textarea.input {
   padding: var(--sp-3);
   background: var(--danger-bg);
   color: var(--danger-text);
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--danger-text);
+  border: 1px solid currentColor;
   border-radius: var(--radius);
   font-size: var(--fs-sm);
 }
@@ -576,50 +575,31 @@ textarea.input {
 }
 
 /* ==========================================================
-   DASHBOARD STATISTICS — FOUR SEPARATE CARDS
+   PORTFOLIO SUMMARY — ONE SURFACE, READ AS ONE LINE
    ========================================================== */
 
 .stat-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: stretch;
-  gap: var(--dashboard-gap);
+  gap: 1px;
   min-width: 0;
-
-  /* Remove the old connected strip appearance */
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  margin: 0;
+  overflow: hidden;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
 
 .stat {
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
   min-width: 0;
-  min-height: 142px;
-  padding: 20px 21px;
-
+  padding: 18px 20px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
-
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
 }
 
-.stat:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-2);
-}
-
-.stat + .stat {
-  border-inline-start: 1px solid var(--border);
+.stat dd {
+  margin-inline: 0;
 }
 
 .stat__label {
@@ -637,13 +617,6 @@ textarea.input {
   line-height: 1.25;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
-}
-
-.stat__foot {
-  margin-top: 7px;
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  line-height: 1.6;
 }
 
 .stat__def,
@@ -705,8 +678,7 @@ textarea.input {
   padding: var(--sp-3) var(--sp-4);
   background: var(--info-bg);
   color: var(--info-text);
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid currentColor;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
   border-radius: var(--radius);
   font-size: var(--fs-sm);
   line-height: 1.7;
@@ -1094,19 +1066,18 @@ textarea.input {
   padding: var(--sp-3) var(--sp-4);
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--info-text);
+  border: 1px solid var(--info-text);
   border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
   pointer-events: auto;
 }
 
 .toast--success {
-  border-inline-start-color: var(--success-text);
+  border-color: var(--success-text);
 }
 
 .toast--error {
-  border-inline-start-color: var(--danger-text);
+  border-color: var(--danger-text);
 }
 
 .toast--warning {
@@ -1143,10 +1114,6 @@ textarea.input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .stat {
-    min-height: 132px;
-  }
-
   .grid-2 {
     gap: 17px;
   }
@@ -1174,9 +1141,6 @@ textarea.input {
     padding: 15px 18px 19px;
   }
 
-  .stat {
-    padding: 17px;
-  }
 }
 
 /* ==========================================================
@@ -1206,12 +1170,6 @@ textarea.input {
 
   .stat-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .stat {
-    min-height: 125px;
-    padding: 15px;
   }
 
   .stat__value {
@@ -1236,10 +1194,6 @@ textarea.input {
     -webkit-overflow-scrolling: touch;
   }
 
-  .table {
-    min-width: 620px;
-  }
-
   .toolbar {
     gap: 7px;
   }
@@ -1262,12 +1216,6 @@ textarea.input {
 
   .stat-strip {
     grid-template-columns: minmax(0, 1fr);
-    gap: 11px;
-  }
-
-  .stat {
-    min-height: 0;
-    padding: 15px 16px;
   }
 
   .stat__value {
@@ -1302,11 +1250,6 @@ textarea.input {
     --content-max: 1720px;
   }
 
-  .stat {
-    min-height: 158px;
-    padding: 25px;
-  }
-
   .grid-2 {
     gap: 24px;
   }
@@ -1329,11 +1272,6 @@ textarea.input {
 
   html {
     font-size: 17px;
-  }
-
-  .stat {
-    min-height: 175px;
-    padding: 29px;
   }
 
   .stat__value {

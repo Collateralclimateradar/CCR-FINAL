@@ -85,9 +85,7 @@ export function importPage(ctx) {
   };
 
   return page(
-    pageHeader(L('استيراد الضمانات', 'Import collateral'), L('حمّل ملف CSV أو Excel ‏(xlsx) حتى 10 ميجابايت و10,000 صف.', 'Upload a CSV or Excel (.xlsx) file of up to 10 MB and 10,000 rows.'), [
-      linkButton(L('كل الضمانات', 'All collateral'), '#/collaterals'),
-    ]),
+    pageHeader(L('استيراد الضمانات', 'Import collateral'), L('حمّل ملف CSV أو Excel ‏(xlsx) حتى 10 ميجابايت و10,000 صف.', 'Upload a CSV or Excel (.xlsx) file of up to 10 MB and 10,000 rows.'), [], [L('كل الضمانات', 'All collateral'), '#/collaterals']),
     card(L('الملف', 'File'), h('div', { class: 'stack' },
       field(L('ملف الضمانات', 'Collateral file'), input, L(
         'الأعمدة المطلوبة: external_ref وproperty_type وis_synthetic. يقرأ النظام أول ورقة في ملف Excel.',

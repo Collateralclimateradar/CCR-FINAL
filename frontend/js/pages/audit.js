@@ -61,7 +61,7 @@ export function auditPage(ctx) {
       { label: L('المستخدم', 'User'), cell: (event) => event.actor_name || '—' },
       { label: L('الإجراء', 'Action'), cell: (event) => actionLabel(event.action) },
       { label: L('السجل', 'Record'), cell: (event) => entityLabel(event.entity_type) },
-      { label: L('التفاصيل', 'Details'), cell: (event) => button(L('عرض التفاصيل', 'View details'), () => openDetails(event)) },
+      { label: L('التفاصيل', 'Details'), actions: true, cell: (event) => button(L('عرض التفاصيل', 'View details'), () => openDetails(event)) },
     ], items, L('سجل التدقيق', 'Audit log')),
     pager({ offset: filters.offset, limit: LIMIT, total, onChange: (offset) => { filters.offset = offset; refresh(); } }),
   ] : emptyState(L('لا توجد أحداث', 'No events'), L('غيّر عوامل التصفية لعرض أحداث أخرى.', 'Change the filters to see other events.'))));

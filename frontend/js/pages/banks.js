@@ -66,12 +66,12 @@ export function banksPage() {
     { label: L('المستخدمون النشطون', 'Active users'), num: true, cell: (bank) => num(bank.active_user_count) },
     { label: L('أُضيف', 'Added'), cell: (bank) => day(bank.created_at) },
     {
-      label: L('إجراءات', 'Actions'),
+      label: L('إجراءات', 'Actions'), actions: true,
       cell: (bank) => (bank.is_internal ? '—' : h('div', { class: 'toolbar' },
         button(L('إضافة مدير', 'Add administrator'), () => addAdmin(bank)),
         button(bank.is_active ? L('إيقاف', 'Suspend') : L('إعادة التفعيل', 'Reactivate'), () => setActive(bank)))),
     },
-  ], banks, L('البنوك', 'Banks')));
+  ], banks, L('البنوك', 'Banks'), { wide: true }));
 
   return page(
     pageHeader(L('البنوك', 'Banks'), L('المؤسسات التي تستخدم CCR. لا تتيح هذه الصفحة الاطلاع على محافظها.', 'Institutions that use CCR. This page gives no access to their portfolios.'), [
