@@ -164,21 +164,34 @@ step('an analyst imports collateral and sees every problem first', async () => {
   ]);
   assert.equal(template.suggestedFilename(), 'ccr-collateral-template.csv');
 
-  const header = 'external_ref,property_type,country_code,region,city,latitude,longitude,is_synthetic';
+  // A bank's own file: a title, other column names, and a column that must not be imported.
+  const header = 'Falcon Bank portfolio\nرقم العقار,نوع العقار,Country,الإمارة,Town or area,خط العرض,خط الطول,Owner name';
   const places = [['Dubai', 25.2, 55.27], ['Abu Dhabi', 24.45, 54.38], ['Ras Al Khaimah', 25.79, 55.94]];
   const rows = Array.from({ length: 24 }, (_, index) => {
     const [city, latitude, longitude] = places[index % 3];
-    return `COL-${String(index + 1).padStart(3, '0')},${['villa', 'apartment', 'office'][index % 3]},AE,${city},${city},${(latitude + index / 500).toFixed(6)},${(longitude + index / 700).toFixed(6)},true`;
+    return `COL-${String(index + 1).padStart(3, '0')},${[index ? 'villa' : 'قصر', 'شقة', 'office'][index % 3]},UAE,${city},${city},${(latitude + index / 500).toFixed(6)},${(longitude + index / 700).toFixed(6)},Private Person`;
   });
-  rows.push('COL-025,villa,AE,Dubai,Dubai,,,true');
-  rows.push('COL-026,villa,AE,Dubai,Dubai,55.27,25.2,true');
+  rows.push('COL-025,villa,UAE,Dubai,Dubai,,,Private Person');
+  rows.push('COL-026,villa,UAE,Dubai,Dubai,55.27,25.2,Private Person');
   rows.push('COL-027,villa,AE,Dubai,Dubai,abc,55.2,true');
   await page.setInputFiles('#ccr-import-file', {
     name: 'portfolio.csv', mimeType: 'text/csv', buffer: Buffer.from([header, ...rows].join('\n')),
   });
-  await page.getByRole('button', { name: 'Check file' }).click();
+  // The model was not certain about one column, and nobody said whether the data is real.
+  const place = page.getByLabel('What does the column “Town or area” hold?');
+  assert.equal(await place.inputValue(), 'city');
+  assert.equal(await page.getByRole('button', { name: /^Import \d+ rows/ }).count(), 0);
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await page.getByText('Say whether the data is real or for a demo.').waitFor();
+  await page.getByLabel('Is the data in this file real or for a demo?').selectOption('demo');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/import-questions.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
   await page.getByText('26 of 27 rows are ready').waitFor();
   await page.getByText('Nothing is saved yet').waitFor();
+  await page.getByText('Review the columns (7 of 8 will be imported)').click();
+  assert.equal(await page.getByLabel('Property type “قصر”').inputValue(), 'villa');
+  assert.equal(await page.getByLabel('Content of the column “Owner name”').inputValue(), '');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/import-review.png`, fullPage: true });
   await page.getByRole('button', { name: 'Import 26 rows' }).click();
   await page.getByText('Imported 26 of 27 rows').waitFor();
 });

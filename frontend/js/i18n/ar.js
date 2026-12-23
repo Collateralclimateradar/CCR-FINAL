@@ -106,6 +106,7 @@ export default {
   'error.badRequest': 'لم يتم قبول الطلب.',
   'error.rateLimited': 'محاولات كثيرة. انتظر 15 دقيقة ثم أعد المحاولة.',
   'audit.action.collateral.imported': 'استيراد ضمانات',
+  'audit.action.collateral.import_columns_ai_matched': 'مطابقة أعمدة ملف بالذكاء الاصطناعي',
   'audit.action.loan.created': 'إنشاء قرض',
   'audit.action.loan.updated': 'تحديث قرض',
   'audit.action.loan_collateral.allocation_created': 'ربط ضمان بقرض',

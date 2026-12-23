@@ -105,6 +105,7 @@ export default {
   'error.badRequest': 'The request was not accepted.',
   'error.rateLimited': 'Too many attempts. Wait 15 minutes, then try again.',
   'audit.action.collateral.imported': 'Collateral imported',
+  'audit.action.collateral.import_columns_ai_matched': 'File columns matched with AI',
   'audit.action.loan.created': 'Loan created',
   'audit.action.loan.updated': 'Loan updated',
   'audit.action.loan_collateral.allocation_created': 'Collateral linked to loan',
