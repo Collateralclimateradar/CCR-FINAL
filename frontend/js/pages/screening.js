@@ -77,7 +77,7 @@ export function screeningPage(ctx) {
       mine ? runnerMessage(runner) : null,
       active && !driving && !(mine && runner.state === 'stopped')
         ? notice(L('هذا الفحص غير مكتمل. تابعه لإنهاء بقية الضمانات.', 'This screening is not finished. Continue it to screen the remaining collateral.'), 'warning') : null,
-      ctx.can.screen ? h('div', { class: 'toolbar' },
+      ctx.can.edit ? h('div', { class: 'toolbar' },
         active && !driving ? button(L('متابعة الفحص', 'Continue screening'), () => { continueRun(ctx.orgId, shown.id); }, { variant: 'primary' }) : null,
         active ? button(L('إلغاء الفحص', 'Cancel screening'), () => confirmDialog({
           title: L('إلغاء الفحص؟', 'Cancel this screening?'),
@@ -117,7 +117,7 @@ export function screeningPage(ctx) {
       return emptyState(
         L('لم تُفحص المحفظة بعد', 'The portfolio has not been screened yet'),
         L('يبحث الفحص عن كل ضمان نشط بلا نتيجة كاملة وحديثة، ويسجل سبب أي ضمان لم يُفحص.', 'Screening covers every active collateral without a complete, current result, and records the reason for any it could not screen.'),
-        ctx.can.screen ? h('div', { class: 'toolbar' }, ...startButtons()) : null,
+        ctx.can.edit ? h('div', { class: 'toolbar' }, ...startButtons()) : null,
       );
     }
     drawLive();

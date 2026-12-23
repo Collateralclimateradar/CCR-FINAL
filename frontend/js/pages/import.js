@@ -9,7 +9,7 @@ import {
   pageHeader, region, saveFile, table,
 } from '../ui/components.js';
 import {
-  L, PROPERTY_TYPES, importFieldLabel, importIssueLabel, num, propertyLabel,
+  L, PROPERTY_TYPES, demoOnlyNote, importFieldLabel, importIssueLabel, num, propertyLabel,
 } from '../ui/text.js';
 
 const TEMPLATE_COLUMNS = [
@@ -94,7 +94,7 @@ export function importPage(ctx) {
           `Imported ${num(report.imported_rows)} of ${num(report.total_rows)} rows. Skipped ${num(report.skipped_rows)}.`,
         ), report.skipped_rows ? 'warning' : 'success'),
         h('div', { class: 'toolbar' },
-          report.imported_rows && ctx.can.screen ? busyButton(L('بدء الفحص المناخي', 'Start climate screening'), async () => {
+          report.imported_rows && ctx.can.edit ? busyButton(L('بدء الفحص المناخي', 'Start climate screening'), async () => {
             const run = await screeningApi.start(ctx.orgId, 'needing');
             continueRun(ctx.orgId, run.id);
             navigate('screening');
@@ -194,7 +194,7 @@ export function importPage(ctx) {
     ])]);
     const kind = missing.includes('is_synthetic') ? select([
       ['', L('اختر', 'Choose')],
-      ['real', L('بيانات حقيقية', 'Real data')],
+      ...(ctx.can.platform ? [] : [['real', L('بيانات حقيقية', 'Real data')]]),
       ['demo', L('بيانات تجريبية', 'Demo data')],
     ]) : null;
 
@@ -267,6 +267,7 @@ export function importPage(ctx) {
 
   return page(
     pageHeader(L('استيراد الضمانات', 'Import collateral'), L('ارفع ملف البنك كما هو: Excel ‏(xlsx) أو CSV، حتى 10 ميجابايت و10,000 صف.', 'Upload the bank’s file as it is: Excel (.xlsx) or CSV, up to 10 MB and 10,000 rows.'), [], [L('كل الضمانات', 'All collateral'), '#/collaterals']),
+    ctx.can.platform ? notice(demoOnlyNote()) : null,
     card(L('الملف', 'File'), h('div', { class: 'stack' },
       field(L('ملف الضمانات', 'Collateral file'), input, L(
         'يتعرف النظام على ورقة الضمانات وأعمدتها العربية والإنجليزية. يرسل إلى Climate Guard AI أسماء الأعمدة وأنواع العقارات فقط، ولا يرسل بيانات الملاك أو المراجع أو المواقع.',

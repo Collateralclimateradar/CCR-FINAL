@@ -99,6 +99,24 @@ def require_roles(*allowed: UserRole):
     return checker
 
 
+# Platform administrators use the bank tools in their own organization, to try
+# them. Every route that writes must also call require_demo_data.
+EDITOR_ROLES = (UserRole.ADMIN, UserRole.ANALYST, UserRole.PLATFORM_ADMIN)
+
+
+def require_demo_data(user: User, *is_synthetic: bool | None) -> None:
+    """Keep platform administrators away from real records."""
+
+    if user.role == UserRole.PLATFORM_ADMIN.value and not all(is_synthetic):
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Platform administrators can work with synthetic demo "
+                "data only."
+            ),
+        )
+
+
 def require_platform_admin(
     user: User = Depends(get_current_user),
 ) -> User:

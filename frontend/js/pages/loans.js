@@ -34,7 +34,7 @@ function openLoanForm({ ctx, loan = null, onSaved }) {
       loan ? null : { name: 'origination_date', label: L('تاريخ المنح', 'Origination date'), type: 'date', required: true },
       { name: 'maturity_date', label: L('تاريخ الاستحقاق', 'Maturity date'), type: 'date', value: loan?.maturity_date },
       { name: 'status', label: L('الحالة', 'Status'), type: 'select', options: statuses, value: loan?.status || 'active' },
-      loan ? null : { name: 'is_synthetic', type: 'checkbox', label: L('سجل اصطناعي للعرض التجريبي', 'Synthetic record for demonstration'), value: true, hint: L('لا يمكن ربط قرض اصطناعي بضمان حقيقي.', 'A synthetic loan cannot be linked to real collateral.') },
+      loan ? null : { name: 'is_synthetic', type: 'checkbox', label: L('سجل اصطناعي للعرض التجريبي', 'Synthetic record for demonstration'), value: true, disabled: ctx.can.platform, hint: L('لا يمكن ربط قرض اصطناعي بضمان حقيقي.', 'A synthetic loan cannot be linked to real collateral.') },
     ].filter(Boolean),
     onSubmit: async (values) => {
       const saved = loan

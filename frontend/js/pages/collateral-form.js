@@ -3,7 +3,7 @@
 import { collateralApi } from '../api/endpoints.js';
 import { FormError, formDialog } from '../ui/dialog.js';
 import { notify } from '../ui/components.js';
-import { EMIRATES, L, PROPERTY_TYPES } from '../ui/text.js';
+import { EMIRATES, L, PROPERTY_TYPES, demoOnlyNote } from '../ui/text.js';
 
 const inUae = (latitude, longitude) =>
   latitude >= 22.4 && latitude <= 26.6 && longitude >= 50.9 && longitude <= 56.7;
@@ -19,14 +19,11 @@ function coordinateWarning({ country_code: country, latitude, longitude }) {
 }
 
 export function openCollateralForm({ ctx, item = null, onSaved }) {
-  const platformAdmin = ctx.role === 'platform_admin';
   let acceptedWarning = null;
 
   formDialog({
     title: item ? L('تعديل الضمان', 'Edit collateral') : L('إضافة ضمان', 'Add collateral'),
-    intro: platformAdmin
-      ? L('يمكن لمسؤول المنصة إنشاء سجلات اصطناعية فقط.', 'Platform administrators can create synthetic records only.')
-      : null,
+    intro: ctx.can.platform ? demoOnlyNote() : null,
     submitLabel: item ? L('حفظ التغييرات', 'Save changes') : L('إضافة ضمان', 'Add collateral'),
     fields: [
       { name: 'external_ref', label: L('مرجع الضمان', 'Collateral reference'), required: true, maxlength: 100, value: item?.external_ref },
@@ -43,7 +40,7 @@ export function openCollateralForm({ ctx, item = null, onSaved }) {
       { name: 'description', label: L('الوصف', 'Description'), type: 'textarea', maxlength: 5000, value: item?.description },
       {
         name: 'is_synthetic', type: 'checkbox', label: L('سجل اصطناعي للعرض التجريبي', 'Synthetic record for demonstration'),
-        value: item ? item.is_synthetic : true, disabled: platformAdmin,
+        value: item ? item.is_synthetic : true, disabled: ctx.can.platform,
         hint: L('لا تدخل بيانات عملاء حقيقية في بيئة العرض.', 'Do not enter real customer data in a demo environment.'),
       },
     ],

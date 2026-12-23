@@ -9,10 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ccr.api.auth_deps import require_roles
+from ccr.api.auth_deps import EDITOR_ROLES, require_demo_data, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
-from ccr.models import Loan, LoanCollateral, Organization, User, UserRole
+from ccr.models import Loan, LoanCollateral, Organization, User
 from ccr.schemas.loan_collateral import (
     LoanCollateralCreate,
     LoanCollateralRead,
@@ -33,7 +33,6 @@ router = APIRouter(
     tags=["loan-collateral-allocations"],
 )
 
-EDITOR_ROLES = (UserRole.ADMIN, UserRole.ANALYST)
 
 
 def _get_loan_or_404(
@@ -139,6 +138,13 @@ def create_loan_collateral_allocation_endpoint(
 ):
     """Allocate part of a loan's outstanding balance to collateral."""
 
+    loan = _get_loan_or_404(
+        db,
+        organization_id=org.id,
+        loan_id=loan_id,
+    )
+    require_demo_data(user, loan.is_synthetic)
+
     try:
         allocation = create_loan_collateral_allocation(
             db,
@@ -177,11 +183,12 @@ def update_loan_collateral_allocation_endpoint(
 ):
     """Update an existing allocation belonging to the requested loan."""
 
-    _get_loan_or_404(
+    loan = _get_loan_or_404(
         db,
         organization_id=org.id,
         loan_id=loan_id,
     )
+    require_demo_data(user, loan.is_synthetic)
 
     allocation_statement = select(LoanCollateral).where(
         LoanCollateral.id == allocation_id,
@@ -235,11 +242,12 @@ def delete_loan_collateral_allocation_endpoint(
 ):
     """Delete an allocation while preserving its audit event."""
 
-    _get_loan_or_404(
+    loan = _get_loan_or_404(
         db,
         organization_id=org.id,
         loan_id=loan_id,
     )
+    require_demo_data(user, loan.is_synthetic)
 
     allocation_statement = select(LoanCollateral).where(
         LoanCollateral.id == allocation_id,

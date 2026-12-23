@@ -4,10 +4,10 @@ import { collateralApi } from '../api/endpoints.js';
 import { h } from '../core/dom.js';
 import { navigate } from '../core/router.js';
 import {
-  badge, button, card, debounce, emptyState, linkButton, loadInto, page,
+  badge, button, card, debounce, emptyState, linkButton, loadInto, notice, page,
   pageHeader, pager, region, syntheticBadge, table,
 } from '../ui/components.js';
-import { L, place, placeQuery, propertyLabel, text } from '../ui/text.js';
+import { L, demoOnlyNote, place, placeQuery, propertyLabel, text } from '../ui/text.js';
 import { openCollateralForm } from './collateral-form.js';
 
 const LIMIT = 50;
@@ -68,10 +68,10 @@ export function collateralsPage(ctx) {
   return page(
     pageHeader(L('الضمانات العقارية', 'Real estate collateral'), L('سجل العقارات الضامنة لقروض مؤسستك.', 'The properties that secure your institution’s loans.'), [
       ctx.can.edit ? linkButton(L('استيراد ملف', 'Import file'), '#/collaterals/import') : null,
-      ctx.can.create ? button(L('إضافة ضمان', 'Add collateral'), () =>
+      ctx.can.edit ? button(L('إضافة ضمان', 'Add collateral'), () =>
         openCollateralForm({ ctx, onSaved: (saved) => navigate(`collaterals/${saved.id}`) }), { variant: 'primary' }) : null,
     ]),
-    ctx.can.platform ? h('div', { class: 'notice' }, L('استيراد ملف متاح لحسابات البنوك فقط. أضف بنكًا، ثم ادخل بحساب مديره. ', 'Importing a file is for bank accounts only. Add a bank, then sign in as its administrator. '), h('a', { href: '#/banks' }, L('فتح البنوك', 'Open banks'))) : null,
+    ctx.can.platform ? notice(demoOnlyNote()) : null,
     card(L('سجل الضمانات', 'Collateral register'), [
       h('div', { class: 'toolbar filters no-print' }, search,
         h('label', { class: 'checkbox' }, archived, h('span', {}, L('إظهار المؤرشف', 'Show archived')))),

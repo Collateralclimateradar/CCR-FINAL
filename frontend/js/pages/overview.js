@@ -44,8 +44,8 @@ export function overviewPage(ctx) {
     if (!total) {
       return card(t('overview.empty.title'), emptyState(
         L('ابدأ بإضافة الضمانات', 'Start by adding collateral'),
-        ctx.can.create ? L('أضف سجلًا أو استورد ملفًا، ثم شغّل الفحص المناخي.', 'Add a record or import a file, then run climate screening.') : t('overview.empty.text'),
-        ctx.can.create ? linkButton(L('الانتقال إلى الضمانات', 'Go to collateral'), '#/collaterals', 'primary') : null,
+        ctx.can.edit ? L('أضف سجلًا أو استورد ملفًا، ثم شغّل الفحص المناخي.', 'Add a record or import a file, then run climate screening.') : t('overview.empty.text'),
+        ctx.can.edit ? linkButton(L('الانتقال إلى الضمانات', 'Go to collateral'), '#/collaterals', 'primary') : null,
       ));
     }
 

@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from ccr.api.auth_deps import require_roles
+from ccr.api.auth_deps import EDITOR_ROLES, require_demo_data, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import Loan, Organization, User, UserRole
@@ -38,7 +38,6 @@ router = APIRouter(
     tags=["loans"],
 )
 
-EDITOR_ROLES = (UserRole.ADMIN, UserRole.ANALYST)
 
 
 def _serialize(loan: Loan, allocated: LoanAllocationSummary) -> dict:
@@ -99,6 +98,8 @@ def create_loan_endpoint(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(*EDITOR_ROLES)),
 ):
+    require_demo_data(user, payload.is_synthetic)
+
     try:
         loan = create_loan(
             db,
@@ -135,6 +136,11 @@ def update_loan_endpoint(
     user: User = Depends(require_roles(*EDITOR_ROLES)),
 ):
     try:
+        # Whether a loan is synthetic never changes.
+        require_demo_data(
+            user,
+            get_loan(db, organization_id=org.id, loan_id=loan_id).is_synthetic,
+        )
         loan = update_loan(
             db,
             organization_id=org.id,

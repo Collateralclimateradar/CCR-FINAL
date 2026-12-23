@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from ccr.ai.dependencies import get_optional_ai_provider
 from ccr.ai.providers.base import AIProvider
-from ccr.api.auth_deps import get_current_user, require_roles
+from ccr.api.auth_deps import EDITOR_ROLES, require_demo_data, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import (
@@ -66,26 +66,6 @@ router = APIRouter(
     prefix="/organizations/{organization_id}/collaterals",
     tags=["collaterals"],
 )
-
-EDITOR_ROLES = (UserRole.ADMIN, UserRole.ANALYST)
-
-
-def require_collateral_create_access(
-    user: User = Depends(get_current_user),
-) -> User:
-    """Allow bank editors and platform admins to create synthetic demo records."""
-    allowed = {
-        UserRole.ADMIN.value,
-        UserRole.ANALYST.value,
-        UserRole.PLATFORM_ADMIN.value,
-    }
-    if user.role not in allowed:
-        raise HTTPException(
-            status_code=403,
-            detail="Not allowed to create collateral.",
-        )
-    return user
-
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
@@ -288,6 +268,10 @@ async def execute_collateral_csv_import(
                 for column in mapping.columns
             }
 
+        require_demo_data(
+            user,
+            *(r["is_synthetic"] for r in validation_result.valid_records),
+        )
         report = execute_collateral_import(
             db=db,
             organization_id=org.id,
@@ -374,18 +358,11 @@ def create_collateral(
         get_authorized_organization_or_404
     ),
     db: Session = Depends(get_db),
-    user: User = Depends(require_collateral_create_access),
+    user: User = Depends(require_roles(*EDITOR_ROLES)),
 ):
     """Create a collateral and audit it in the same transaction."""
 
-    if (
-        user.role == UserRole.PLATFORM_ADMIN.value
-        and payload.is_synthetic is not True
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="Platform administrators may create synthetic demo collateral only.",
-        )
+    require_demo_data(user, payload.is_synthetic)
 
     collateral = Collateral(
         organization_id=org.id,
@@ -534,6 +511,11 @@ def update_collateral(
         collateral_id,
         lock=True,
     )
+    require_demo_data(
+        user,
+        collateral.is_synthetic,
+        payload.is_synthetic is not False,
+    )
 
     try:
         ensure_not_stale(collateral, payload.expected_updated_at)
@@ -653,7 +635,7 @@ def archive_collateral(
     ),
     db: Session = Depends(get_db),
     user: User = Depends(
-        require_roles(UserRole.ADMIN)
+        require_roles(UserRole.ADMIN, UserRole.PLATFORM_ADMIN)
     ),
 ):
     """Archive and audit without permanently deleting financial records."""
@@ -664,6 +646,7 @@ def archive_collateral(
         collateral_id,
         lock=True,
     )
+    require_demo_data(user, collateral.is_synthetic)
 
     if _is_linked_to_loan(db, collateral):
         raise HTTPException(
@@ -726,7 +709,7 @@ def restore_collateral(
     ),
     db: Session = Depends(get_db),
     user: User = Depends(
-        require_roles(UserRole.ADMIN)
+        require_roles(UserRole.ADMIN, UserRole.PLATFORM_ADMIN)
     ),
 ):
     """Restore an archived collateral and audit the restoration."""
@@ -738,6 +721,7 @@ def restore_collateral(
         include_archived=True,
         lock=True,
     )
+    require_demo_data(user, collateral.is_synthetic)
 
     if not collateral.is_archived:
         raise HTTPException(
@@ -807,6 +791,7 @@ def create_valuation(
         org.id,
         collateral_id,
     )
+    require_demo_data(user, collateral.is_synthetic, payload.is_synthetic)
 
     valuation = Valuation(
         collateral_id=collateral.id,

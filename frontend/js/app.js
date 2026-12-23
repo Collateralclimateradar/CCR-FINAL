@@ -41,14 +41,13 @@ if (!root) {
 // This only decides what to show. The API enforces every permission.
 
 function permissions(role) {
-  const edit = role === 'admin' || role === 'analyst';
+  const admin = role === 'admin';
+  // Platform administrators try the bank tools with demo data only.
   const platform = role === 'platform_admin';
   return {
-    edit,
-    create: edit || platform,
-    screen: edit || platform,
-    analyze: edit,
-    admin: role === 'admin',
+    edit: admin || platform || role === 'analyst',
+    archive: admin || platform,
+    admin,
     audit: !platform,
     platform,
   };

@@ -9,6 +9,12 @@ export const isArabic = () => getLanguage() === 'ar';
 /** Pick the wording for the current language. */
 export const L = (ar, en) => (isArabic() ? ar : en);
 
+/** Shown to platform administrators. The API enforces it. */
+export const demoOnlyNote = () => L(
+  'هذه مساحة تجربة خاصة بمسؤول المنصة. استخدم بيانات تجريبية فقط، ولا ترفع بيانات عملاء حقيقية.',
+  'This is the platform administrator’s own trial space. Use demo data only, never real customer data.',
+);
+
 const lookup = (prefix, value, table = {}) => {
   if (value === null || value === undefined || value === '') return '—';
   if (table[value]) return L(...table[value]);
