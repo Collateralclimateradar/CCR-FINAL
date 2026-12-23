@@ -95,7 +95,7 @@ export function collateralDetailPage(ctx) {
             return url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, L('صفحة المصدر', 'Source page')) : '—';
           },
         },
-        ...(ctx.can.analyze ? [{
+        ...(ctx.can.edit ? [{
           label: L('تحليل', 'Analysis'), actions: true,
           cell: (item) => button(L('شرح بالذكاء الاصطناعي', 'Explain with AI'), () => analyze(item.screening_id)),
         }] : []),
@@ -117,7 +117,7 @@ export function collateralDetailPage(ctx) {
         { name: 'currency', label: L('العملة', 'Currency'), value: 'AED', pattern: '[A-Za-z]{3}', maxlength: 3, required: true, ltr: true },
         { name: 'valuation_date', label: L('تاريخ التقييم', 'Valuation date'), type: 'date', required: true },
         { name: 'source', label: L('المُقيِّم أو المصدر', 'Valuer or source'), maxlength: 100 },
-        { name: 'is_synthetic', type: 'checkbox', label: L('سجل اصطناعي للعرض التجريبي', 'Synthetic record for demonstration'), value: true },
+        { name: 'is_synthetic', type: 'checkbox', label: L('سجل اصطناعي للعرض التجريبي', 'Synthetic record for demonstration'), value: true, disabled: ctx.can.platform },
       ],
       onSubmit: async (values) => {
         await collateralApi.addValuation(ctx.orgId, collateralId, { ...values, currency: values.currency.toUpperCase() });
@@ -149,7 +149,7 @@ export function collateralDetailPage(ctx) {
     return [
       pageHeader(item.external_ref, [propertyLabel(item.property_type), place(item)].filter(Boolean).join(L('، ', ', ')), [
         canEdit ? button(L('تعديل', 'Edit'), () => openCollateralForm({ ctx, item, onSaved: reload })) : null,
-        canEdit ? button(L('أرشفة', 'Archive'), () => confirmDialog({
+        ctx.can.archive && !item.is_archived ? button(L('أرشفة', 'Archive'), () => confirmDialog({
           title: L('أرشفة الضمان؟', 'Archive this collateral?'),
           message: L('سيختفي من التقارير والفحص، ويبقى سجله وتاريخه محفوظين. يمكن للمدير استعادته.', 'It leaves reports and screening. Its record and history are kept, and an administrator can restore it.'),
           confirmLabel: L('أرشفة', 'Archive'), danger: true,
@@ -159,12 +159,12 @@ export function collateralDetailPage(ctx) {
             reload();
           },
         })) : null,
-        ctx.can.admin && item.is_archived ? busyButton(L('استعادة', 'Restore'), async () => {
+        ctx.can.archive && item.is_archived ? busyButton(L('استعادة', 'Restore'), async () => {
           await collateralApi.restore(ctx.orgId, collateralId);
           notify(L('تمت استعادة الضمان.', 'Collateral restored.'), 'success');
           reload();
         }, { variant: 'primary' }) : null,
-        !item.is_archived && ctx.can.screen ? busyButton(L('تشغيل الفحص المناخي', 'Run climate screening'), () => screen(reload), {
+        !item.is_archived && ctx.can.edit ? busyButton(L('تشغيل الفحص المناخي', 'Run climate screening'), () => screen(reload), {
           variant: 'primary', disabled: item.latitude === null,
         }) : null,
       ], [L('كل الضمانات', 'All collateral'), '#/collaterals']),

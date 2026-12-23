@@ -123,9 +123,6 @@ step('a platform administrator onboards a bank', async () => {
   assert.equal(await page.locator('[data-route=audit]').count(), 0);
   assert.equal(await page.locator('[data-route=users]').count(), 0);
 
-  await go('collaterals', 'Real estate collateral');
-  await page.getByText('Importing a file is for bank accounts only').waitFor();
-
   await go('banks', 'Banks');
   for (const [key, name] of [['admin', 'Falcon Bank'], ['other', 'Dhow Bank']]) {
     await page.getByRole('button', { name: 'Add bank' }).click();
@@ -134,6 +131,44 @@ step('a platform administrator onboards a bank', async () => {
     accounts[key] = await activate(`${key}@ccr-e2e.com`);
   }
   await page.getByRole('cell', { name: 'Falcon Bank' }).waitFor();
+});
+
+step('a platform administrator tries the bank tools with demo data only', async () => {
+  await go('collaterals', 'Real estate collateral');
+  await page.getByText('Use demo data only').waitFor();
+  await page.getByRole('link', { name: 'Import file' }).click();
+  await page.setInputFiles('#ccr-import-file', {
+    name: 'trial.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('external_ref,property_type,country_code,region,city,latitude,longitude\nTRY-1,villa,AE,Dubai,Dubai,25.2,55.27\n'),
+  });
+  const kind = page.getByLabel('Is the data in this file real or for a demo?');
+  await kind.waitFor();
+  assert.deepEqual(await kind.locator('option').allTextContents(), ['Choose', 'Demo data']);
+  await kind.selectOption('demo');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/platform-import.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Confirm and continue' }).click();
+  await page.getByRole('button', { name: 'Import 1 rows' }).click();
+  await page.getByText('Imported 1 of 1 rows').waitFor();
+  await page.getByRole('button', { name: 'Start climate screening' }).click();
+  await page.getByText('Screened: 1, Failed: 0').waitFor();
+
+  await go('collaterals', 'Real estate collateral');
+  await page.getByRole('link', { name: 'TRY-1' }).click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  assert.equal(await dialog().locator('[name=is_synthetic]').isDisabled(), true);
+  await fillDialog({ city: 'Deira' });
+  await submitDialog();
+  await page.getByText('Deira').first().waitFor();
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await dialog().getByRole('button', { name: 'Archive' }).click();
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.getByRole('button', { name: 'Archive' }).waitFor();
+
+  await go('loans', 'Loans');
+  await page.getByRole('button', { name: 'Add loan' }).click();
+  await fillDialog({ external_ref: 'TRY-LOAN', original_amount: '1000', outstanding_balance: '900', origination_date: '2025-01-01' });
+  await submitDialog();
+  await page.getByRole('heading', { level: 1, name: 'TRY-LOAN' }).waitFor();
   await signOut();
 });
 

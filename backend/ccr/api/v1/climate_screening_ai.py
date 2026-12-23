@@ -16,10 +16,10 @@ from ccr.ai.services.saved_climate_screening import (
     ClimateScreeningNotFoundError,
     analyze_saved_climate_screening,
 )
-from ccr.api.auth_deps import require_roles
+from ccr.api.auth_deps import EDITOR_ROLES, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
-from ccr.models import Organization, User, UserRole
+from ccr.models import Organization, User
 from ccr.services.audit import record_audit_event
 
 
@@ -59,7 +59,7 @@ async def analyze_climate_screening_with_ai(
     ),
     db: Session = Depends(get_db),
     user: User = Depends(
-        require_roles(UserRole.ADMIN, UserRole.ANALYST)
+        require_roles(*EDITOR_ROLES)
     ),
     provider: AIProvider = Depends(get_ai_provider),
     language: AnalysisLanguage = Query("en"),

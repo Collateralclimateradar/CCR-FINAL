@@ -85,11 +85,10 @@ def test_invalid_loans_are_rejected(api_env, bank, changes):
     assert response.status_code == 422, response.text
 
 
-@pytest.mark.parametrize("role", ["viewer", "platform_admin"])
-def test_non_editors_cannot_write_loans(api_env, role):
+def test_viewers_cannot_write_loans(api_env):
     org = api_env.bank()
     loan = api_env.loan(org)
-    headers = api_env.headers(org, role)
+    headers = api_env.headers(org, "viewer")
     url = org_url(org, "/loans")
     assert api_env.client.post(url, json=loan_payload(), headers=headers).status_code == 403
     assert (

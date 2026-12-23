@@ -14,6 +14,7 @@ export const serverMessagesAr = {
   'A collateral with this external_ref already exists in this organization.': 'يوجد ضمان بهذا المرجع في المؤسسة.',
   'This collateral secures at least one loan. Release its loan allocations before archiving it.': 'هذا الضمان مرتبط بقرض. أزل تخصيصات القروض قبل أرشفته.',
   'The synthetic flag cannot change while this collateral is linked to a loan.': 'لا يمكن تغيير صفة «اصطناعي» ما دام الضمان مرتبطًا بقرض.',
+  'Platform administrators can work with synthetic demo data only.': 'حساب مسؤول المنصة يعمل بالبيانات التجريبية فقط.',
   'Collateral not found.': 'لم يتم العثور على الضمان.',
   'Loan not found.': 'لم يتم العثور على القرض.',
   'AI analysis is not configured.': 'لم يتم إعداد التحليل الذكي على الخادم.',
