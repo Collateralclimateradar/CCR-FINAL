@@ -4,7 +4,7 @@ import { h } from '../core/dom.js';
 import { t } from '../i18n/index.js';
 import { icon } from './icons.js';
 import {
-  L, HAZARDS, LEVELS, errorMessage, hazardLabel, levelLabel, num,
+  L, HAZARDS, LEVELS, describesArea, errorMessage, hazardLabel, levelLabel, num, resultLabel,
 } from './text.js';
 
 export function button(text, onClick, { variant = 'secondary', ...props } = {}) {
@@ -132,22 +132,31 @@ export function pager({ offset, limit, total, onChange }) {
 export const swatch = (level) =>
   h('span', { class: `swatch seg--${level}`, 'aria-hidden': 'true' });
 
-export const levelText = (level) =>
-  h('span', { class: 'level' }, swatch(level), levelLabel(level));
+export const levelText = (level, label = levelLabel(level)) =>
+  h('span', { class: 'level' }, swatch(level), label);
 
-/** One table column for each hazard, so that levels compare down the page. */
-export const hazardColumns = (hazardsOf) => HAZARDS.map((hazard) => ({
-  label: hazardLabel(hazard),
-  cell: (row) => levelText((hazardsOf(row) || []).find((item) => item.hazard === hazard)?.level || 'not_screened'),
-}));
+/**
+ * One table column for each hazard, so that levels compare down the page.
+ * The heading says once when the levels in these rows describe the emirate.
+ */
+export const hazardColumns = (hazardsOf, rows) => HAZARDS.map((hazard) => {
+  const resultOf = (row) => (hazardsOf(row) || []).find((item) => item.hazard === hazard);
+  const name = hazardLabel(hazard);
+  return {
+    label: rows.map(resultOf).some((result) => result && describesArea(result))
+      // The space inside the parentheses does not break.
+      ? L(`${name} (مستوى\u00a0الإمارة)`, `${name} (emirate\u00a0level)`) : name,
+    cell: (row) => levelText(resultOf(row)?.level || 'not_screened'),
+  };
+});
 
 /** One entry for every required hazard, even when there is no result. */
 export function hazardList(hazards) {
-  const saved = Object.fromEntries((hazards || []).map((item) => [item.hazard, item.level]));
+  const saved = Object.fromEntries((hazards || []).map((item) => [item.hazard, item]));
   return h('ul', { class: 'hazards' }, ...HAZARDS.map((hazard) =>
     h('li', {},
       h('span', { class: 'hazards__name' }, hazardLabel(hazard)),
-      levelText(saved[hazard] || 'not_screened'),
+      saved[hazard] ? levelText(saved[hazard].level, resultLabel(saved[hazard])) : levelText('not_screened'),
     )));
 }
 

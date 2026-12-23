@@ -88,11 +88,12 @@ export function exposurePage(ctx) {
       rows.replaceChildren(emptyState(L('لا توجد ضمانات مطابقة', 'No matching collateral'), L('غيّر البحث أو العرض.', 'Change the search or view.')));
       return;
     }
+    const shown = found.slice(filters.offset, filters.offset + LIMIT);
     rows.replaceChildren(...[
       table([
         { label: L('الضمان', 'Collateral'), cell: (item) => h('a', { class: 'code', href: `#/collaterals/${item.collateral_id}` }, item.external_reference) },
         { label: L('الموقع', 'Location'), cell: (item) => text(place(item)) },
-        ...hazardColumns((item) => item.hazards),
+        ...hazardColumns((item) => item.hazards, shown),
         { label: L('الفحص', 'Screening'), cell: (item) => h('div', {}, screeningBadge(item), item.last_screened_at ? h('div', { class: 'field__hint' }, dateTime(item.last_screened_at)) : null) },
         { label: L('التعرّض المخصص', 'Allocated exposure'), num: true, cell: (item) => amounts(item.allocated_exposure_by_currency) },
         {
@@ -104,7 +105,7 @@ export function exposurePage(ctx) {
             return status === 'comparable' ? `${num(ratio)}%` : linkageLabel(status);
           },
         },
-      ], found.slice(filters.offset, filters.offset + LIMIT), L('التعرّض حسب الضمان', 'Exposure by collateral'), { wide: true }),
+      ], shown, L('التعرّض حسب الضمان', 'Exposure by collateral'), { wide: true }),
       pager({ offset: filters.offset, limit: LIMIT, total: found.length, onChange: (offset) => { filters.offset = offset; drawRows(); } }),
     ].filter(Boolean));
   }

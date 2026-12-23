@@ -83,6 +83,16 @@ export const hazardLabel = (hazard) => lookup('hazard', hazard);
 export const levelLabel = (level) =>
   level === 'not_screened' ? t('level.notScreened') : lookup('level', level);
 
+/** The source rates a whole emirate, so its level is not the property's own. */
+export const describesArea = ({ level, assessment_scope: scope }) =>
+  scope === 'administrative_area' && level !== 'unknown';
+
+/** The level of a saved result, for display next to one property. */
+export const resultLabel = (result) => {
+  const label = levelLabel(result.level);
+  return describesArea(result) ? L(`${label} على مستوى الإمارة`, `${label} for the emirate`) : label;
+};
+
 export const HAZARDS = ['flood', 'coastal', 'extreme_heat'];
 export const LEVELS = [
   'low', 'moderate', 'high', 'very_high', 'unknown', 'not_screened',

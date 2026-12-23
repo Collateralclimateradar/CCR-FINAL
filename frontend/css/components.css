@@ -132,6 +132,13 @@ a.btn {
   white-space: nowrap;
 }
 
+/* Long headings take a second line instead of making a wide table wider. */
+.table-wrap--wide .table thead th {
+  overflow-wrap: normal;
+  vertical-align: bottom;
+  white-space: normal;
+}
+
 /* Prevent short cells from breaking inside words. */
 .card .table td,
 .card .table .code {
@@ -465,6 +472,8 @@ a.btn {
 
 .hazards {
   display: grid;
+  /* Narrower than the longest level, so that it moves below its hazard. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0;
   padding: 0;
@@ -473,8 +482,9 @@ a.btn {
 
 .hazards li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-4);
+  gap: 0 var(--sp-4);
   white-space: nowrap;
 }
 

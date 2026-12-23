@@ -12,7 +12,7 @@
  *   one, the map says so and shows OpenStreetMap streets.
  */
 
-import { hazardLabel, levelLabel, place, propertyLabel } from '../ui/text.js';
+import { describesArea, hazardLabel, place, propertyLabel, resultLabel } from '../ui/text.js';
 
 const UAE_DEFAULT_CENTER = [24.3, 54.4];
 const UAE_DEFAULT_ZOOM = 6;
@@ -74,7 +74,10 @@ function createPopup(item, language) {
 
   if (item.hazards?.length) {
     item.hazards.forEach((hazard) =>
-      line('p', `${hazardLabel(hazard.hazard)}: ${levelLabel(hazard.level)}`));
+      line('p', `${hazardLabel(hazard.hazard)}: ${resultLabel(hazard)}`));
+    if (item.hazards.some(describesArea)) {
+      line('p', ar ? 'ليس تقييمًا لهذا العقار.' : 'Not an assessment of this property.');
+    }
   } else {
     line('p', ar ? 'لم يُفحص مناخيًا.' : 'Not screened.');
   }

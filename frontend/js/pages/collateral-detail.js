@@ -101,7 +101,7 @@ export function collateralDetailPage(ctx) {
           return h('div', {}, code(`${item.latitude}, ${item.longitude}`),
             area ? h('div', { class: 'field__hint' }, L(`حسب الإمارة المكتوبة: ${placeName(area)}`, `By the written emirate: ${placeName(area)}`)) : null);
         } },
-        ...hazardColumns((item) => item.results),
+        ...hazardColumns((item) => item.results, items),
         {
           label: L('المرجع', 'Reference'),
           cell: (item) => {
@@ -191,7 +191,7 @@ export function collateralDetailPage(ctx) {
           hazardList(report.hazards),
           sourceFacts(report.hazards),
           facts([[L('تاريخ الفحص', 'Screened'), report.last_screened_at ? dateTime(report.last_screened_at) : L('لم يُفحص', 'Not screened')]]),
-          h('p', { class: 'card__def' }, L('التصنيف على مستوى المنطقة الإدارية، وليس تقييمًا هندسيًا للعقار.', 'Levels describe the administrative area. They are not an engineering assessment of the property.')),
+          h('p', { class: 'card__def' }, L('يصف التصنيف الإمارة كلها، ولا يبيّن أين تتجمع مياه الأمطار محليًا. وقد يكون الخطر على هذا العقار أعلى أو أقل.', 'Levels describe the whole emirate, not where rainwater collects locally. The risk at this property may be higher or lower.')),
         )) : null,
         card(L('الموقع', 'Location'), item.latitude === null
           ? emptyState(L('لا توجد إحداثيات', 'No coordinates'), canEdit ? L('عدّل الضمان لإضافتها.', 'Edit the collateral to add them.') : null)

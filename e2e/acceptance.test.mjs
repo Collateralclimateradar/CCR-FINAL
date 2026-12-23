@@ -413,6 +413,76 @@ step('exposure can be grouped, filtered and downloaded', async () => {
   }
 });
 
+step('a level next to a property says that it describes the emirate', async () => {
+  const view = await open();
+  await signIn(view, accounts.analyst);
+  const levels = view.locator('.hazards li');
+  const openRecord = async (reference) => {
+    await view.goto(`${WEB}/#/collaterals`);
+    await view.fill('input[type=search]', reference);
+    await view.getByRole('link', { name: reference, exact: true }).click();
+    await view.getByRole('heading', { level: 1, name: reference }).waitFor();
+    await levels.first().waitFor();
+  };
+
+  await openRecord('COL-001');
+  assert.deepEqual(await levels.allInnerTexts().then((all) => all.map((text) => text.replace(/\s+/g, ' '))), [
+    'Flooding Moderate for the emirate',
+    'Coastal hazards Low for the emirate',
+    'Extreme heat High for the emirate',
+  ]);
+  await view.getByText('Levels describe the whole emirate, not where rainwater collects locally. The risk at this property may be higher or lower.').waitFor();
+  await view.getByRole('region', { name: 'Screening history' }).getByRole('columnheader', { name: 'Flooding (emirate level)' }).waitFor();
+  const map = view.locator('.ccr-map-canvas');
+  await map.scrollIntoViewIfNeeded();
+  const layer = await map.locator('canvas').boundingBox();
+  await view.mouse.click(layer.x + layer.width / 2, layer.y + layer.height / 2);
+  await map.locator('.ccr-map-popup').getByText('Coastal hazards: Low for the emirate').waitFor();
+  await map.locator('.ccr-map-popup').getByText('Not an assessment of this property.').waitFor();
+
+  // The longest level stays inside its card on the narrowest phone.
+  await openRecord('COL-002');
+  await levels.getByText('Very high for the emirate').waitFor();
+  await view.setViewportSize({ width: 320, height: 640 });
+  assert.ok(await levels.evaluateAll((all) => all.every((item) => {
+    const card = item.closest('.card__body').getBoundingClientRect();
+    return [...item.children].every((child) => {
+      const box = child.getBoundingClientRect();
+      return box.left >= card.left && box.right <= card.right;
+    });
+  })), 'a level leaves its card');
+  await view.setViewportSize({ width: 1440, height: 900 });
+
+  // Without coordinates there is no result, so there is no emirate level.
+  await openRecord('COL-025');
+  assert.equal(await levels.filter({ hasText: 'Not screened' }).count(), 3);
+  assert.equal(await levels.filter({ hasText: 'emirate' }).count(), 0);
+
+  await view.goto(`${WEB}/#/exposure`);
+  const table = view.getByRole('region', { name: 'Exposure by collateral' });
+  for (const hazard of ['Flooding', 'Coastal hazards', 'Extreme heat']) {
+    await table.getByRole('columnheader', { name: `${hazard} (emirate level)`, exact: true }).waitFor();
+  }
+
+  // No source gives these yet: an unknown level, and a level for the point itself.
+  await view.route('**/collateral-climate-exposure/*-*', async (route) => {
+    const response = await route.fetch();
+    const report = await response.json();
+    for (const hazard of report.hazards) {
+      if (hazard.hazard === 'flood') hazard.level = 'unknown';
+      if (hazard.hazard === 'coastal') hazard.assessment_scope = 'point';
+    }
+    await route.fulfill({ response, json: report });
+  });
+  await openRecord('COL-001');
+  assert.deepEqual(await levels.allInnerTexts().then((all) => all.map((text) => text.replace(/\s+/g, ' '))), [
+    'Flooding Unknown',
+    'Coastal hazards Low',
+    'Extreme heat High for the emirate',
+  ]);
+  await view.context().close();
+});
+
 step('a licensed key adds satellite imagery, and streets stay available', async () => {
   const view = await open();
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -549,6 +619,12 @@ step('Arabic shows the emirates in Arabic, and finds them', async () => {
   await view.getByRole('cell', { name: 'أبوظبي' }).first().waitFor();
   await view.fill('input[type=search]', 'رأس الخيمة');
   await view.waitForFunction(() => document.querySelectorAll('tbody tr').length === 8);
+
+  await view.goto(`${WEB}/${accounts.falconRecord}`);
+  await view.getByText('متوسط على مستوى الإمارة').waitFor();
+  await view.getByText('يصف التصنيف الإمارة كلها، ولا يبيّن أين تتجمع مياه الأمطار محليًا. وقد يكون الخطر على هذا العقار أعلى أو أقل.').waitFor();
+  await view.goto(`${WEB}/#/exposure`);
+  await view.getByRole('columnheader', { name: 'الفيضانات (مستوى الإمارة)' }).waitFor();
   await view.context().close();
 });
 
@@ -606,6 +682,17 @@ for (const lang of ['ar', 'en']) {
             .filter((node) => node.scrollWidth > node.clientWidth + 1)
             .map((node) => `${node.getAttribute('aria-label')} (${node.scrollWidth} of ${node.clientWidth})`));
           assert.deepEqual(cut, [], `${path} cuts a table on ${device}`);
+          // A heading may take a second line, but only between words.
+          const broken = await view.evaluate(() => [...document.querySelectorAll('.table thead th')].flatMap((cell) => {
+            const node = cell.firstChild;
+            return [...(node?.textContent ?? '').matchAll(/\S+/g)].filter(({ 0: word, index }) => {
+              const range = document.createRange();
+              range.setStart(node, index);
+              range.setEnd(node, index + word.length);
+              return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1;
+            }).map(([word]) => word);
+          }));
+          assert.deepEqual(broken, [], `${path} breaks a heading inside a word on ${device}`);
           if (SHOTS && ['desktop', 'ipad', 'mobile'].includes(device)) {
             await view.screenshot({ path: `${SHOTS}/${name}-${device}-${lang}-${theme}.png`, fullPage: true });
           }
