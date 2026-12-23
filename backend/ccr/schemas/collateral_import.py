@@ -4,6 +4,24 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ccr.schemas.collateral import PropertyType
+
+MappedField = Literal[
+    "external_ref",
+    "owner_reference",
+    "property_type",
+    "description",
+    "country_code",
+    "region",
+    "city",
+    "latitude",
+    "longitude",
+    "coordinates",
+    "is_synthetic",
+]
+
+AIStatus = Literal["used", "not_needed", "unavailable"]
+
 
 class ImportIssue(BaseModel):
     """A validation issue associated with one CSV row."""
@@ -94,3 +112,59 @@ class CollateralImportReport(BaseModel):
             )
 
         return self
+
+
+class ColumnChoice(BaseModel):
+    """The field that one column of the uploaded file holds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    index: int = Field(ge=0, lt=200)
+    field: MappedField
+
+
+class ImportMapping(BaseModel):
+    """How to read a bank file. A person reviews it before the import."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    header_row: int = Field(ge=1, le=20)
+    columns: list[ColumnChoice] = Field(max_length=20)
+    # Applies to the whole file when it has no such column. Never guessed.
+    is_synthetic: bool | None = None
+    # The file's own type names and CCR's types. None: not worked out yet.
+    property_types: dict[str, PropertyType] | None = Field(
+        default=None, max_length=100
+    )
+
+    @model_validator(mode="after")
+    def each_column_and_field_once(self):
+        fields = [column.field for column in self.columns]
+        indexes = [column.index for column in self.columns]
+        if len(set(fields)) != len(fields) or len(set(indexes)) != len(indexes):
+            raise ValueError("Each column and each field can be used once.")
+        if "coordinates" in fields and {"latitude", "longitude"} & set(fields):
+            raise ValueError(
+                "Use one coordinates column, or latitude and longitude."
+            )
+        return self
+
+
+class ImportColumn(BaseModel):
+    """One column of the file, and what CCR understood it to be."""
+
+    index: int
+    name: str
+    field: MappedField | None
+    matched_by: Literal["name", "ai", "person"] | None
+    needs_review: bool
+
+
+class CollateralImportAnalysis(BaseModel):
+    """What an uploaded file contains. Nothing is saved."""
+
+    mapping: ImportMapping
+    columns: list[ImportColumn]
+    missing: list[str]
+    preview: CollateralImportPreview | None
+    ai: AIStatus
