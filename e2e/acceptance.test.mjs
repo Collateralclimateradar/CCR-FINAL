@@ -379,6 +379,21 @@ step('deactivating a user ends the open session', async () => {
   await analyst.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
   await signIn(page, accounts.admin);
   await page.getByText('Falcon Bank', { exact: true }).waitFor();
+
+  // Only an administrator can bring an archived record back.
+  await go('collaterals', 'Real estate collateral');
+  await page.getByRole('link', { name: 'COL-100' }).click();
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await dialog().getByRole('button', { name: 'Archive' }).click();
+  await page.getByText('This collateral is archived').waitFor();
+  await go('collaterals', 'Real estate collateral');
+  await page.getByRole('link', { name: 'COL-001' }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'COL-100' }).count(), 0);
+  await page.getByLabel('Show archived').check();
+  await page.getByRole('link', { name: 'COL-100' }).click();
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.getByRole('button', { name: 'Archive' }).waitFor();
+
   await go('users', 'Users');
   const row = page.getByRole('row', { name: /analyst@ccr-e2e.com/ });
   await row.getByRole('button', { name: 'Deactivate' }).click();
