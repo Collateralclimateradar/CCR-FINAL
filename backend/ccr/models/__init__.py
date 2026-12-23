@@ -9,6 +9,10 @@ from ccr.models.climate_location_hazard_result import (
     ClimateLocationHazardResult,
 )
 from ccr.models.climate_risk_assessment import ClimateRiskAssessment
+from ccr.models.climate_screening_run import (
+    ClimateScreeningRun,
+    ClimateScreeningRunItem,
+)
 from ccr.models.loan import Loan
 from ccr.models.loan_collateral import LoanCollateral
 from ccr.models.organization import Organization
@@ -20,6 +24,8 @@ __all__ = [
     "ClimateLocationHazardResult",
     "ClimateLocationScreening",
     "ClimateRiskAssessment",
+    "ClimateScreeningRun",
+    "ClimateScreeningRunItem",
     "Collateral",
     "Loan",
     "LoanCollateral",

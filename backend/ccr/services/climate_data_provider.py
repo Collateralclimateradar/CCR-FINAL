@@ -39,6 +39,13 @@ class ClimateDataUnavailableError(ClimateDataProviderError):
     """Raised when a provider has no usable data."""
 
 
+class ClimateDataNotCoveredError(ClimateDataUnavailableError):
+    """Raised when a location is outside the provider's supported area.
+
+    Unlike an outage, trying again cannot succeed.
+    """
+
+
 class ClimateDataValidationError(ClimateDataProviderError):
     """Raised when provider data is invalid."""
 

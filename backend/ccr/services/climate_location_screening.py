@@ -23,6 +23,18 @@ DEFAULT_HAZARDS = (
     ClimateHazard.EXTREME_HEAT,
 )
 
+
+def find_missing_hazards(hazards) -> list[str]:
+    """Return the required hazards that a saved screening does not cover."""
+
+    present = set(hazards)
+    return sorted(
+        hazard.value
+        for hazard in DEFAULT_HAZARDS
+        if hazard.value not in present
+    )
+
+
 # Allows minor coordinate rounding by external providers.
 COORDINATE_TOLERANCE = 0.000001
 

@@ -1,17 +1,12 @@
 """Optimistic concurrency checks for records edited by several users."""
 
-from datetime import datetime, timezone
+from datetime import datetime
+
+from ccr.services.timestamps import as_utc
 
 
 class StaleRecordError(Exception):
     """The record changed after the caller last read it."""
-
-
-def _as_utc(value: datetime) -> datetime:
-    # SQLite drops tzinfo; every timestamp CCR stores is UTC.
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
 
 
 def ensure_not_stale(record, expected_updated_at: datetime | None) -> None:
@@ -21,7 +16,7 @@ def ensure_not_stale(record, expected_updated_at: datetime | None) -> None:
     """
     if expected_updated_at is None:
         return
-    if _as_utc(record.updated_at) != _as_utc(expected_updated_at):
+    if as_utc(record.updated_at) != as_utc(expected_updated_at):
         raise StaleRecordError(
             "This record was changed by someone else. Reload it and try again."
         )

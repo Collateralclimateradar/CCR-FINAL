@@ -18,8 +18,9 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ccr.models import (
@@ -33,9 +34,12 @@ from ccr.models import (
 from ccr.services.climate_credit_linkage import (
     calculate_credit_linkage,
 )
+from ccr.services.climate_location_screening import find_missing_hazards
 from ccr.services.climate_screening_lifecycle import (
     assess_climate_screening_lifecycle,
 )
+
+from ccr.services.timestamps import as_utc
 
 
 ASSESSMENT_NOTICE = (
@@ -113,6 +117,9 @@ class CollateralClimateExposure:
         default_factory=dict
     )
     has_elevated_climate_hazard: bool = False
+    screening_freshness: str = "unknown"
+    screening_age_days: int | None = None
+    missing_hazards: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -125,6 +132,9 @@ class CollateralClimateExposureReport:
     collaterals_needing_screening: int
     allocated_exposure_by_currency: dict[str, Decimal]
     items: tuple[CollateralClimateExposure, ...]
+    # Current screenings that cover, or do not cover, every required hazard.
+    complete_screening_count: int = 0
+    incomplete_screening_count: int = 0
     assessment_notice: str = ASSESSMENT_NOTICE
 
 
@@ -177,6 +187,7 @@ def get_collateral_climate_exposure_report(
     db: Session,
     *,
     organization_id: uuid.UUID,
+    max_age_days: int | None = None,
 ) -> CollateralClimateExposureReport:
     """Build a read-only climate and allocated-loan exposure report.
 
@@ -189,6 +200,9 @@ def get_collateral_climate_exposure_report(
 
     Valuations are queried only for collateral IDs already scoped to the
     requested organization.
+
+    max_age_days is the organization's screening freshness policy. Without it,
+    screenings never expire by age.
 
     No provider calls or database writes are performed.
     """
@@ -219,54 +233,68 @@ def get_collateral_climate_exposure_report(
 
     collateral_ids = [item.id for item in collaterals]
 
-    screening_statement = (
-        select(ClimateLocationScreening)
-        .where(
-            ClimateLocationScreening.organization_id == organization_id,
-            ClimateLocationScreening.collateral_id.in_(collateral_ids),
+    # Rank in the database so that only the newest screening and valuation of
+    # each collateral are loaded, however long the history grows.
+    screening_rank = (
+        select(
+            ClimateLocationScreening.id,
+            func.row_number()
+            .over(
+                partition_by=ClimateLocationScreening.collateral_id,
+                order_by=(
+                    ClimateLocationScreening.screened_at.desc(),
+                    ClimateLocationScreening.id.desc(),
+                ),
+            )
+            .label("position"),
         )
-        .order_by(
-            ClimateLocationScreening.screened_at.desc(),
-            ClimateLocationScreening.id.desc(),
-        )
+        .where(ClimateLocationScreening.organization_id == organization_id)
+        .subquery()
+    )
+    latest_screening_id = select(screening_rank.c.id).where(
+        screening_rank.c.position == 1
     )
 
-    screenings = db.scalars(screening_statement).all()
-
-    latest_screening_by_collateral = {}
-
-    for screening in screenings:
-        latest_screening_by_collateral.setdefault(
-            screening.collateral_id,
-            screening,
+    latest_screening_by_collateral = {
+        screening.collateral_id: screening
+        for screening in db.scalars(
+            select(ClimateLocationScreening).where(
+                ClimateLocationScreening.id.in_(latest_screening_id)
+            )
         )
+    }
 
-    valuation_statement = (
-        select(Valuation)
-        .where(
-            Valuation.collateral_id.in_(collateral_ids),
+    valuation_rank = (
+        select(
+            Valuation.id,
+            func.row_number()
+            .over(
+                partition_by=Valuation.collateral_id,
+                order_by=(
+                    Valuation.valuation_date.desc(),
+                    Valuation.created_at.desc(),
+                    Valuation.id.desc(),
+                ),
+            )
+            .label("position"),
         )
-        .order_by(
-            Valuation.collateral_id.asc(),
-            Valuation.valuation_date.desc(),
-            Valuation.id.desc(),
-        )
+        .join(Collateral, Collateral.id == Valuation.collateral_id)
+        .where(Collateral.organization_id == organization_id)
+        .subquery()
     )
 
-    valuations = db.scalars(valuation_statement).all()
-
-    latest_valuation_by_collateral = {}
-
-    for valuation in valuations:
-        latest_valuation_by_collateral.setdefault(
-            valuation.collateral_id,
-            valuation,
+    latest_valuation_by_collateral = {
+        valuation.collateral_id: valuation
+        for valuation in db.scalars(
+            select(Valuation).where(
+                Valuation.id.in_(
+                    select(valuation_rank.c.id).where(
+                        valuation_rank.c.position == 1
+                    )
+                )
+            )
         )
-
-    latest_screening_ids = [
-        screening.id
-        for screening in latest_screening_by_collateral.values()
-    ]
+    }
 
     hazards_by_collateral: dict[
         uuid.UUID, list[ClimateHazardExposure]
@@ -275,14 +303,14 @@ def get_collateral_climate_exposure_report(
         for collateral_id in collateral_ids
     }
 
-    if latest_screening_ids:
+    if latest_screening_by_collateral:
         hazard_statement = (
             select(ClimateLocationHazardResult)
             .where(
                 ClimateLocationHazardResult.organization_id
                 == organization_id,
                 ClimateLocationHazardResult.screening_id.in_(
-                    latest_screening_ids
+                    latest_screening_id
                 ),
             )
             .order_by(
@@ -303,7 +331,8 @@ def get_collateral_climate_exposure_report(
                 result.screening_id
             )
 
-            if collateral_id is None:
+            # Archived collateral keeps its history but is not reported.
+            if collateral_id not in hazards_by_collateral:
                 continue
 
             hazards_by_collateral[collateral_id].append(
@@ -330,7 +359,6 @@ def get_collateral_climate_exposure_report(
         )
         .where(
             LoanCollateral.organization_id == organization_id,
-            LoanCollateral.collateral_id.in_(collateral_ids),
         )
         .order_by(
             LoanCollateral.collateral_id.asc(),
@@ -349,6 +377,9 @@ def get_collateral_climate_exposure_report(
     }
 
     for allocation, loan in allocation_rows:
+        if allocation.collateral_id not in allocations_by_collateral:
+            continue
+
         allocations_by_collateral[allocation.collateral_id].append(
             LoanExposureAllocation(
                 loan_id=loan.id,
@@ -369,6 +400,8 @@ def get_collateral_climate_exposure_report(
     report_totals_by_currency: dict[str, Decimal] = {}
     screened_count = 0
     needs_screening_count = 0
+    complete_count = 0
+    incomplete_count = 0
 
     for collateral in collaterals:
         latest_screening = latest_screening_by_collateral.get(
@@ -377,7 +410,16 @@ def get_collateral_climate_exposure_report(
 
         lifecycle = assess_climate_screening_lifecycle(
             collateral=collateral,
-            latest_screening=latest_screening,
+            latest_screening=(
+                SimpleNamespace(
+                    latitude=latest_screening.latitude,
+                    longitude=latest_screening.longitude,
+                    screened_at=as_utc(latest_screening.screened_at),
+                )
+                if latest_screening is not None
+                else None
+            ),
+            max_age_days=max_age_days,
         )
 
         if lifecycle.has_screening:
@@ -420,6 +462,15 @@ def get_collateral_climate_exposure_report(
         collateral_hazards = tuple(
             hazards_by_collateral[collateral.id]
         )
+        missing_hazards = tuple(
+            find_missing_hazards(hazard.hazard for hazard in collateral_hazards)
+        )
+
+        if lifecycle.has_screening:
+            if missing_hazards:
+                incomplete_count += 1
+            elif not lifecycle.needs_screening:
+                complete_count += 1
 
         report_items.append(
             CollateralClimateExposure(
@@ -451,6 +502,9 @@ def get_collateral_climate_exposure_report(
                     hazard.is_elevated
                     for hazard in collateral_hazards
                 ),
+                screening_freshness=lifecycle.freshness_status,
+                screening_age_days=lifecycle.screening_age_days,
+                missing_hazards=missing_hazards,
             )
         )
 
@@ -461,4 +515,6 @@ def get_collateral_climate_exposure_report(
         collaterals_needing_screening=needs_screening_count,
         allocated_exposure_by_currency=report_totals_by_currency,
         items=tuple(report_items),
+        complete_screening_count=complete_count,
+        incomplete_screening_count=incomplete_count,
     )

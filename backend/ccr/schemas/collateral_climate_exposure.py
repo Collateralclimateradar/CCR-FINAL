@@ -71,6 +71,9 @@ class CollateralClimateExposureRead(BaseModel):
     location_changed_since_screening: bool
     last_screened_at: datetime | None
     screening_is_synthetic: bool | None
+    screening_freshness: str
+    screening_age_days: int | None
+    missing_hazards: list[str]
 
     hazards: list[ClimateHazardExposureRead]
     loan_allocations: list[LoanExposureAllocationRead]
@@ -89,6 +92,8 @@ class CollateralClimateExposureReportRead(BaseModel):
     collateral_count: int
     screened_collateral_count: int
     collaterals_needing_screening: int
+    complete_screening_count: int
+    incomplete_screening_count: int
     allocated_exposure_by_currency: dict[str, Decimal]
     items: list[CollateralClimateExposureRead]
     assessment_notice: str

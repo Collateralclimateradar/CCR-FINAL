@@ -19,12 +19,16 @@ router = APIRouter(
 )
 
 
+# Ten years. Larger values are input mistakes and overflow the column.
+MAX_AGE_LIMIT_DAYS = 3650
+
+
 class ClimateScreeningPolicyUpdate(BaseModel):
     """Validated organization-specific screening freshness policy."""
 
     model_config = ConfigDict(extra="forbid")
 
-    max_age_days: StrictInt | None = Field(default=None, ge=1)
+    max_age_days: StrictInt | None = Field(default=None, ge=1, le=MAX_AGE_LIMIT_DAYS)
 
 
 class ClimateScreeningPolicyRead(BaseModel):
@@ -32,6 +36,23 @@ class ClimateScreeningPolicyRead(BaseModel):
 
     organization_id: uuid.UUID
     max_age_days: int | None
+
+
+@router.get(
+    "/climate-screening-policy",
+    response_model=ClimateScreeningPolicyRead,
+)
+def read_climate_screening_policy(
+    organization: Organization = Depends(
+        get_authorized_organization_or_404
+    ),
+) -> ClimateScreeningPolicyRead:
+    """Return the authenticated bank's screening age policy."""
+
+    return ClimateScreeningPolicyRead(
+        organization_id=organization.id,
+        max_age_days=organization.climate_screening_max_age_days,
+    )
 
 
 @router.patch(

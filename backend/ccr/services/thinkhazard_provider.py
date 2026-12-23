@@ -9,6 +9,8 @@ This adapter connects:
 It does not calculate property-level risk or financial losses.
 """
 
+from datetime import datetime, timezone
+
 from ccr.services.administrative_division import (
     AdministrativeDivisionNotFoundError,
     AdministrativeDivisionResolutionError,
@@ -16,6 +18,7 @@ from ccr.services.administrative_division import (
     validate_administrative_division,
 )
 from ccr.services.climate_data_provider import (
+    ClimateDataNotCoveredError,
     ClimateDataProvider,
     ClimateDataUnavailableError,
     ClimateDataValidationError,
@@ -51,6 +54,10 @@ class ThinkHazardProvider(ClimateDataProvider):
 
         self._client = client
         self._division_resolver = division_resolver
+
+        # A provider lives for one request. Hazard levels are published per
+        # division, so one response serves every collateral in that division.
+        self._responses: dict[int | str, tuple[list[dict], datetime]] = {}
 
     @property
     def name(self) -> str:
@@ -89,7 +96,7 @@ class ThinkHazardProvider(ClimateDataProvider):
                 longitude=lon,
             )
         except AdministrativeDivisionNotFoundError as exc:
-            raise ClimateDataUnavailableError(
+            raise ClimateDataNotCoveredError(
                 "No supported ThinkHazard administrative division "
                 "was found for this location."
             ) from exc
@@ -107,7 +114,13 @@ class ThinkHazardProvider(ClimateDataProvider):
             ) from exc
 
         try:
-            payload = self._client.get_all_hazards(division.code)
+            if division.code not in self._responses:
+                payload = self._client.get_all_hazards(division.code)
+                self._responses[division.code] = (
+                    payload,
+                    datetime.now(timezone.utc),
+                )
+            payload, retrieved_at = self._responses[division.code]
         except ThinkHazardUnavailableError as exc:
             raise ClimateDataUnavailableError(
                 "ThinkHazard is temporarily unavailable."
@@ -133,6 +146,7 @@ class ThinkHazardProvider(ClimateDataProvider):
                 division_code=division.code,
                 latitude=lat,
                 longitude=lon,
+                retrieved_at=retrieved_at,
                 hazards=hazards,
                 administrative_area=administrative_area,
                 administrative_level=administrative_level,

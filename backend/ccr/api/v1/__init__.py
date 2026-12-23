@@ -17,6 +17,9 @@ from ccr.api.v1.climate_screening_ai import (
 from ccr.api.v1.climate_screening_policy_settings import (
     router as climate_screening_policy_settings_router,
 )
+from ccr.api.v1.climate_screening_runs import (
+    router as climate_screening_runs_router,
+)
 from ccr.api.v1.collateral_climate_exposure import (
     router as collateral_climate_exposure_router,
 )
@@ -40,6 +43,7 @@ api_router.include_router(climate_assessments_router)
 api_router.include_router(climate_location_screening_router)
 api_router.include_router(climate_screening_ai_router)
 api_router.include_router(climate_screening_policy_settings_router)
+api_router.include_router(climate_screening_runs_router)
 api_router.include_router(collaterals_router)
 api_router.include_router(loans_router)
 api_router.include_router(loan_collateral_allocations_router)

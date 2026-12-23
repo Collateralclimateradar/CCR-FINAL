@@ -13,6 +13,9 @@ from ccr.models import Organization, User
 from ccr.schemas.collateral_climate_exposure import (
     CollateralClimateExposureReportRead,
 )
+from ccr.services.climate_screening_policy import (
+    get_climate_screening_max_age_days,
+)
 from ccr.services.collateral_climate_exposure import (
     get_collateral_climate_exposure_report,
 )
@@ -48,4 +51,5 @@ def read_collateral_climate_exposure_report(
     return get_collateral_climate_exposure_report(
         db,
         organization_id=org.id,
+        max_age_days=get_climate_screening_max_age_days(org),
     )
