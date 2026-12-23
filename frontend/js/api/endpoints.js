@@ -60,10 +60,11 @@ export const auditApi = {
     }),
 };
 
-function uploadForm(file, mapping = null) {
+function uploadForm(file, { mapping, sheet } = {}) {
   const form = new FormData();
   form.append('file', file);
   if (mapping) form.append('mapping', JSON.stringify(mapping));
+  if (sheet !== undefined) form.append('sheet', String(sheet));
   return form;
 }
 
@@ -95,14 +96,14 @@ export const collateralApi = {
       `${col(orgId, collateralId)}/climate-location-screenings/${id(screeningId, 'Screening ID')}/ai-analysis`,
       { method: 'POST', query: { language }, timeoutMs: AI_TIMEOUT_MS },
     ),
-  /** Without a mapping, the server works out what the columns hold. */
-  importAnalyze: (orgId, file, mapping) =>
+  /** Without a mapping, the server works out the sheet and the columns. */
+  importAnalyze: (orgId, file, choices) =>
     request(`${org(orgId)}/collaterals/import/analyze`, {
-      method: 'POST', form: uploadForm(file, mapping), timeoutMs: BATCH_TIMEOUT_MS,
+      method: 'POST', form: uploadForm(file, choices), timeoutMs: BATCH_TIMEOUT_MS,
     }),
   importExecute: (orgId, file, mapping) =>
     request(`${org(orgId)}/collaterals/import`, {
-      method: 'POST', form: uploadForm(file, mapping), timeoutMs: BATCH_TIMEOUT_MS,
+      method: 'POST', form: uploadForm(file, { mapping }), timeoutMs: BATCH_TIMEOUT_MS,
     }),
 };
 

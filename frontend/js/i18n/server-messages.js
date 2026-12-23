@@ -42,5 +42,5 @@ export const serverMessagesAr = {
   'The file has more than 200 columns.': 'يحتوي الملف على أكثر من 200 عمود.',
   'File too large. Maximum size is 10 MB.': 'حجم الملف أكبر من 10 ميجابايت.',
   'The uploaded file is empty.': 'الملف فارغ.',
-  'The uploaded file has no data.': 'لا توجد بيانات في أول ورقة من الملف.',
+  'The uploaded file has no data.': 'لا توجد بيانات في هذه الورقة من الملف.',
 };

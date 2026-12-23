@@ -71,6 +71,7 @@ export function collateralsPage(ctx) {
       ctx.can.create ? button(L('إضافة ضمان', 'Add collateral'), () =>
         openCollateralForm({ ctx, onSaved: (saved) => navigate(`collaterals/${saved.id}`) }), { variant: 'primary' }) : null,
     ]),
+    ctx.can.platform ? h('div', { class: 'notice' }, L('استيراد ملف متاح لحسابات البنوك فقط. أضف بنكًا، ثم ادخل بحساب مديره. ', 'Importing a file is for bank accounts only. Add a bank, then sign in as its administrator. '), h('a', { href: '#/banks' }, L('فتح البنوك', 'Open banks'))) : null,
     card(L('سجل الضمانات', 'Collateral register'), [
       h('div', { class: 'toolbar filters no-print' }, search,
         h('label', { class: 'checkbox' }, archived, h('span', {}, L('إظهار المؤرشف', 'Show archived')))),

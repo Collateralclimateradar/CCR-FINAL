@@ -164,6 +164,7 @@ export const importFieldLabel = (name) => lookup('', name, {
   latitude: ['خط العرض', 'Latitude'],
   longitude: ['خط الطول', 'Longitude'],
   coordinates: ['الإحداثيات (العرض ثم الطول)', 'Coordinates (latitude, longitude)'],
+  collateral_kind: ['تصنيف الضمان (عقار أو غيره)', 'Collateral class (real estate or other)'],
   is_synthetic: ['بيانات تجريبية (نعم أو لا)', 'Demo data (yes or no)'],
 });
 
@@ -171,6 +172,7 @@ export const importIssueLabel = (issue) => {
   if (!isArabic()) return issue.message;
   return {
     INVALID_FIELD: 'القيمة غير صالحة أو مفقودة.',
+    NOT_REAL_ESTATE: 'هذا الضمان ليس عقارًا، لذلك لن يُستورد.',
     EXTRA_VALUES: 'يحتوي الصف على قيم أكثر من الأعمدة.',
     DUPLICATE_EXTERNAL_REF: 'المرجع مكرر داخل الملف.',
     EXTERNAL_REF_ALREADY_EXISTS: 'المرجع موجود مسبقًا في سجل المؤسسة.',

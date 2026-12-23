@@ -123,6 +123,9 @@ step('a platform administrator onboards a bank', async () => {
   assert.equal(await page.locator('[data-route=audit]').count(), 0);
   assert.equal(await page.locator('[data-route=users]').count(), 0);
 
+  await go('collaterals', 'Real estate collateral');
+  await page.getByText('Importing a file is for bank accounts only').waitFor();
+
   await go('banks', 'Banks');
   for (const [key, name] of [['admin', 'Falcon Bank'], ['other', 'Dhow Bank']]) {
     await page.getByRole('button', { name: 'Add bank' }).click();
@@ -194,6 +197,23 @@ step('an analyst imports collateral and sees every problem first', async () => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/import-review.png`, fullPage: true });
   await page.getByRole('button', { name: 'Import 26 rows' }).click();
   await page.getByText('Imported 26 of 27 rows').waitFor();
+});
+
+step('a workbook opens on the sheet that holds the collateral', async () => {
+  await go('collaterals/import', 'Import collateral');
+  const response = await fetch(`${WEB}/test/bank-file.xlsx`);
+  await page.setInputFiles('#ccr-import-file', {
+    name: 'bank.xlsx', mimeType: 'application/octet-stream', buffer: Buffer.from(await response.arrayBuffer()),
+  });
+  const sheet = page.getByLabel('Sheet that holds the collateral');
+  await page.getByText('1 are not real estate').waitFor();
+  await page.getByText('1 of 2 rows are ready. 0 have errors').waitFor();
+  assert.equal(await sheet.locator('option:checked').textContent(), 'Main data');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/import-sheet.png`, fullPage: true });
+
+  await sheet.selectOption('Data guide');
+  await page.getByLabel('Which column is: Collateral reference?').waitFor();
+  assert.equal(await sheet.locator('option:checked').textContent(), 'Data guide');
 });
 
 step('an analyst adds, corrects and finds a collateral record', async () => {
