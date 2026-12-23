@@ -11,7 +11,12 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-from ccr.schemas.collateral_import import ImportMapping, MappedField
+from ccr.schemas.collateral_import import (
+    CollateralImportPreview,
+    ImportIssue,
+    ImportMapping,
+    MappedField,
+)
 from ccr.services.collateral_import import (
     MAX_CSV_BYTES,
     MAX_CSV_ROWS,
@@ -23,6 +28,7 @@ from ccr.services.spreadsheet_reader import (
     RowLimitError,
     SpreadsheetError,
     convert_xlsx_to_csv,
+    read_sheet_starts,
 )
 
 HEADER_SEARCH_ROWS = 20
@@ -40,6 +46,8 @@ _COLUMN_NAMES: dict[MappedField, tuple[str, ...]] = {
         "property no", "property number", "property code",
         "رقم الضمان", "مرجع الضمان", "كود الضمان", "رمز الضمان",
         "رقم العقار", "مرجع العقار", "كود العقار", "رمز العقار",
+        "asset id", "asset ref", "asset reference", "asset no", "asset number",
+        "asset code", "رقم الأصل", "مرجع الأصل", "كود الأصل",
     ),
     "owner_reference": (
         "owner reference", "owner ref", "owner id", "owner number",
@@ -48,7 +56,8 @@ _COLUMN_NAMES: dict[MappedField, tuple[str, ...]] = {
         "رقم العميل", "مرجع العميل", "كود العميل", "رقم المالك", "مرجع المالك",
     ),
     "property_type": (
-        "property type", "type of property", "نوع العقار",
+        "property type", "type of property", "property category",
+        "asset category", "نوع العقار", "فئة العقار",
     ),
     "description": (
         "description", "property description", "collateral description",
@@ -56,7 +65,7 @@ _COLUMN_NAMES: dict[MappedField, tuple[str, ...]] = {
     ),
     "country_code": ("country code", "country", "الدولة", "رمز الدولة"),
     "region": ("region", "emirate", "الإمارة"),
-    "city": ("city", "المدينة"),
+    "city": ("city", "city district", "المدينة"),
     "latitude": ("latitude", "lat", "خط العرض", "دائرة العرض"),
     "longitude": ("longitude", "long", "lng", "lon", "خط الطول"),
     "coordinates": (
@@ -65,19 +74,31 @@ _COLUMN_NAMES: dict[MappedField, tuple[str, ...]] = {
         "الإحداثيات", "إحداثيات العقار", "إحداثيات الموقع",
     ),
     "is_synthetic": ("is synthetic", "synthetic"),
+    "collateral_kind": ("collateral type", "collateral class", "نوع الضمان"),
 }
 
 _PROPERTY_TYPES = {
-    "residential": ("residential", "سكني", "عقار سكني"),
+    "residential": (
+        "residential", "residential tower", "residential building",
+        "سكني", "عقار سكني",
+    ),
     "villa": ("villa", "villas", "فيلا", "فلة", "فيلا سكنية"),
     "apartment": ("apartment", "apartments", "flat", "شقة", "شقة سكنية"),
-    "office": ("office", "offices", "مكتب", "مكاتب"),
-    "retail": ("retail", "shop", "محل", "محل تجاري", "تجزئة"),
-    "commercial": ("commercial", "تجاري", "عقار تجاري"),
+    "office": (
+        "office", "offices", "office building", "office complex",
+        "مكتب", "مكاتب",
+    ),
+    "retail": (
+        "retail", "shop", "retail mall", "shopping mall",
+        "محل", "محل تجاري", "تجزئة",
+    ),
+    "commercial": ("commercial", "commercial building", "تجاري", "عقار تجاري"),
     "warehouse": ("warehouse", "مستودع", "مخزن"),
-    "industrial": ("industrial", "صناعي"),
+    "industrial": (
+        "industrial", "industrial facility", "manufacturing plant", "صناعي",
+    ),
     "hotel": ("hotel", "فندق"),
-    "land": ("land", "plot", "أرض", "قطعة أرض"),
+    "land": ("land", "plot", "agricultural land", "أرض", "قطعة أرض"),
     "mixed_use": ("mixed use", "متعدد الاستخدامات", "متعدد الاستخدام"),
 }
 PROPERTY_TYPES = tuple(_PROPERTY_TYPES)
@@ -92,6 +113,18 @@ _PLACES = {
     "Fujairah": ("fujairah", "al fujairah", "الفجيرة"),
     "Al Ain": ("al ain", "العين"),
 }
+
+# Collateral that has no property to screen. Other kinds are not judged.
+_NOT_REAL_ESTATE = (
+    "equipment", "machinery", "vehicle", "vehicles", "inventory",
+    "receivables", "cash", "deposit", "deposits", "cash deposits",
+    "fixed deposit", "securities", "shares", "bonds", "gold", "guarantee",
+    "personal guarantee", "corporate guarantee", "bank guarantee",
+    "intellectual property",
+    "معدات", "آلات", "سيارة", "سيارات", "مركبات", "مخزون", "بضائع",
+    "ذمم مدينة", "نقد", "وديعة", "ودائع", "أسهم", "سندات", "ذهب", "كفالة",
+    "كفالة شخصية", "ضمان شخصي", "ملكية فكرية",
+)
 
 _UAE = (
     "ae", "uae", "u a e", "are", "united arab emirates", "الإمارات",
@@ -121,6 +154,7 @@ _FIELD_BY_NAME = _index(_COLUMN_NAMES)
 _TYPE_BY_NAME = _index(_PROPERTY_TYPES)
 _PLACE_BY_NAME = _index(_PLACES)
 _UAE_NAMES = {simplify(name) for name in _UAE}
+_OTHER_KINDS = {simplify(name) for name in _NOT_REAL_ESTATE}
 
 
 @dataclass
@@ -130,6 +164,9 @@ class ImportTable:
     rows: list[list[str]]
     # A cell without a heading means a shifted row in CSV, but not in Excel.
     rejects_extra_values: bool
+    sheet: int = 0
+    # Only when there is a choice.
+    sheet_names: tuple[str, ...] = ()
 
     def header(self, header_row: int) -> list[str]:
         cells = [cell.strip() for cell in self.rows[header_row - 1]]
@@ -147,15 +184,43 @@ class ImportTable:
         ]
 
 
-def read_table(filename: str, content: bytes) -> ImportTable:
+def _score(cells: list[str]) -> int:
+    """How many different known column names a row holds."""
+
+    return len({_FIELD_BY_NAME.get(simplify(cell)) for cell in cells} - {None})
+
+
+def _choose_sheet(starts: list[tuple[str, list[list[str]]]]) -> int:
+    """The sheet with the most known columns, or else the first one."""
+
+    scores = [max(map(_score, rows), default=0) for _, rows in starts]
+    return scores.index(max(scores)) if scores else 0
+
+
+def read_table(
+    filename: str, content: bytes, sheet: int | None = None
+) -> ImportTable:
+    """Read a file. sheet: the worksheet a person chose, if any."""
+
+    sheet_names: tuple[str, ...] = ()
     is_excel = filename.lower().endswith(".xlsx")
 
     if len(content) > MAX_CSV_BYTES:
         raise CSVImportError("The file exceeds the 10 MB limit.")
     if is_excel:
         try:
+            starts = read_sheet_starts(
+                content, rows=HEADER_SEARCH_ROWS, max_columns=MAX_COLUMNS
+            )
+            if sheet is None:
+                sheet = _choose_sheet(starts)
+            elif sheet >= len(starts):
+                raise CSVImportError("The file does not have this sheet.")
+            if len(starts) > 1:
+                sheet_names = tuple(name for name, _ in starts)
             content = convert_xlsx_to_csv(
                 content,
+                sheet_index=sheet,
                 max_rows=MAX_CSV_ROWS + HEADER_SEARCH_ROWS,
                 max_columns=MAX_COLUMNS + 1,
             )
@@ -165,6 +230,9 @@ def read_table(filename: str, content: bytes) -> ImportTable:
             ) from exc
         except SpreadsheetError as exc:
             raise CSVImportError(str(exc)) from exc
+
+    elif sheet:
+        raise CSVImportError("The file does not have this sheet.")
 
     try:
         text = content.decode("utf-8-sig")
@@ -195,7 +263,12 @@ def read_table(filename: str, content: bytes) -> ImportTable:
     if not any(cell.strip() for row in rows for cell in row):
         raise CSVImportError("The uploaded file has no data.")
 
-    return ImportTable(rows, rejects_extra_values=not is_excel)
+    return ImportTable(
+        rows,
+        rejects_extra_values=not is_excel,
+        sheet=sheet or 0,
+        sheet_names=sheet_names,
+    )
 
 
 def find_header_row(table: ImportTable) -> tuple[int, bool]:
@@ -207,7 +280,7 @@ def find_header_row(table: ImportTable) -> tuple[int, bool]:
         filled = [cell for cell in row if cell.strip()]
         if first_filled is None and len(filled) > 1:
             first_filled = number
-        score = len({_FIELD_BY_NAME.get(simplify(cell)) for cell in filled} - {None})
+        score = _score(filled)
         if score > best_score:
             best_row, best_score = number, score
 
@@ -216,12 +289,24 @@ def find_header_row(table: ImportTable) -> tuple[int, bool]:
     return first_filled or 1, False
 
 
-def match_known_columns(header: list[str]) -> dict[int, MappedField]:
+def match_known_columns(
+    table: ImportTable, header_row: int
+) -> dict[int, MappedField]:
+    header = table.header(header_row)
     matched: dict[int, MappedField] = {}
     for index, name in enumerate(header):
         field = _FIELD_BY_NAME.get(simplify(name))
         if field and field not in matched.values():
             matched[index] = field
+
+    # Banks also call the kind of property "collateral type".
+    kind = next((i for i, f in matched.items() if f == "collateral_kind"), None)
+    if (
+        kind is not None
+        and "property_type" not in matched.values()
+        and not any(map(_is_other_kind, table.values(header_row, kind)))
+    ):
+        matched[kind] = "property_type"
 
     # Separate columns are more precise than a combined one.
     if {"latitude", "longitude"} <= set(matched.values()):
@@ -231,6 +316,10 @@ def match_known_columns(header: list[str]) -> dict[int, MappedField]:
             i: f for i, f in matched.items() if f not in ("latitude", "longitude")
         }
     return matched
+
+
+def _is_other_kind(value: str) -> bool:
+    return simplify(value) in _OTHER_KINDS
 
 
 def unknown_property_types(values: list[str]) -> list[str]:
@@ -300,7 +389,9 @@ def validate_mapped_table(
 
     index_of = {column.field: column.index for column in mapping.columns}
     types = mapping.property_types or {}
-    names: list[str] = [f for f in index_of if f != "coordinates"]
+    names: list[str] = [
+        f for f in index_of if f not in ("coordinates", "collateral_kind")
+    ]
     if "coordinates" in index_of:
         names += ["latitude", "longitude"]
     if "is_synthetic" not in index_of:
@@ -336,11 +427,50 @@ def validate_mapped_table(
             values.append("extra")
         writer.writerow(values)
 
-    return validate_collateral_csv(
+    result = validate_collateral_csv(
         output.getvalue().encode("utf-8"),
         first_row=mapping.header_row + 1,
         # Rewriting may add characters, and the upload was already limited.
         max_bytes=None,
+    )
+    if "collateral_kind" not in index_of:
+        return result
+    return _leave_out_other_kinds(table, index_of["collateral_kind"], result)
+
+
+def _leave_out_other_kinds(
+    table: ImportTable, index: int, result: CSVValidationResult
+) -> CSVValidationResult:
+    """CCR holds real estate. Say so once, instead of any other problem."""
+
+    rows, records = [], []
+    remaining = iter(result.valid_records)
+    for row in result.preview.rows:
+        record = next(remaining) if row.is_valid else None
+        cells = table.rows[row.row_number - 1]
+        if index < len(cells) and _is_other_kind(cells[index]):
+            row = row.model_copy(update={
+                "is_valid": False,
+                "issues": [ImportIssue(
+                    row_number=row.row_number,
+                    code="NOT_REAL_ESTATE",
+                    message="This collateral is not real estate, so it is "
+                    "not imported.",
+                )],
+            })
+        elif record is not None:
+            records.append(record)
+        rows.append(row)
+
+    return CSVValidationResult(
+        preview=CollateralImportPreview(
+            total_rows=len(rows),
+            valid_rows=len(records),
+            invalid_rows=len(rows) - len(records),
+            rows=rows,
+            issues=[issue for row in rows for issue in row.issues],
+        ),
+        valid_records=records,
     )
 
 

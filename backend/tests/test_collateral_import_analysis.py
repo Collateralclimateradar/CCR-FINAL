@@ -390,3 +390,112 @@ def test_the_row_limit_ignores_titles(bank, data_rows, status):
     assert response.status_code == status
     if status == 422:
         assert "10,000" in response.json()["detail"]
+
+
+GUIDE = [["column_name", "category", "description"], ["asset_id", "Asset", "Unique ID"]]
+SAMPLE = [["asset_id", "emirate", "latitude", "longitude"], ["S-1", "Dubai", 25.2, 55.27]]
+PORTFOLIO = [
+    ["asset_id", "emirate", "city_district", "latitude", "longitude", "collateral_type", "asset_category"],
+    ["UAE-1", "Dubai", "Deira", 25.2, 55.27, "Real Estate", "Office Complex"],
+    ["UAE-2", "Dubai", "Deira", 25.2, 55.27, "Equipment", "Data Center"],
+    ["UAE-3", "Dubai", "Deira", 25.2, 55.27, "Land", "Agricultural Land"],
+    ["UAE-4", "Dubai", "Deira", 95, 55.27, "Cash/Deposits", "Warehouse"],
+]
+
+
+def workbook(**sheets):
+    book = Workbook()
+    book.remove(book.active)
+    for name, rows in sheets.items():
+        sheet = book.create_sheet(name)
+        for row in rows:
+            sheet.append(row)
+    output = io.BytesIO()
+    book.save(output)
+    return output.getvalue()
+
+
+def test_the_sheet_that_holds_the_collateral_is_chosen(bank):
+    content = workbook(Guide=GUIDE, Sample=SAMPLE, Main=PORTFOLIO)
+
+    result = bank.analyze(content, name="bank.xlsx")
+
+    assert result["sheets"] == ["Guide", "Sample", "Main"]
+    assert result["mapping"]["sheet"] == 2
+    assert fields(result) == {
+        "asset_id": "external_ref",
+        "emirate": "region",
+        "city_district": "city",
+        "latitude": "latitude",
+        "longitude": "longitude",
+        "collateral_type": "collateral_kind",
+        "asset_category": "property_type",
+    }
+    assert result["missing"] == ["is_synthetic"]
+
+
+def test_a_person_can_choose_another_sheet(bank):
+    content = workbook(Guide=GUIDE, Sample=SAMPLE, Main=PORTFOLIO)
+
+    response = bank.env.client.post(
+        f"/api/v1/organizations/{bank.id}/collaterals/import/analyze",
+        files={"file": ("bank.xlsx", content)},
+        data={"sheet": "1"},
+        headers=bank.headers,
+    )
+
+    assert response.json()["mapping"]["sheet"] == 1
+    assert len(response.json()["columns"]) == 4
+
+
+@pytest.mark.parametrize("sheet", ["7", "-1", "x"])
+def test_an_unknown_sheet_is_refused(bank, sheet):
+    response = bank.env.client.post(
+        f"/api/v1/organizations/{bank.id}/collaterals/import/analyze",
+        files={"file": ("bank.xlsx", workbook(Main=PORTFOLIO))},
+        data={"sheet": sheet},
+        headers=bank.headers,
+    )
+
+    assert response.status_code == 422
+
+
+def test_the_reviewed_sheet_is_the_one_imported(bank):
+    content = workbook(Guide=GUIDE, Main=PORTFOLIO)
+    mapping = {**bank.analyze(content, name="a.xlsx")["mapping"], "is_synthetic": True}
+
+    report = bank.post("import", content, mapping, name="a.xlsx").json()
+
+    assert (report["imported_rows"], report["skipped_rows"]) == (2, 2)
+    assert [(r.external_ref, r.property_type) for r in bank.records()] == [
+        ("UAE-1", "office"), ("UAE-3", "land"),
+    ]
+
+
+def test_collateral_that_is_not_real_estate_is_left_out_with_one_reason(bank):
+    preview = bank.analyze(workbook(Main=PORTFOLIO), name="a.xlsx")["preview"]
+
+    assert preview["valid_rows"] == 2
+    assert [(i["row_number"], i["code"]) for i in preview["issues"]] == [
+        (3, "NOT_REAL_ESTATE"), (5, "NOT_REAL_ESTATE"),
+    ]
+
+
+def test_a_person_can_import_every_kind_by_leaving_the_column_out(bank):
+    content = workbook(Main=PORTFOLIO[:4])
+    mapping = bank.analyze(content, name="a.xlsx")["mapping"]
+    mapping["columns"] = [c for c in mapping["columns"] if c["field"] != "collateral_kind"]
+    mapping["is_synthetic"] = True
+
+    assert bank.post("import", content, mapping, name="a.xlsx").json()["imported_rows"] == 3
+
+
+def test_a_collateral_type_column_of_property_types_is_the_property_type(bank):
+    result = bank.analyze("asset_id,collateral_type\nA-1,Residential\nA-2,Land\n")
+
+    assert fields(result)["collateral_type"] == "property_type"
+    assert result["preview"]["valid_rows"] == 2
+
+
+def test_files_with_one_table_report_no_sheets(bank):
+    assert bank.analyze(ARABIC)["sheets"] == []
