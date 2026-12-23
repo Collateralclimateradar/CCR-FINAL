@@ -103,7 +103,7 @@ export function screeningPage(ctx) {
     table([
       { label: L('الضمان', 'Collateral'), cell: (row) => h('a', { class: 'code', href: `#/collaterals/${row.collateral_id}` }, row.external_ref) },
       { label: L('الحالة', 'Status'), cell: (row) => badge(itemStatusLabel(row.status), ITEM_BADGES[row.status]) },
-      { label: L('السبب', 'Reason'), cell: (row) => runReasonLabel(row.reason_code) },
+      { label: L('السبب', 'Reason'), cell: (row) => (row.status === 'succeeded' && !row.reason_code ? L('لا توجد ملاحظات', 'No remarks') : runReasonLabel(row.reason_code)) },
       { label: L('المحاولات', 'Attempts'), num: true, cell: (row) => num(row.attempts) },
       { label: L('وقت الانتهاء', 'Finished'), cell: (row) => dateTime(row.finished_at) },
     ], rows, L('نتائج كل ضمان', 'Result per collateral')),
