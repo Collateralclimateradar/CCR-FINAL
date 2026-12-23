@@ -1,8 +1,9 @@
 """Password hashing and login tokens.
 
 - Passwords are hashed with Argon2. The plain password is never stored.
-- Tokens are signed JWTs that carry only the user id. Role and organization
-  are always read from the database, so changes take effect immediately.
+- Tokens are signed JWTs that carry the user id and a token version. Role and
+  organization are always read from the database, so changes take effect
+  immediately. A token stops working once the user's version increases.
 """
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -54,13 +55,17 @@ def _secret(settings: Settings) -> str:
 
 
 def create_access_token(
-    user_id: uuid.UUID, settings: Settings, now: datetime | None = None
+    user_id: uuid.UUID,
+    settings: Settings,
+    now: datetime | None = None,
+    token_version: int = 0,
 ) -> str:
     issued_at = now or datetime.now(timezone.utc)
     expires_at = issued_at + timedelta(minutes=settings.jwt_expire_minutes)
     payload = {
         "sub": str(user_id),
         "iss": JWT_ISSUER,
+        "ver": token_version,
         "iat": int(issued_at.timestamp()),
         "exp": int(expires_at.timestamp()),
     }
@@ -69,6 +74,13 @@ def create_access_token(
 
 def decode_access_token(token: str, settings: Settings) -> uuid.UUID:
     """Return the user id inside a valid token, or raise InvalidTokenError."""
+    return decode_token_identity(token, settings)[0]
+
+
+def decode_token_identity(
+    token: str, settings: Settings
+) -> tuple[uuid.UUID, int]:
+    """Return the user id and token version inside a valid token."""
     secret = _secret(settings)
     try:
         claims = jwt.decode(
@@ -78,6 +90,7 @@ def decode_access_token(token: str, settings: Settings) -> uuid.UUID:
             issuer=JWT_ISSUER,
             options={"require": ["exp", "iat", "sub", "iss"]},
         )
-        return uuid.UUID(claims["sub"])
-    except (jwt.PyJWTError, ValueError, KeyError) as exc:
+        # Tokens issued before versions existed count as version 0.
+        return uuid.UUID(claims["sub"]), int(claims.get("ver", 0))
+    except (jwt.PyJWTError, ValueError, KeyError, TypeError) as exc:
         raise InvalidTokenError("Invalid token.") from exc

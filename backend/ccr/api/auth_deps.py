@@ -5,7 +5,6 @@ never from values the caller sends.
 """
 
 import logging
-import uuid
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -15,7 +14,7 @@ from ccr.core.config import get_settings
 from ccr.core.security import (
     AuthNotConfiguredError,
     InvalidTokenError,
-    decode_access_token,
+    decode_token_identity,
 )
 from ccr.db.session import get_db
 from ccr.models import Organization, User, UserRole
@@ -32,15 +31,17 @@ def _unauthorized() -> HTTPException:
     )
 
 
-def get_current_user(
+def get_signed_in_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
+    """Return the caller, even if they still have a temporary password."""
+
     if credentials is None:
         raise _unauthorized()
 
     try:
-        user_id: uuid.UUID = decode_access_token(
+        user_id, token_version = decode_token_identity(
             credentials.credentials,
             get_settings(),
         )
@@ -56,12 +57,28 @@ def get_current_user(
         raise _unauthorized()
 
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    if (
+        user is None
+        or not user.is_active
+        or user.token_version != token_version
+    ):
         raise _unauthorized()
 
     organization = db.get(Organization, user.organization_id)
     if organization is None or not organization.is_active:
         raise _unauthorized()
+
+    return user
+
+
+def get_current_user(user: User = Depends(get_signed_in_user)) -> User:
+    """Return the caller, once any temporary password has been replaced."""
+
+    if user.must_change_password:
+        raise HTTPException(
+            status_code=403,
+            detail="Password change required.",
+        )
 
     return user
 

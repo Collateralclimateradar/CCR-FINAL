@@ -31,6 +31,7 @@ from ccr.api.v1.loan_collateral_allocations import (
 from ccr.api.v1.loans import router as loans_router
 from ccr.api.v1.organizations import router as organizations_router
 from ccr.api.v1.platform_admin import router as platform_admin_router
+from ccr.api.v1.users import router as users_router
 
 
 # Always available authenticated and public API routes.
@@ -48,13 +49,14 @@ api_router.include_router(collaterals_router)
 api_router.include_router(loans_router)
 api_router.include_router(loan_collateral_allocations_router)
 api_router.include_router(collateral_climate_exposure_router)
+api_router.include_router(users_router)
 
 # Internal CCR platform administration.
 api_router.include_router(platform_admin_router)
 
 
 # DEVELOPMENT ONLY:
-# Organization creation has no production onboarding flow yet.
-# Keep these routes separate and disabled in production.
+# Production banks are onboarded through the platform administration routes.
+# These unauthenticated routes stay separate and disabled in production.
 dev_router = APIRouter()
 dev_router.include_router(organizations_router)
