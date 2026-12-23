@@ -1,399 +1,90 @@
+"""UAE coordinates -> emirate -> ThinkHazard division -> hazard levels.
 
-"""Mocked integration tests for UAE ThinkHazard screening.
-
-These tests verify the complete application flow:
-UAE coordinates -> ArcGIS emirate resolution -> ThinkHazard division
-lookup -> normalized climate hazard results.
-
-External services are mocked. No live network requests are made.
+Only the ThinkHazard request is replaced. Emirates resolve for real.
 """
 
 import json
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from ccr.services.climate_data_provider import (
-    ClimateHazard,
-    HazardLevel,
-)
+from ccr.services.climate_data_provider import ClimateHazard, HazardLevel
 from ccr.services.thinkhazard_client import ThinkHazardClient
 from ccr.services.thinkhazard_provider import ThinkHazardProvider
 from ccr.services.uae_emirate_resolver import UAEEmirateResolver
 
-
-TEST_LATITUDE = 25.2
-TEST_LONGITUDE = 55.3
-
-RESOLVER_TIMEOUT = 7.5
-CLIENT_TIMEOUT = 9.5
-
-EMIRATES = [
-    ("Abu Dhabi", 3173),
-    ("Ajman", 149626),
-    ("Dubai", 3177),
-    ("Fujairah", 149627),
-    ("Ras Al Khaimah", 3179),
-    ("Sharjah", 3180),
-    ("Umm Al Quwain", 3181),
+PLACES = [
+    ("Abu Dhabi", 24.4539, 54.3773, 3173),
+    ("Ajman", 25.4120, 55.4330, 149626),
+    ("Dubai", 25.2000, 55.3000, 3177),
+    ("Fujairah", 25.1300, 56.3200, 149627),
+    ("Ras Al Khaimah", 25.7500, 55.9700, 3179),
+    ("Sharjah", 25.3250, 55.3850, 3180),
+    ("Umm Al Quwain", 25.5200, 55.6000, 3181),
 ]
 
 
 class FakeResponse:
-    """Minimal HTTP response test double."""
-
-    def __init__(self, payload):
-        self.payload = json.dumps(payload).encode("utf-8")
-        self.status = 200
-        self.headers = {}
+    status = 200
+    headers = {}
 
     def __enter__(self):
         return self
 
-    def __exit__(self, exc_type, exc_value, traceback):
+    def __exit__(self, *args):
         return False
 
     def read(self):
-        return self.payload
+        return json.dumps([
+            {"hazardtype": {"mnemonic": hazard},
+             "hazardlevel": {"mnemonic": level, "title": title}}
+            for hazard, level, title in (
+                ("FL", "HIG", "High"),
+                ("CF", "MED", "Medium"),
+                ("EH", "LOW", "Low"),
+            )
+        ]).encode()
 
 
-def arcgis_payload(emirate_name):
-    """Build a mocked ArcGIS response for one UAE emirate."""
+@pytest.fixture
+def requests(monkeypatch):
+    sent = []
 
-    return {
-        "features": [
-            {
-                "attributes": {
-                    "adm1_name": emirate_name,
-                    "adm1_pcode": "ARE",
-                    "adm0_pcode": "ARE",
-                }
-            }
-        ]
-    }
+    def urlopen(request, timeout):
+        sent.append((request, timeout))
+        return FakeResponse()
+
+    monkeypatch.setattr("ccr.services.thinkhazard_client.urlopen", urlopen)
+    return sent
 
 
-def thinkhazard_payload():
-    """Build a representative ThinkHazard response."""
-
-    return [
-        {
-            "hazardtype": {
-                "mnemonic": "FL",
-                "hazardtype": "River flood",
-            },
-            "hazardlevel": {
-                "mnemonic": "HIG",
-                "title": "High",
-            },
-        },
-        {
-            "hazardtype": {
-                "mnemonic": "CF",
-                "hazardtype": "Coastal flood",
-            },
-            "hazardlevel": {
-                "mnemonic": "MED",
-                "title": "Medium",
-            },
-        },
-        {
-            "hazardtype": {
-                "mnemonic": "EH",
-                "hazardtype": "Extreme heat",
-            },
-            "hazardlevel": {
-                "mnemonic": "LOW",
-                "title": "Low",
-            },
-        },
-    ]
-
-
-def decode_request_parameters(request):
-    """Decode query parameters from an urllib Request."""
-
-    return parse_qs(urlsplit(request.full_url).query)
-
-
-@pytest.mark.parametrize(
-    "emirate_name,expected_code",
-    EMIRATES,
-)
-def test_full_uae_thinkhazard_provider_flow(
-    monkeypatch,
-    emirate_name,
-    expected_code,
+@pytest.mark.parametrize("emirate,latitude,longitude,code", PLACES)
+def test_each_emirate_gets_its_own_hazard_levels(
+    requests, emirate, latitude, longitude, code
 ):
-    """Verify the complete mocked UAE-to-ThinkHazard integration flow."""
-
-    captured = {
-        "boundary_request": None,
-        "boundary_timeout": None,
-        "thinkhazard_request": None,
-        "thinkhazard_timeout": None,
-    }
-
-    def fake_boundary_urlopen(request, timeout):
-        captured["boundary_request"] = request
-        captured["boundary_timeout"] = timeout
-
-        return FakeResponse(arcgis_payload(emirate_name))
-
-    def fake_thinkhazard_urlopen(request, timeout):
-        captured["thinkhazard_request"] = request
-        captured["thinkhazard_timeout"] = timeout
-
-        return FakeResponse(thinkhazard_payload())
-
-    monkeypatch.setattr(
-        "ccr.services.uae_emirate_resolver.urlopen",
-        fake_boundary_urlopen,
-    )
-
-    monkeypatch.setattr(
-        "ccr.services.thinkhazard_client.urlopen",
-        fake_thinkhazard_urlopen,
-    )
-
-    resolver = UAEEmirateResolver(
-        timeout=RESOLVER_TIMEOUT,
-    )
-
-    client = ThinkHazardClient(
-        timeout=CLIENT_TIMEOUT,
-    )
-
     provider = ThinkHazardProvider(
-        client=client,
-        division_resolver=resolver,
+        client=ThinkHazardClient(timeout=9.5),
+        division_resolver=UAEEmirateResolver(),
     )
 
     results = provider.assess_location(
-        latitude=TEST_LATITUDE,
-        longitude=TEST_LONGITUDE,
-        hazards=(
-            ClimateHazard.FLOOD,
-            ClimateHazard.COASTAL,
-            ClimateHazard.EXTREME_HEAT,
-        ),
+        latitude=latitude, longitude=longitude, hazards=tuple(ClimateHazard),
     )
 
-    # ---------------------------------------------------------------
-    # Normalized hazard results
-    # ---------------------------------------------------------------
-
-    assert len(results) == 3
-
-    results_by_hazard = {
-        result.hazard: result
-        for result in results
+    assert {result.hazard: result.level for result in results} == {
+        ClimateHazard.FLOOD: HazardLevel.HIGH,
+        ClimateHazard.COASTAL: HazardLevel.MODERATE,
+        ClimateHazard.EXTREME_HEAT: HazardLevel.LOW,
     }
-
-    assert (
-        results_by_hazard[ClimateHazard.FLOOD].level
-        == HazardLevel.HIGH
-    )
-
-    assert (
-        results_by_hazard[ClimateHazard.COASTAL].level
-        == HazardLevel.MODERATE
-    )
-
-    assert (
-        results_by_hazard[ClimateHazard.EXTREME_HEAT].level
-        == HazardLevel.LOW
-    )
-
     for result in results:
         assert result.source == "thinkhazard"
         assert result.assessment_scope == "administrative_area"
-        assert result.administrative_area == emirate_name
+        assert result.administrative_area == emirate
         assert result.administrative_level == "admin1"
-        assert result.latitude == TEST_LATITUDE
-        assert result.longitude == TEST_LONGITUDE
+        assert (result.latitude, result.longitude) == (latitude, longitude)
 
-    # ---------------------------------------------------------------
-    # ArcGIS boundary request
-    # ---------------------------------------------------------------
-
-    boundary_request = captured["boundary_request"]
-
-    assert boundary_request is not None
-    assert captured["boundary_timeout"] == RESOLVER_TIMEOUT
-
-    boundary_params = decode_request_parameters(
-        boundary_request,
-    )
-
-    assert boundary_params["where"] == [
-        "adm0_pcode = 'ARE'"
-    ]
-
-    assert boundary_params["geometryType"] == [
-        "esriGeometryPoint"
-    ]
-
-    assert boundary_params["inSR"] == ["4326"]
-    assert boundary_params["spatialRel"] == [
-        "esriSpatialRelIntersects"
-    ]
-
-    assert boundary_params["outFields"] == [
-        "adm1_name,adm1_pcode,adm0_pcode"
-    ]
-
-    assert boundary_params["returnGeometry"] == ["false"]
-
-    # Verify the actual point sent to ArcGIS.
-    geometry = json.loads(
-        boundary_params["geometry"][0]
-    )
-
-    assert geometry == {
-        "x": TEST_LONGITUDE,
-        "y": TEST_LATITUDE,
-        "spatialReference": {
-            "wkid": 4326,
-        },
-    }
-
-    # Verify the boundary request method and headers.
-    assert boundary_request.get_method() == "GET"
-
-    assert (
-        boundary_request.get_header("Accept")
-        == "application/json"
-    )
-
-    assert boundary_request.get_header("User-agent")
-
-    # ---------------------------------------------------------------
-    # ThinkHazard request
-    # ---------------------------------------------------------------
-
-    thinkhazard_request = captured["thinkhazard_request"]
-
-    assert thinkhazard_request is not None
-    assert captured["thinkhazard_timeout"] == CLIENT_TIMEOUT
-
-    thinkhazard_url = thinkhazard_request.full_url
-
-    assert thinkhazard_url.endswith(
-        f"/report/{expected_code}.json"
-    )
-
-    assert thinkhazard_request.get_method() == "GET"
-
-    assert (
-        thinkhazard_request.get_header("Accept")
-        == "application/json"
-    )
-
-    assert thinkhazard_request.get_header("User-agent")
-
-
-@pytest.mark.parametrize(
-    "emirate_name,expected_code",
-    EMIRATES,
-)
-def test_each_uae_emirate_uses_its_expected_thinkhazard_code(
-    monkeypatch,
-    emirate_name,
-    expected_code,
-):
-    """Verify every supported emirate maps to its expected API endpoint."""
-
-    captured = {
-        "thinkhazard_url": None,
-    }
-
-    def fake_boundary_urlopen(request, timeout):
-        return FakeResponse(
-            arcgis_payload(emirate_name)
-        )
-
-    def fake_thinkhazard_urlopen(request, timeout):
-        captured["thinkhazard_url"] = request.full_url
-
-        return FakeResponse(
-            thinkhazard_payload()
-        )
-
-    monkeypatch.setattr(
-        "ccr.services.uae_emirate_resolver.urlopen",
-        fake_boundary_urlopen,
-    )
-
-    monkeypatch.setattr(
-        "ccr.services.thinkhazard_client.urlopen",
-        fake_thinkhazard_urlopen,
-    )
-
-    provider = ThinkHazardProvider(
-        client=ThinkHazardClient(),
-        division_resolver=UAEEmirateResolver(),
-    )
-
-    provider.assess_location(
-        latitude=TEST_LATITUDE,
-        longitude=TEST_LONGITUDE,
-        hazards=(ClimateHazard.FLOOD,),
-    )
-
-    assert captured["thinkhazard_url"] is not None
-
-    assert captured["thinkhazard_url"].endswith(
-        f"/report/{expected_code}.json"
-    )
-
-
-def test_integration_uses_mocked_external_services(monkeypatch):
-    """Ensure the integration flow can run without live network access."""
-
-    calls = {
-        "boundary": 0,
-        "thinkhazard": 0,
-    }
-
-    def fake_boundary_urlopen(request, timeout):
-        calls["boundary"] += 1
-
-        return FakeResponse(
-            arcgis_payload("Dubai")
-        )
-
-    def fake_thinkhazard_urlopen(request, timeout):
-        calls["thinkhazard"] += 1
-
-        return FakeResponse(
-            thinkhazard_payload()
-        )
-
-    monkeypatch.setattr(
-        "ccr.services.uae_emirate_resolver.urlopen",
-        fake_boundary_urlopen,
-    )
-
-    monkeypatch.setattr(
-        "ccr.services.thinkhazard_client.urlopen",
-        fake_thinkhazard_urlopen,
-    )
-
-    provider = ThinkHazardProvider(
-        client=ThinkHazardClient(),
-        division_resolver=UAEEmirateResolver(),
-    )
-
-    results = provider.assess_location(
-        latitude=TEST_LATITUDE,
-        longitude=TEST_LONGITUDE,
-        hazards=(
-            ClimateHazard.FLOOD,
-            ClimateHazard.COASTAL,
-        ),
-    )
-
-    assert len(results) == 2
-    assert calls["boundary"] == 1
-    assert calls["thinkhazard"] == 1
+    [(request, timeout)] = requests
+    assert timeout == 9.5
+    assert request.full_url.endswith(f"/report/{code}.json")
+    assert request.get_method() == "GET"
+    assert request.get_header("Accept") == "application/json"
+    assert request.get_header("User-agent")

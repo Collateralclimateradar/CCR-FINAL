@@ -65,6 +65,7 @@ Arabic is the default (right-to-left). Light and dark modes can be switched. A "
 
 - The app uses the 1,000 synthetic records from the supplied workbook (Main_Data). No records were generated, resampled, or changed.
 - Hazard data is attributed to ThinkHazard! — World Bank GFDRR (thinkhazard.org).
+- Emirate boundaries used by the server's climate screening come from Overture Maps (© OpenStreetMap contributors, Esri Community Maps contributors, Overture Maps Foundation), under the ODbL 1.0 license. See `backend/ccr/data/uae_emirates.json`.
 - Source tier labels are shown for reference only. They do not match the cutoffs in the workbook's Data_Explanation sheet, and the app discloses this.
 
 ## Key rules
