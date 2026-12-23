@@ -418,6 +418,13 @@ def get_collateral_climate_exposure_report(
             collateral.id
         )
 
+        collateral_hazards = tuple(
+            hazards_by_collateral[collateral.id]
+        )
+        missing_hazards = tuple(
+            find_missing_hazards(hazard.hazard for hazard in collateral_hazards)
+        )
+
         lifecycle = assess_climate_screening_lifecycle(
             collateral=collateral,
             latest_screening=(
@@ -429,6 +436,7 @@ def get_collateral_climate_exposure_report(
                 if latest_screening is not None
                 else None
             ),
+            missing_hazards=missing_hazards,
             max_age_days=max_age_days,
         )
 
@@ -467,13 +475,6 @@ def get_collateral_climate_exposure_report(
         credit_linkage = _build_credit_linkage(
             valuation=latest_valuation_by_collateral.get(collateral.id),
             allocated_exposure_by_currency=collateral_totals_by_currency,
-        )
-
-        collateral_hazards = tuple(
-            hazards_by_collateral[collateral.id]
-        )
-        missing_hazards = tuple(
-            find_missing_hazards(hazard.hazard for hazard in collateral_hazards)
         )
 
         if lifecycle.has_screening:

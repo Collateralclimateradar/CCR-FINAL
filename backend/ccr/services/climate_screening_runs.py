@@ -157,9 +157,7 @@ def start_run(
     selected = [
         item
         for item in report.items
-        if scope == "all"
-        or item.needs_climate_screening
-        or item.missing_hazards
+        if scope == "all" or item.needs_climate_screening
     ]
 
     if not selected:

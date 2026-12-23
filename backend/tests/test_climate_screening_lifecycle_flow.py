@@ -27,7 +27,6 @@ from ccr.models import (
     User,
 )
 from ccr.services.climate_data_provider import (
-    ClimateHazard,
     ClimateHazardResult,
     HazardLevel,
 )
@@ -51,7 +50,7 @@ class LifecycleFakeProvider:
         return [
             ClimateHazardResult(
                 source=self.name,
-                hazard=ClimateHazard.FLOOD,
+                hazard=hazard,
                 level=HazardLevel.HIGH,
                 retrieved_at=datetime.now(timezone.utc),
                 latitude=latitude,
@@ -62,6 +61,7 @@ class LifecycleFakeProvider:
                 administrative_area="Dubai",
                 administrative_level="admin1",
             )
+            for hazard in hazards
         ]
 
 
@@ -200,7 +200,7 @@ def test_complete_screening_lifecycle_after_location_update(
     first_screening_response = lifecycle_client.post(
         screening_url(organization_id, collateral_id),
         headers=headers,
-        json={"hazards": ["flood"]},
+        json={},
     )
 
     assert first_screening_response.status_code == 200, (
@@ -211,7 +211,7 @@ def test_complete_screening_lifecycle_after_location_update(
 
     assert first_screening["screening_id"]
     assert first_screening["collateral_id"] == collateral_id
-    assert len(first_screening["results"]) == 1
+    assert len(first_screening["results"]) == 3
 
     assert lifecycle_client.test_provider.calls[0]["latitude"] == (
         pytest.approx(25.2048)
@@ -255,7 +255,7 @@ def test_complete_screening_lifecycle_after_location_update(
     second_screening_response = lifecycle_client.post(
         screening_url(organization_id, collateral_id),
         headers=headers,
-        json={"hazards": ["flood"]},
+        json={},
     )
 
     assert second_screening_response.status_code == 200, (
@@ -269,7 +269,7 @@ def test_complete_screening_lifecycle_after_location_update(
         first_screening["screening_id"]
     )
     assert second_screening["collateral_id"] == collateral_id
-    assert len(second_screening["results"]) == 1
+    assert len(second_screening["results"]) == 3
 
     # The provider must have been called once for each location.
     assert len(lifecycle_client.test_provider.calls) == 2
@@ -300,7 +300,7 @@ def test_complete_screening_lifecycle_after_location_update(
         55.4
     )
 
-    assert len(completed_status["latest_results"]) == 1
+    assert len(completed_status["latest_results"]) == 3
     assert completed_status["latest_results"][0]["level"] == "high"
     assert completed_status["latest_results"][0]["latitude"] == (
         pytest.approx(25.3)
@@ -355,7 +355,7 @@ def test_complete_screening_lifecycle_after_location_update(
         ).all()
 
         assert len(screenings) == 2
-        assert len(results) == 2
+        assert len(results) == 6
 
         assert {
             str(screening.id) for screening in screenings

@@ -239,7 +239,8 @@ def test_report_uses_only_latest_screening_and_its_hazards(
     item = report.items[0]
 
     assert item.has_climate_screening is True
-    assert item.needs_climate_screening is False
+    # The newest screening covers coastal only.
+    assert item.needs_climate_screening is True
     assert item.last_screened_at == newer.screened_at
     assert len(item.hazards) == 1
     assert item.hazards[0].hazard == "coastal"

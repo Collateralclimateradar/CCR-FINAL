@@ -28,7 +28,7 @@ export const groupName = (group, groupBy) => {
 const screeningBadge = (item) => {
   if (!item.has_climate_screening) return badge(L('لم يُفحص', 'Not screened'), 'warning');
   if (item.location_changed_since_screening) return badge(L('تغيّر الموقع', 'Location changed'), 'warning');
-  if (item.needs_climate_screening) return badge(L('فحص قديم', 'Expired'), 'warning');
+  if (item.screening_freshness === 'stale') return badge(L('فحص قديم', 'Expired'), 'warning');
   if (item.missing_hazards.length) return badge(L('غير مكتمل', 'Incomplete'), 'warning');
   return badge(L('مكتمل', 'Complete'), 'success');
 };
