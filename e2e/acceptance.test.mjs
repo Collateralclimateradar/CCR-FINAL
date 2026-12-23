@@ -419,6 +419,46 @@ step('language and theme change without losing the page', async () => {
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
 });
 
+step('the map keeps every location in view when the screen turns', async () => {
+  const view = await open();
+  await signIn(view, accounts.admin);
+  await view.goto(`${WEB}/#/loans`);
+  await view.getByRole('heading', { level: 1, name: 'Loans' }).waitFor();
+  await view.evaluate(() => {
+    const create = window.L.map;
+    window.L.map = (...args) => { window.testMap = create(...args); return window.testMap; };
+  });
+  await view.goto(`${WEB}/#/overview`);
+  await view.locator('.ccr-map-canvas canvas').waitFor();
+  const hidden = () => view.evaluate(() => {
+    const count = [];
+    window.testMap.eachLayer((layer) => {
+      if (!layer.getLatLng || layer.getLatLng().lat > 27) return;
+      const point = window.testMap.latLngToContainerPoint(layer.getLatLng());
+      const size = window.testMap.getSize();
+      if (point.x < 8 || point.y < 8 || point.x > size.x - 8 || point.y > size.y - 8) count.push(point);
+    });
+    return count.length;
+  });
+  for (const size of [{ width: 820, height: 1180 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
+    await view.setViewportSize(size);
+    await view.waitForTimeout(300);
+    assert.equal(await hidden(), 0, `locations outside the map at ${size.width}px`);
+  }
+  await view.context().close();
+});
+
+step('Arabic shows the emirates in Arabic, and finds them', async () => {
+  const view = await open({ lang: 'ar' });
+  await signIn(view, accounts.admin);
+  await view.waitForSelector('.stat');
+  await view.goto(`${WEB}/#/collaterals`);
+  await view.getByRole('cell', { name: 'أبوظبي' }).first().waitFor();
+  await view.fill('input[type=search]', 'رأس الخيمة');
+  await view.waitForFunction(() => document.querySelectorAll('tbody tr').length === 8);
+  await view.context().close();
+});
+
 // Set AXE to the path of axe.min.js to check WCAG 2.1 A and AA as well.
 const axeSource = process.env.AXE ? readFileSync(process.env.AXE, 'utf8') : '';
 const accessibility = new Set();
@@ -468,6 +508,11 @@ for (const lang of ['ar', 'en']) {
               .slice(0, 3).map((node) => node.outerHTML.slice(0, 120));
           });
           assert.equal(wide, null, `${path} is too wide on ${device}: ${wide}`);
+          // Nobody should have to scroll sideways to read a record.
+          const cut = await view.evaluate(() => [...document.querySelectorAll('.table-wrap')]
+            .filter((node) => node.scrollWidth > node.clientWidth + 1)
+            .map((node) => `${node.getAttribute('aria-label')} (${node.scrollWidth} of ${node.clientWidth})`));
+          assert.deepEqual(cut, [], `${path} cuts a table on ${device}`);
           if (SHOTS && ['desktop', 'ipad', 'mobile'].includes(device)) {
             await view.screenshot({ path: `${SHOTS}/${name}-${device}-${lang}-${theme}.png`, fullPage: true });
           }

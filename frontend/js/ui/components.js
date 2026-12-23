@@ -2,6 +2,7 @@
 
 import { h } from '../core/dom.js';
 import { t } from '../i18n/index.js';
+import { icon } from './icons.js';
 import {
   L, HAZARDS, LEVELS, errorMessage, hazardLabel, levelLabel, num,
 } from './text.js';
@@ -36,9 +37,11 @@ export function busyButton(text, action, options = {}) {
 
 export const page = (...children) => h('div', { class: 'page stack' }, ...children);
 
-export function pageHeader(title, description, actions = []) {
+/** back: [label, href] of the list this record belongs to. */
+export function pageHeader(title, description, actions = [], back = null) {
   return h('header', { class: 'page-header' },
     h('div', {},
+      back ? h('a', { class: 'back-link no-print', href: back[1] }, icon('back'), back[0]) : null,
       h('h1', {}, title),
       description ? h('p', { class: 'page-header__desc' }, description) : null,
     ),
@@ -94,17 +97,19 @@ export const facts = (entries) =>
   );
 
 /**
- * columns: [{ label, cell(row), num }]
- * The table scrolls inside its own frame on narrow screens.
+ * columns: [{ label, cell(row), num, actions }]
+ * Where the columns do not fit, every row becomes a block of labeled values.
+ * That removes the table layout, so the roles are set explicitly.
  */
-export function table(columns, rows, caption) {
-  return h('div', { class: 'table-wrap table-wrap--full', tabindex: '0', role: 'region', 'aria-label': caption },
-    h('table', { class: 'table' },
-      h('thead', {}, h('tr', {}, ...columns.map((column) =>
-        h('th', { scope: 'col', class: column.num ? 'num' : null }, column.label)))),
-      h('tbody', {}, ...rows.map((row) =>
-        h('tr', {}, ...columns.map((column) =>
-          h('td', { class: column.num ? 'num' : null }, column.cell(row)))))),
+export function table(columns, rows, caption, { wide = false } = {}) {
+  const type = (column) => [column.num && 'num', column.actions && 'actions'].filter(Boolean).join(' ') || null;
+  return h('div', { class: `table-wrap table-wrap--full${wide ? ' table-wrap--wide' : ''}`, role: 'region', 'aria-label': caption },
+    h('table', { class: 'table', role: 'table' },
+      h('thead', { role: 'rowgroup' }, h('tr', { role: 'row' }, ...columns.map((column) =>
+        h('th', { scope: 'col', role: 'columnheader', class: type(column) }, column.label)))),
+      h('tbody', { role: 'rowgroup' }, ...rows.map((row) =>
+        h('tr', { role: 'row' }, ...columns.map((column) =>
+          h('td', { role: 'cell', class: type(column), dataset: { label: column.label } }, column.cell(row)))))),
     ),
   );
 }
@@ -129,6 +134,12 @@ export const swatch = (level) =>
 
 export const levelText = (level) =>
   h('span', { class: 'level' }, swatch(level), levelLabel(level));
+
+/** One table column for each hazard, so that levels compare down the page. */
+export const hazardColumns = (hazardsOf) => HAZARDS.map((hazard) => ({
+  label: hazardLabel(hazard),
+  cell: (row) => levelText((hazardsOf(row) || []).find((item) => item.hazard === hazard)?.level || 'not_screened'),
+}));
 
 /** One entry for every required hazard, even when there is no result. */
 export function hazardList(hazards) {
@@ -219,7 +230,7 @@ export function notify(message, type = 'info') {
     h('span', {}, message),
     h('button', {
       type: 'button', class: 'icon-btn', 'aria-label': t('common.close'), onClick: () => toast.remove(),
-    }, '×'),
+    }, icon('close')),
   );
   toastRegion?.replaceChildren(toast);
   // Errors stay until they are read and closed.

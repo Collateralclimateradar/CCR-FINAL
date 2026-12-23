@@ -15,6 +15,7 @@ import { setLanguage, t } from './i18n/index.js';
 import { adoptToken, restoreSession, signIn, signOut } from './auth/auth.js';
 import { authApi } from './api/endpoints.js';
 import { button, emptyState, linkButton, notify } from './ui/components.js';
+import { icon } from './ui/icons.js';
 import { closeAllDialogs, createControl } from './ui/dialog.js';
 import { L, errorMessage, isArabic, num, roleLabel, text } from './ui/text.js';
 import { onRunner, runnerState, stopRunner } from './services/screening-runner.js';
@@ -247,7 +248,7 @@ let stopStatus = null;
 
 function shell(user, can) {
   const container = h('div', { class: 'app-shell' });
-  const menu = button('☰', () => toggle(), { variant: 'secondary', 'aria-label': t('nav.openMenu'), 'aria-expanded': 'false' });
+  const menu = button(icon('menu'), () => toggle(), { variant: 'secondary', 'aria-label': t('nav.openMenu'), 'aria-expanded': 'false' });
   menu.classList.add('topbar__menu');
   const toggle = (open = !container.classList.contains('is-nav-open')) => {
     container.classList.toggle('is-nav-open', open);
@@ -283,7 +284,7 @@ function shell(user, can) {
   container.append(
     h('a', { class: 'skip-link', href: '#main-content', onClick: (event) => { event.preventDefault(); document.getElementById('main-content').focus(); } }, t('a11y.skipToContent')),
     h('aside', { class: 'sidebar' },
-      h('div', { class: 'brand' }, brandMark(), h('span', { class: 'brand__text' }, 'CCR')),
+      h('div', { class: 'brand' }, brandMark(), h('span', { class: 'brand__text' }, 'CCR', h('span', { class: 'brand__name' }, t('app.name')))),
       navigation(can, activeSection),
       h('div', { class: 'sidebar__footer' },
         h('span', { class: 'sidebar__label' }, t('shell.organization')),

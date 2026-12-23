@@ -29,9 +29,32 @@ export const dateTime = (value) =>
 export const day = (value) =>
   formatDateTime(value, { timeStyle: undefined, timeZone: 'UTC' });
 
+// The register stores these names in English.
+const PLACES_AR = {
+  'Abu Dhabi': 'أبوظبي',
+  Dubai: 'دبي',
+  Sharjah: 'الشارقة',
+  Ajman: 'عجمان',
+  'Umm Al Quwain': 'أم القيوين',
+  'Ras Al Khaimah': 'رأس الخيمة',
+  Fujairah: 'الفجيرة',
+  'Al Ain': 'العين',
+};
+
+export const placeName = (name) => (isArabic() && PLACES_AR[name]) || text(name);
+
+/** The stored spelling, so that a search for an emirate in Arabic finds it. */
+export const placeQuery = (query) =>
+  Object.keys(PLACES_AR).find((name) => PLACES_AR[name] === query.trim()) || query;
+
+export const countryName = (code) => {
+  if (code === 'AE') return L('الإمارات العربية المتحدة', 'United Arab Emirates');
+  return text(code);
+};
+
 /** City and region, once when they have the same name. */
 export const place = ({ city, region }) =>
-  [...new Set([city, region])].filter(Boolean).join(L('، ', ', '));
+  [...new Set([city, region])].filter(Boolean).map(placeName).join(L('، ', ', '));
 
 export function money(value, currency) {
   if (value === null || value === undefined || value === '') return '—';
@@ -43,6 +66,9 @@ export function money(value, currency) {
   // code and the number in order inside Arabic text.
   return `\u2066${currency || ''} ${amount}\u2069`.replace('\u2066 ', '\u2066');
 }
+
+export const currencyName = (code) =>
+  new Intl.DisplayNames([getLanguage()], { type: 'currency' }).of(code);
 
 export const roleLabel = (role) => lookup('role', role);
 export const actionLabel = (action) => lookup('audit.action', action);

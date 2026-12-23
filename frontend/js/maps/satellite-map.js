@@ -126,6 +126,7 @@ export function mountCollateralMap(container, items = [], language = 'en') {
     zoomAnimation: false,
   })
     .setView(UAE_DEFAULT_CENTER, UAE_DEFAULT_ZOOM);
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>');
 
   const uaeBounds = L.latLngBounds([22.4, 50.9], [26.6, 56.7]);
   const outside = items.filter(hasCoordinates).filter((item) =>
@@ -192,9 +193,11 @@ export function mountCollateralMap(container, items = [], language = 'en') {
   // fit the map to the UAE locations and say how many are elsewhere.
   const domestic = markers.filter((marker) => uaeBounds.contains(marker.getLatLng()));
   const shown = domestic.length ? domestic : markers;
-  if (shown.length) {
-    map.fitBounds(L.featureGroup(shown).getBounds().pad(0.15), { maxZoom: 13, animate: false });
-  } else {
+  const fit = () => {
+    if (shown.length) map.fitBounds(L.featureGroup(shown).getBounds(), { padding: [28, 28], maxZoom: 13, animate: false });
+  };
+  fit();
+  if (!shown.length) {
     const empty = document.createElement('p');
     empty.className = 'ccr-map-empty';
     empty.textContent = ar
@@ -203,7 +206,15 @@ export function mountCollateralMap(container, items = [], language = 'en') {
     container.append(empty);
   }
 
-  const observer = new ResizeObserver(() => map.invalidateSize());
+  // Turning a tablet changes the size. Fit again, unless the user moved the map.
+  let moved = false;
+  map.on('dragstart', () => { moved = true; });
+  mapElement.querySelector('.leaflet-control-zoom')?.addEventListener('click', () => { moved = true; });
+  mapElement.addEventListener('dblclick', () => { moved = true; });
+  const observer = new ResizeObserver(() => {
+    map.invalidateSize();
+    if (!moved) fit();
+  });
   observer.observe(container);
 
   return () => {

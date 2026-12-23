@@ -5,6 +5,7 @@
 import { h } from '../core/dom.js';
 import { t } from '../i18n/index.js';
 import { button, field } from './components.js';
+import { icon } from './icons.js';
 import { L, errorMessage } from './text.js';
 
 let sequence = 0;
@@ -23,7 +24,7 @@ export function openDialog({ title, content, actions = [], wide = false, onClose
       h('h2', { id: titleId }, title),
       h('button', {
         type: 'button', class: 'icon-btn', 'aria-label': t('common.close'), onClick: () => dialog.close(),
-      }, '×'),
+      }, icon('close')),
     ),
     h('div', { class: 'dialog__body' }, content),
     actions.length ? h('div', { class: 'dialog__actions' }, ...actions) : null,

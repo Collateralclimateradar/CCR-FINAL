@@ -84,7 +84,7 @@ export function usersPage(ctx) {
     },
     { label: L('أُضيف', 'Added'), cell: (user) => day(user.created_at) },
     {
-      label: L('إجراءات', 'Actions'),
+      label: L('إجراءات', 'Actions'), actions: true,
       cell: (user) => h('div', { class: 'toolbar' },
         button(L('تعديل', 'Edit'), () => edit(user)),
         user.id === ctx.user.id ? null : [
@@ -92,7 +92,7 @@ export function usersPage(ctx) {
           button(user.is_active ? L('تعطيل', 'Deactivate') : L('تفعيل', 'Activate'), () => setActive(user, !user.is_active)),
         ]),
     },
-  ], users, L('المستخدمون', 'Users')));
+  ], users, L('المستخدمون', 'Users'), { wide: true }));
 
   return page(
     pageHeader(L('المستخدمون', 'Users'), L('من يمكنه الدخول إلى بيانات مؤسستك وما الذي يمكنه فعله.', 'Who can access your institution’s data, and what they can do.'), [

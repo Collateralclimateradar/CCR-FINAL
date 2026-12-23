@@ -5,14 +5,14 @@ import { h } from '../core/dom.js';
 import { getLanguage } from '../i18n/index.js';
 import { mountCollateralMap } from '../maps/satellite-map.js';
 import {
-  badge, busyButton, button, card, code, emptyState, facts, hazardList,
-  linkButton, loadInto, notice, notify, page, pageHeader, region,
+  badge, busyButton, button, card, code, emptyState, facts, hazardColumns,
+  hazardList, loadInto, notice, notify, page, pageHeader, region,
   syntheticBadge, table,
 } from '../ui/components.js';
 import { confirmDialog, formDialog, openDialog } from '../ui/dialog.js';
 import {
-  L, dateTime, day, errorMessage, hazardLabel, levelLabel, linkageLabel,
-  loanStatusLabel, money, num, place, propertyLabel, text,
+  L, countryName, dateTime, day, errorMessage, hazardLabel, levelLabel, linkageLabel,
+  loanStatusLabel, money, num, place, placeName, propertyLabel, text,
 } from '../ui/text.js';
 import { renderAnalysis } from '../ui/analysis.js';
 import { openCollateralForm } from './collateral-form.js';
@@ -40,7 +40,7 @@ function sourceFacts(hazards) {
   const [first] = hazards;
   return facts([
     [L('المصدر', 'Source'), first.source],
-    [L('المنطقة الإدارية', 'Administrative area'), text(first.administrative_area)],
+    [L('المنطقة الإدارية', 'Administrative area'), placeName(first.administrative_area)],
     [L('تاريخ جلب البيانات', 'Data retrieved'), dateTime(first.retrieved_at)],
   ]);
 }
@@ -87,7 +87,7 @@ export function collateralDetailPage(ctx) {
       table([
         { label: L('تاريخ الفحص', 'Screened'), cell: (item) => dateTime(item.screened_at) },
         { label: L('الموقع', 'Location'), cell: (item) => code(`${item.latitude}, ${item.longitude}`) },
-        { label: L('الأخطار', 'Hazards'), cell: (item) => hazardList(item.results) },
+        ...hazardColumns((item) => item.results),
         {
           label: L('المرجع', 'Reference'),
           cell: (item) => {
@@ -96,10 +96,10 @@ export function collateralDetailPage(ctx) {
           },
         },
         ...(ctx.can.analyze ? [{
-          label: L('تحليل', 'Analysis'),
+          label: L('تحليل', 'Analysis'), actions: true,
           cell: (item) => button(L('شرح بالذكاء الاصطناعي', 'Explain with AI'), () => analyze(item.screening_id)),
         }] : []),
-      ], items, L('سجل الفحص', 'Screening history')),
+      ], items, L('سجل الفحص', 'Screening history'), { wide: true }),
       pages > 1 ? h('nav', { class: 'pager' },
         button(L('السابق', 'Previous'), () => { historyPage -= 1; refreshHistory(); }, { disabled: current <= 1 }),
         h('span', {}, `${num(current)} / ${num(pages)} (${num(total)})`),
@@ -148,7 +148,6 @@ export function collateralDetailPage(ctx) {
 
     return [
       pageHeader(item.external_ref, [propertyLabel(item.property_type), place(item)].filter(Boolean).join(L('، ', ', ')), [
-        linkButton(L('كل الضمانات', 'All collateral'), '#/collaterals'),
         canEdit ? button(L('تعديل', 'Edit'), () => openCollateralForm({ ctx, item, onSaved: reload })) : null,
         canEdit ? button(L('أرشفة', 'Archive'), () => confirmDialog({
           title: L('أرشفة الضمان؟', 'Archive this collateral?'),
@@ -168,7 +167,7 @@ export function collateralDetailPage(ctx) {
         !item.is_archived && ctx.can.screen ? busyButton(L('تشغيل الفحص المناخي', 'Run climate screening'), () => screen(reload), {
           variant: 'primary', disabled: item.latitude === null,
         }) : null,
-      ]),
+      ], [L('كل الضمانات', 'All collateral'), '#/collaterals']),
 
       item.is_archived ? notice(L('هذا الضمان مؤرشف ولا يدخل في التقارير.', 'This collateral is archived and excluded from reports.'), 'warning') : null,
 
@@ -185,7 +184,7 @@ export function collateralDetailPage(ctx) {
           : h('div', { class: 'stack' }, map, facts([[L('الإحداثيات', 'Coordinates'), code(`${item.latitude}, ${item.longitude}`)]]))),
         card(L('بيانات السجل', 'Record'), facts([
           [L('مرجع المالك', 'Owner reference'), text(item.owner_reference)],
-          [L('الدولة', 'Country'), text(item.country_code)],
+          [L('الدولة', 'Country'), countryName(item.country_code)],
           [L('نوع البيانات', 'Data type'), syntheticBadge(item.is_synthetic) || L('سجل فعلي', 'Real record')],
           [L('آخر تعديل', 'Last changed'), dateTime(item.updated_at)],
           [L('الوصف', 'Description'), text(item.description)],

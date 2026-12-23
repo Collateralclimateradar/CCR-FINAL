@@ -7,7 +7,7 @@ import {
   badge, button, card, debounce, emptyState, linkButton, loadInto, page,
   pageHeader, pager, region, syntheticBadge, table,
 } from '../ui/components.js';
-import { L, propertyLabel, text } from '../ui/text.js';
+import { L, place, placeQuery, propertyLabel, text } from '../ui/text.js';
 import { openCollateralForm } from './collateral-form.js';
 
 const LIMIT = 50;
@@ -32,7 +32,7 @@ export function collateralsPage(ctx) {
 
   const refresh = loadInto(
     results,
-    () => collateralApi.list(ctx.orgId, { limit: LIMIT, ...filters }),
+    () => collateralApi.list(ctx.orgId, { limit: LIMIT, ...filters, q: placeQuery(filters.q) }),
     ({ items, total }) => {
       if (!items.length) {
         return filters.q
@@ -46,13 +46,12 @@ export function collateralsPage(ctx) {
         table([
           { label: L('المرجع', 'Reference'), cell: (item) => h('a', { class: 'code', href: `#/collaterals/${item.id}` }, item.external_ref) },
           { label: L('نوع العقار', 'Property type'), cell: (item) => propertyLabel(item.property_type) },
-          { label: L('المنطقة', 'Region'), cell: (item) => text(item.region) },
-          { label: L('المدينة', 'City'), cell: (item) => text(item.city) },
+          { label: L('الموقع', 'Location'), cell: (item) => text(place(item)) },
           {
-            label: L('الموقع', 'Location'),
+            label: L('الإحداثيات', 'Coordinates'),
             cell: (item) => (item.latitude === null
-              ? badge(L('بلا إحداثيات', 'No coordinates'), 'warning')
-              : L('محدد', 'Recorded')),
+              ? badge(L('غير مسجلة', 'Missing'), 'warning')
+              : L('مسجلة', 'Recorded')),
           },
           {
             label: L('الحالة', 'Status'),
