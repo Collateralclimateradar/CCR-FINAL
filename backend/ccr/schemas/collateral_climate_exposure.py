@@ -63,6 +63,8 @@ class CollateralClimateExposureRead(BaseModel):
     property_type: str
     region: str | None
     city: str | None
+    latitude: Decimal | None
+    longitude: Decimal | None
     is_synthetic: bool
 
     has_climate_screening: bool

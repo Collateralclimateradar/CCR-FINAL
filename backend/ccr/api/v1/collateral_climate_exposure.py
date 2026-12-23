@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from ccr.api.auth_deps import get_current_user
@@ -13,6 +13,7 @@ from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import Organization, User
 from ccr.schemas.collateral_climate_exposure import (
+    CollateralClimateExposureRead,
     CollateralClimateExposureReportRead,
     ConcentrationReportRead,
 )
@@ -142,3 +143,23 @@ def export_collateral_climate_exposure_report(
             "Cache-Control": "no-store",
         },
     )
+
+
+# Declared last, so that the fixed paths above are matched first.
+@router.get("/{collateral_id}", response_model=CollateralClimateExposureRead)
+def read_single_collateral_climate_exposure(
+    collateral_id: uuid.UUID,
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+):
+    """Return the report entry of one active collateral."""
+
+    report = get_collateral_climate_exposure_report(
+        db,
+        organization_id=org.id,
+        max_age_days=get_climate_screening_max_age_days(org),
+        collateral_id=collateral_id,
+    )
+    if not report.items:
+        raise HTTPException(status_code=404, detail="Collateral not found.")
+    return report.items[0]

@@ -12,13 +12,21 @@
     content="Collateral Climate Radar — Making Climate Risk Visible Across Real Estate Collateral."
   >
 
+  <!-- When the API address changes, change connect-src below as well. -->
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://*.tile.openstreetmap.org https://ibasemaps-api.arcgis.com; connect-src https://ccr-backend-oep5.onrender.com; base-uri 'none'; form-action 'none'"
+  >
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
   <meta
     name="ccr-api-base"
     content="https://ccr-backend-oep5.onrender.com/api/v1"
   >
 
-  <!-- Add a licensed ArcGIS API key here when available.
-       Restrict the key to the approved CCR website origins. -->
+  <!-- Satellite imagery is shown only with a licensed ArcGIS API key.
+       This key is public in the page source, so restrict it to the
+       approved CCR website origins. Leave it empty to show the street map. -->
   <meta name="ccr-map-api-key" content="">
 
   <title>Collateral Climate Radar</title>
@@ -28,47 +36,18 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23101D2B'/%3E%3Cpath d='M5 13c2.2-1.8 4.3-1.8 7 0s4.8 1.8 7 0' fill='none' stroke='%23D4B77A' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"
   >
 
-  <!-- Font loading -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  >
-
-  <!-- Leaflet -->
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-  >
+  <!-- Fonts and Leaflet are served from this site, not from third parties. -->
+  <link rel="stylesheet" href="./css/fonts.css">
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
 
   <!-- CCR Styles -->
   <link rel="stylesheet" href="./css/design-system.css">
   <link rel="stylesheet" href="./css/layout.css">
   <link rel="stylesheet" href="./css/satellite-map.css">
+  <link rel="stylesheet" href="./css/components.css">
 
-  <!-- Restore saved language and theme -->
-  <script>
-    (function () {
-      try {
-        var root = document.documentElement;
-        var lang = localStorage.getItem('ccr.lang');
-        var theme = localStorage.getItem('ccr.theme');
-
-        if (lang === 'ar' || lang === 'en') {
-          root.lang = lang;
-          root.dir = lang === 'ar' ? 'rtl' : 'ltr';
-        }
-
-        if (theme === 'light' || theme === 'dark') {
-          root.dataset.theme = theme;
-        }
-      } catch (error) {
-        // Keep default preferences.
-      }
-    })();
-  </script>
+  <!-- Restore saved language and theme before the first paint -->
+  <script src="./js/boot.js"></script>
 </head>
 
 <body>
@@ -83,7 +62,7 @@
 
   <noscript>
     <main>
-      <p style="padding:24px;font-family:sans-serif">
+      <p>
         JavaScript is required to use Collateral Climate Radar.
         <br>
         يتطلب تشغيل منصة كولترال كلايمت رادار تفعيل JavaScript.
@@ -91,12 +70,7 @@
     </main>
   </noscript>
 
-  <script
-    defer
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-  ></script>
-
+  <script defer src="./vendor/leaflet/leaflet.js"></script>
   <script type="module" src="./js/app.js"></script>
-  <script type="module" src="./js/maps/satellite-map.js"></script>
 </body>
 </html>

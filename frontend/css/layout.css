@@ -77,11 +77,11 @@
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-pop);
   text-decoration: none;
 }
 
 .skip-link:focus {
+  box-shadow: var(--shadow-pop);
   top: max(16px, env(safe-area-inset-top));
 }
 

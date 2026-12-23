@@ -32,6 +32,7 @@ export function setAuthHooks(next = {}) {
 }
 
 function kindFromStatus(status) {
+  if (status === 400) return 'badRequest';
   if (status === 401) return 'unauthorized';
   if (status === 403) return 'forbidden';
   if (status === 404) return 'notFound';
@@ -63,8 +64,14 @@ function extractDetail(data) {
   if (Array.isArray(detail)) {
     return (
       detail
-        .map((item) => item?.msg)
-        .filter((message) => typeof message === 'string')
+        .filter((item) => typeof item?.msg === 'string')
+        .map((item) => {
+          const field = Array.isArray(item.loc) ? item.loc.at(-1) : null;
+          const message = item.msg.replace(/^Value error, /, '');
+          return typeof field === 'string' && field !== 'body'
+            ? `${field}: ${message}`
+            : message;
+        })
         .join('; ') || null
     );
   }
@@ -111,6 +118,13 @@ function parseResponse(text) {
   }
 }
 
+function readFilename(response) {
+  const header = response.headers.get('Content-Disposition') || '';
+  return /filename="([^"]+)"/.exec(header)?.[1] || 'ccr-download';
+}
+
+// as: 'json' returns the body, 'page' returns { items, total } for a list,
+// and 'file' returns { blob, filename }.
 export async function request(path, {
   method = 'GET',
   query,
@@ -119,6 +133,7 @@ export async function request(path, {
   auth = true,
   timeoutMs = REQUEST_TIMEOUT_MS,
   signal,
+  as = 'json',
 } = {}) {
   if (
     !Number.isFinite(timeoutMs) ||
@@ -193,6 +208,7 @@ export async function request(path, {
 
   let response;
   let responseText;
+  let blob;
 
   try {
     response = await fetch(url, {
@@ -204,7 +220,11 @@ export async function request(path, {
       cache: 'no-store',
     });
 
-    responseText = await response.text();
+    if (as === 'file' && response.ok) {
+      blob = await response.blob();
+    } else {
+      responseText = await response.text();
+    }
   } catch (error) {
     if (timedOut) {
       throw new ApiError('timeout', { cause: error });
@@ -246,6 +266,16 @@ export async function request(path, {
     }
 
     throw error;
+  }
+
+  if (as === 'file') {
+    return { blob, filename: readFilename(response) };
+  }
+
+  if (as === 'page') {
+    const items = Array.isArray(data) ? data : [];
+    const total = Number(response.headers.get('X-Total-Count') ?? NaN);
+    return { items, total: Number.isFinite(total) ? total : items.length };
   }
 
   return data;

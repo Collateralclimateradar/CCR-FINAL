@@ -120,6 +120,8 @@ class CollateralClimateExposure:
     screening_freshness: str = "unknown"
     screening_age_days: int | None = None
     missing_hazards: tuple[str, ...] = ()
+    latitude: Decimal | None = None
+    longitude: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -188,6 +190,7 @@ def get_collateral_climate_exposure_report(
     *,
     organization_id: uuid.UUID,
     max_age_days: int | None = None,
+    collateral_id: uuid.UUID | None = None,
 ) -> CollateralClimateExposureReport:
     """Build a read-only climate and allocated-loan exposure report.
 
@@ -204,6 +207,8 @@ def get_collateral_climate_exposure_report(
     max_age_days is the organization's screening freshness policy. Without it,
     screenings never expire by age.
 
+    collateral_id limits the report to one collateral.
+
     No provider calls or database writes are performed.
     """
 
@@ -218,6 +223,11 @@ def get_collateral_climate_exposure_report(
             Collateral.id.asc(),
         )
     )
+
+    if collateral_id is not None:
+        collateral_statement = collateral_statement.where(
+            Collateral.id == collateral_id
+        )
 
     collaterals = db.scalars(collateral_statement).all()
 
@@ -505,6 +515,8 @@ def get_collateral_climate_exposure_report(
                 screening_freshness=lifecycle.freshness_status,
                 screening_age_days=lifecycle.screening_age_days,
                 missing_hazards=missing_hazards,
+                latitude=collateral.latitude,
+                longitude=collateral.longitude,
             )
         )
 

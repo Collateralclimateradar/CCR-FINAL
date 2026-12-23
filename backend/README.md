@@ -4,14 +4,17 @@ Backend services for Climate Guard AI, a banking climate-risk platform focused o
 
 Product tagline: Making Climate Risk Visible Across Real Estate Collateral.
 
-Current status: Active development. The backend contains core banking data models, authentication, organization-scoped access, collateral and loan workflows, geographic climate screening, and exposure reporting. It is not yet a production-ready banking system.
+Current status: Active development. The backend serves the CCR web app in frontend/. See the repository README for the state of the whole platform and what still blocks production use.
 
 1. Current capabilities
 
 Identity and access
 
 * User login using email and password.
-* JWT access tokens.
+* JWT access tokens, ended at once when a password, role or account status changes.
+* Login throttling: 10 failed attempts per email in 15 minutes.
+* User management by bank administrators, with one-time temporary passwords.
+* Bank onboarding by CCR platform administrators, who cannot read bank portfolios.
 * Authenticated current-user endpoint.
 * Organization-scoped data access.
 * Role-based authorization for protected operations.
@@ -22,9 +25,10 @@ Banking collateral data
 * Organization and user models.
 * Collateral creation, retrieval, update, archive, and restore.
 * Organization-level collateral isolation.
-* CSV collateral import preview and execution.
+* CSV and Excel collateral import with a preview. Existing references, swapped coordinates and coordinates outside the country are reported.
 * Property valuation records.
-* Loan and collateral allocation workflows.
+* Loan register and loan-to-collateral allocations. Row locks keep the total within the outstanding balance, and an integrity report checks existing data.
+* Edits based on an outdated record are refused with 409.
 * Audit events for supported operations.
 
 Climate data and geographic screening
@@ -39,6 +43,8 @@ Climate data and geographic screening
 * Stored screening results include provider, source, retrieval time, coordinates, hazard classification, and assessment scope.
 * Screening history and current screening status endpoints.
 * Lifecycle checks for collateral location changes.
+* Portfolio screening runs that survive outages and restarts, record a reason for every collateral that was not screened, and can be continued, retried or cancelled.
+* Optional AI explanation of a saved screening. It never changes a classification.
 
 Important limitation: Geographic screening is not a property-level engineering assessment. Administrative-area hazard classifications do not establish the exact risk to an individual building, its vulnerability, or its expected financial loss.
 
@@ -46,6 +52,8 @@ Climate exposure reporting
 
 * Authenticated, organization-scoped collateral climate exposure report.
 * Reporting can connect available collateral, climate screening, loan, and allocation information.
+* Concentration by region, city or property type, within each currency.
+* CSV and Excel export, recorded in the audit log.
 * The report endpoint is read-only and does not trigger new provider requests or modify records.
 
 2. Important API areas
@@ -54,12 +62,19 @@ All version 1 endpoints use the /api/v1 prefix.
 
 Area	Purpose
 /health	Application and database health
-/auth	Login and current-user information
-/collaterals	Collateral operations
-/organizations/{organization_id}/collaterals	Organization-scoped collateral climate screening
-/organizations/{organization_id}/collateral-climate-exposure	Collateral climate exposure report
-/audit	Audit event access
-/loan-collateral-allocations	Loan and collateral allocation workflows
+/auth	Login, current user and password change
+/platform-admin/organizations	Bank onboarding (platform administrators)
+
+Below /organizations/{organization_id}:
+
+/users	User management (bank administrators)
+/collaterals	Collateral, import, valuations, screening and AI explanation
+/loans	Loan register and /loans/{loan_id}/collateral-allocations
+/loan-collateral-integrity	Integrity report
+/climate-screening-runs	Portfolio screening
+/climate-screening-policy	Screening age limit
+/collateral-climate-exposure	Exposure report, /concentration and /export
+/audit-logs	Audit log
 
 For exact request and response schemas, use the API source code and the interactive API documentation in a non-production environment.
 
@@ -114,9 +129,15 @@ Install development dependencies:
 
 pip install -r requirements-dev.txt
 
-Run the backend test suite:
+Run the backend test suite. It uses SQLite, and needs no database server:
 
 pytest
+
+The locking and concurrency tests need PostgreSQL:
+
+DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/ccr_test pytest tests/*_postgres.py
+
+The acceptance tests are described in the repository README.
 
 GitHub Actions runs the configured backend tests. A successful test run confirms that the executed tests passed; it does not by itself establish production readiness or regulatory compliance.
 
@@ -142,9 +163,7 @@ The following areas still require implementation, validation, or production hard
 * Document provider limitations, geographic resolution, and data freshness.
 * Develop and validate a defensible climate-risk methodology.
 * Develop a separately validated methodology for financial impact.
-* Connect the frontend to authenticated backend APIs.
-* Complete end-to-end integration testing.
-* Strengthen production security, monitoring, backups, and operational controls.
+* Set up monitoring, backups and an independent security test.
 * Update deployment and bank-integration documentation.
 
 9. Data and regulatory principles

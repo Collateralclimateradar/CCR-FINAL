@@ -1,101 +1,48 @@
-
 // CCR — Hash Router
 //
 // Supports routes such as:
 //   #/overview
 //   #/collaterals
-//   #/exposure
+//   #/collaterals/<id>
 //
-// Only registered routes are accepted.
+// Only registered routes are accepted. Later segments are route parameters.
 
-function getRouteNames(routes) {
-  if (
-    !routes ||
-    typeof routes !== 'object' ||
-    Array.isArray(routes)
-  ) {
-    return [];
-  }
+function readSegments() {
+  if (typeof window === 'undefined') return [];
 
-  return Object.keys(routes);
-}
-
-function readRouteName() {
-  if (typeof window === 'undefined') {
-    return '';
-  }
-
-  const hash = window.location.hash || '';
-
-  return hash
+  return (window.location.hash || '')
     .replace(/^#\/?/, '')
-    .split(/[/?#]/)[0]
-    .trim();
+    .split(/[?#]/)[0]
+    .split('/')
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment.trim());
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean);
 }
 
+/** Return { name, params } and fall back to the first registered route. */
 export function currentRoute(routes) {
-  const names = getRouteNames(routes);
+  const names = Object.keys(routes);
+  const [name, ...params] = readSegments();
 
-  if (names.length === 0) {
-    return null;
-  }
-
-  const requestedName = readRouteName();
-
-  if (
-    requestedName &&
-    Object.hasOwn(routes, requestedName)
-  ) {
-    return requestedName;
-  }
-
-  return names[0];
+  return name && Object.hasOwn(routes, name)
+    ? { name, params }
+    : { name: names[0], params: [] };
 }
 
-export function startRouter(routes, onChange) {
-  if (
-    !routes ||
-    typeof routes !== 'object' ||
-    Array.isArray(routes) ||
-    Object.keys(routes).length === 0
-  ) {
-    throw new TypeError(
-      'Router requires a non-empty routes object.',
-    );
-  }
-
+export function startRouter(onChange) {
   if (typeof onChange !== 'function') {
-    throw new TypeError(
-      'Router onChange must be a function.',
-    );
+    throw new TypeError('Router onChange must be a function.');
   }
 
-  let lastRoute = null;
-
-  function handleRouteChange() {
-    const nextRoute = currentRoute(routes);
-
-    if (!nextRoute || nextRoute === lastRoute) {
-      return;
-    }
-
-    lastRoute = nextRoute;
-    onChange(nextRoute);
-  }
-
-  window.addEventListener(
-    'hashchange',
-    handleRouteChange,
-  );
-
-  // Resolve the initial route immediately.
-  handleRouteChange();
-
-  // Return cleanup function to prevent duplicate listeners.
-  return function stopRouter() {
-    window.removeEventListener(
-      'hashchange',
-      handleRouteChange,
-    );
-  };
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
 }
+
+export const navigate = (path) => {
+  window.location.hash = `#/${path}`;
+};

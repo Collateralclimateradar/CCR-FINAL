@@ -29,10 +29,10 @@
   /* Typography */
   --text: #202B33;
   --text-muted: #586873;
-  --text-subtle: #74838C;
+  --text-subtle: #5E6D76;
 
   --font-latin: "Inter", "Helvetica Neue", Arial, sans-serif;
-  --font-arabic: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif;
+  --font-arabic: "IBM Plex Sans Arabic", "Inter", Tahoma, Arial, sans-serif;
   --font: "Inter", "IBM Plex Sans Arabic", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
@@ -52,11 +52,13 @@
   --info-text: #285D78;
   --info-bg: #EAF1F5;
 
-  /* Climate hazard levels */
-  --lvl-low: #39816A;
-  --lvl-moderate: #B58A36;
-  --lvl-high: #C16B3F;
-  --lvl-very_high: #A83D46;
+  /* Climate hazard levels: one hue, darker as the level rises.
+     The order survives color blindness and grayscale printing, and a low
+     level is not shown in a "safe" green. */
+  --lvl-low: #DFAE7C;
+  --lvl-moderate: #C67E43;
+  --lvl-high: #A0471D;
+  --lvl-very_high: #64200F;
   --lvl-unknown: #7D8990;
 
   /* Sidebar */
@@ -145,10 +147,11 @@
   --info-text: #91C3DE;
   --info-bg: #243A48;
 
-  --lvl-low: #69B391;
-  --lvl-moderate: #D3B16A;
-  --lvl-high: #D78C69;
-  --lvl-very_high: #DB7881;
+  /* On a dark surface the ramp runs the other way: brighter is higher. */
+  --lvl-low: #7A5339;
+  --lvl-moderate: #AF6D41;
+  --lvl-high: #DE8F56;
+  --lvl-very_high: #FAD2A8;
   --lvl-unknown: #A0ADB4;
 
   --sidebar-bg: #19242C;
@@ -842,7 +845,7 @@ textarea.input {
   background: var(--lvl-unknown);
 }
 
-.seg--none {
+.seg--not_screened {
   background: repeating-linear-gradient(
     135deg,
     var(--border-strong) 0 4px,

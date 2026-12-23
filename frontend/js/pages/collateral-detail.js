@@ -1,0 +1,231 @@
+// CCR — One collateral: location, climate screening, loans and valuations.
+
+import { collateralApi, exposureApi } from '../api/endpoints.js';
+import { h } from '../core/dom.js';
+import { getLanguage } from '../i18n/index.js';
+import { mountCollateralMap } from '../maps/satellite-map.js';
+import {
+  badge, busyButton, button, card, code, emptyState, facts, hazardList,
+  linkButton, loadInto, notice, notify, page, pageHeader, region,
+  syntheticBadge, table,
+} from '../ui/components.js';
+import { confirmDialog, formDialog, openDialog } from '../ui/dialog.js';
+import {
+  L, dateTime, day, errorMessage, hazardLabel, levelLabel, linkageLabel,
+  loanStatusLabel, money, num, place, propertyLabel, text,
+} from '../ui/text.js';
+import { renderAnalysis } from '../ui/analysis.js';
+import { openCollateralForm } from './collateral-form.js';
+
+const HISTORY_SIZE = 5;
+
+function screeningNotices(report) {
+  const notices = [];
+  if (!report.location_available) {
+    notices.push(notice(L('أضف الإحداثيات لتتمكن من فحص هذا الضمان مناخيًا.', 'Add coordinates to screen this collateral for climate hazards.'), 'warning'));
+  } else if (report.location_changed_since_screening) {
+    notices.push(notice(L('تغيّر الموقع بعد آخر فحص. النتائج أدناه تخص الموقع السابق.', 'The location changed after the last screening. The results below are for the previous location.'), 'warning'));
+  } else if (report.screening_freshness === 'stale') {
+    notices.push(notice(L(`عمر الفحص ${num(report.screening_age_days)} يومًا، وتجاوز سياسة مؤسستك.`, `This screening is ${num(report.screening_age_days)} days old, which is past your institution’s policy.`), 'warning'));
+  }
+  if (report.has_climate_screening && report.missing_hazards.length) {
+    const names = report.missing_hazards.map(hazardLabel).join(L('، ', ', '));
+    notices.push(notice(L(`الفحص غير مكتمل. لا توجد نتيجة لـ: ${names}.`, `This screening is incomplete. No result for: ${names}.`), 'warning'));
+  }
+  return notices;
+}
+
+function sourceFacts(hazards) {
+  if (!hazards.length) return null;
+  const [first] = hazards;
+  return facts([
+    [L('المصدر', 'Source'), first.source],
+    [L('المنطقة الإدارية', 'Administrative area'), text(first.administrative_area)],
+    [L('تاريخ جلب البيانات', 'Data retrieved'), dateTime(first.retrieved_at)],
+  ]);
+}
+
+export function collateralDetailPage(ctx) {
+  const [collateralId] = ctx.params;
+  const container = region();
+  const history = region();
+  const valuations = region();
+  // Shown once the record itself has loaded.
+  const records = h('div', { class: 'stack', hidden: true });
+  let unmountMap = null;
+  let refreshHistory = null;
+  let refreshValuations = null;
+
+  const load = async () => {
+    const item = await collateralApi.get(ctx.orgId, collateralId);
+    const report = item.is_archived ? null : await exposureApi.one(ctx.orgId, collateralId);
+    return { item, report };
+  };
+
+  async function screen(refresh) {
+    await collateralApi.screen(ctx.orgId, collateralId);
+    notify(L('اكتمل الفحص المناخي وحُفظت النتائج.', 'Climate screening finished and the results were saved.'), 'success');
+    await refresh();
+  }
+
+  function analyze(screeningId) {
+    const body = region();
+    openDialog({
+      title: L('تحليل Climate Guard AI 1.0', 'Climate Guard AI 1.0 analysis'),
+      content: body, wide: true,
+    });
+    loadInto(body, () => collateralApi.analyze(ctx.orgId, collateralId, screeningId, getLanguage()), (result) => [
+      renderAnalysis(result.analysis),
+      notice(L('نص مُنشأ آليًا يشرح نتائج الفحص المحفوظة فقط. راجعه قبل استخدامه، وهو لا يغيّر أي تصنيف.', 'Generated text that explains the saved screening only. Review it before use. It does not change any classification.')),
+      h('p', { class: 'field__hint' }, `${L('النموذج', 'Model')}: `, code(result.model)),
+    ]);
+  }
+
+  function drawHistory({ items, total, pages, page: current }) {
+    if (!items.length) return emptyState(L('لا توجد فحوصات محفوظة', 'No saved screenings'), L('عدم وجود نتيجة لا يعني انخفاض المخاطر.', 'No result does not mean low risk.'));
+    return [
+      table([
+        { label: L('تاريخ الفحص', 'Screened'), cell: (item) => dateTime(item.screened_at) },
+        { label: L('الموقع', 'Location'), cell: (item) => code(`${item.latitude}, ${item.longitude}`) },
+        { label: L('الأخطار', 'Hazards'), cell: (item) => hazardList(item.results) },
+        {
+          label: L('المرجع', 'Reference'),
+          cell: (item) => {
+            const url = item.results.find((result) => /^https:\/\//.test(result.reference_url || ''))?.reference_url;
+            return url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, L('صفحة المصدر', 'Source page')) : '—';
+          },
+        },
+        ...(ctx.can.analyze ? [{
+          label: L('تحليل', 'Analysis'),
+          cell: (item) => button(L('شرح بالذكاء الاصطناعي', 'Explain with AI'), () => analyze(item.screening_id)),
+        }] : []),
+      ], items, L('سجل الفحص', 'Screening history')),
+      pages > 1 ? h('nav', { class: 'pager' },
+        button(L('السابق', 'Previous'), () => { historyPage -= 1; refreshHistory(); }, { disabled: current <= 1 }),
+        h('span', {}, `${num(current)} / ${num(pages)} (${num(total)})`),
+        button(L('التالي', 'Next'), () => { historyPage += 1; refreshHistory(); }, { disabled: current >= pages })) : null,
+    ];
+  }
+  let historyPage = 1;
+
+  function addValuation() {
+    formDialog({
+      title: L('إضافة تقييم', 'Add valuation'),
+      submitLabel: L('إضافة تقييم', 'Add valuation'),
+      fields: [
+        { name: 'value_amount', label: L('القيمة', 'Value'), type: 'number', min: '0', step: '0.01', required: true },
+        { name: 'currency', label: L('العملة', 'Currency'), value: 'AED', pattern: '[A-Za-z]{3}', maxlength: 3, required: true, ltr: true },
+        { name: 'valuation_date', label: L('تاريخ التقييم', 'Valuation date'), type: 'date', required: true },
+        { name: 'source', label: L('المُقيِّم أو المصدر', 'Valuer or source'), maxlength: 100 },
+        { name: 'is_synthetic', type: 'checkbox', label: L('سجل اصطناعي للعرض التجريبي', 'Synthetic record for demonstration'), value: true },
+      ],
+      onSubmit: async (values) => {
+        await collateralApi.addValuation(ctx.orgId, collateralId, { ...values, currency: values.currency.toUpperCase() });
+        notify(L('تمت إضافة التقييم.', 'Valuation added.'), 'success');
+        refresh();
+      },
+    });
+  }
+
+  const refresh = loadInto(container, load, ({ item, report }, reload) => {
+    unmountMap?.();
+    unmountMap = null;
+    historyPage = 1;
+    if (records.hidden) startRecords();
+    else {
+      refreshHistory();
+      refreshValuations();
+    }
+    records.hidden = false;
+
+    const canEdit = ctx.can.edit && !item.is_archived;
+    const map = h('div', { class: 'ccr-map-container ccr-map-container--small' });
+    if (item.latitude !== null) {
+      queueMicrotask(() => {
+        if (map.isConnected) unmountMap = mountCollateralMap(map, [report || { ...item, external_reference: item.external_ref, hazards: [] }], getLanguage());
+      });
+    }
+
+    return [
+      pageHeader(item.external_ref, [propertyLabel(item.property_type), place(item)].filter(Boolean).join(L('، ', ', ')), [
+        linkButton(L('كل الضمانات', 'All collateral'), '#/collaterals'),
+        canEdit ? button(L('تعديل', 'Edit'), () => openCollateralForm({ ctx, item, onSaved: reload })) : null,
+        canEdit ? button(L('أرشفة', 'Archive'), () => confirmDialog({
+          title: L('أرشفة الضمان؟', 'Archive this collateral?'),
+          message: L('سيختفي من التقارير والفحص، ويبقى سجله وتاريخه محفوظين. يمكن للمدير استعادته.', 'It leaves reports and screening. Its record and history are kept, and an administrator can restore it.'),
+          confirmLabel: L('أرشفة', 'Archive'), danger: true,
+          onConfirm: async () => {
+            await collateralApi.archive(ctx.orgId, collateralId);
+            notify(L('تمت أرشفة الضمان.', 'Collateral archived.'), 'success');
+            reload();
+          },
+        })) : null,
+        ctx.can.admin && item.is_archived ? busyButton(L('استعادة', 'Restore'), async () => {
+          await collateralApi.restore(ctx.orgId, collateralId);
+          notify(L('تمت استعادة الضمان.', 'Collateral restored.'), 'success');
+          reload();
+        }, { variant: 'primary' }) : null,
+        !item.is_archived && ctx.can.screen ? busyButton(L('تشغيل الفحص المناخي', 'Run climate screening'), () => screen(reload), {
+          variant: 'primary', disabled: item.latitude === null,
+        }) : null,
+      ]),
+
+      item.is_archived ? notice(L('هذا الضمان مؤرشف ولا يدخل في التقارير.', 'This collateral is archived and excluded from reports.'), 'warning') : null,
+
+      h('div', { class: 'grid-2' },
+        report ? card(L('آخر فحص مناخي', 'Latest climate screening'), h('div', { class: 'stack' },
+          ...screeningNotices(report),
+          hazardList(report.hazards),
+          sourceFacts(report.hazards),
+          facts([[L('تاريخ الفحص', 'Screened'), report.last_screened_at ? dateTime(report.last_screened_at) : L('لم يُفحص', 'Not screened')]]),
+          h('p', { class: 'card__def' }, L('التصنيف على مستوى المنطقة الإدارية، وليس تقييمًا هندسيًا للعقار.', 'Levels describe the administrative area. They are not an engineering assessment of the property.')),
+        )) : null,
+        card(L('الموقع', 'Location'), item.latitude === null
+          ? emptyState(L('لا توجد إحداثيات', 'No coordinates'), canEdit ? L('عدّل الضمان لإضافتها.', 'Edit the collateral to add them.') : null)
+          : h('div', { class: 'stack' }, map, facts([[L('الإحداثيات', 'Coordinates'), code(`${item.latitude}, ${item.longitude}`)]]))),
+        card(L('بيانات السجل', 'Record'), facts([
+          [L('مرجع المالك', 'Owner reference'), text(item.owner_reference)],
+          [L('الدولة', 'Country'), text(item.country_code)],
+          [L('نوع البيانات', 'Data type'), syntheticBadge(item.is_synthetic) || L('سجل فعلي', 'Real record')],
+          [L('آخر تعديل', 'Last changed'), dateTime(item.updated_at)],
+          [L('الوصف', 'Description'), text(item.description)],
+        ])),
+        report ? card(L('القروض والتغطية', 'Loans and coverage'), h('div', { class: 'stack' },
+          report.loan_allocations.length
+            ? table([
+              { label: L('القرض', 'Loan'), cell: (row) => h('a', { class: 'code', href: `#/loans/${row.loan_id}` }, row.loan_reference) },
+              { label: L('الحالة', 'Status'), cell: (row) => loanStatusLabel(row.loan_status) },
+              { label: L('التعرّض المخصص', 'Allocated exposure'), num: true, cell: (row) => money(row.allocated_exposure_amount, row.currency) },
+            ], report.loan_allocations, L('القروض المرتبطة', 'Linked loans'))
+            : emptyState(L('لا يوجد قرض مرتبط', 'No linked loan'), ctx.can.edit ? L('اربط الضمان من صفحة القرض.', 'Link this collateral from the loan’s page.') : null),
+          facts([
+            [L('آخر تقييم', 'Latest valuation'), report.credit_linkage.valuation_amount === null ? '—' : money(report.credit_linkage.valuation_amount, report.credit_linkage.valuation_currency)],
+            [L('التعرّض إلى القيمة', 'Exposure to value'), report.credit_linkage.status === 'comparable' ? `${num(report.credit_linkage.exposure_to_value_pct)}%` : linkageLabel(report.credit_linkage.status)],
+          ]),
+        )) : null,
+      ),
+    ].filter(Boolean);
+  });
+
+  function startRecords() {
+    refreshHistory = loadInto(history, () => collateralApi.screeningHistory(ctx.orgId, collateralId, { page: historyPage, pageSize: HISTORY_SIZE }), drawHistory);
+    refreshValuations = loadInto(valuations, () => collateralApi.valuations(ctx.orgId, collateralId), (items) => (items.length
+      ? table([
+        { label: L('التاريخ', 'Date'), cell: (item) => day(item.valuation_date) },
+        { label: L('القيمة', 'Value'), num: true, cell: (item) => money(item.value_amount, item.currency) },
+        { label: L('المصدر', 'Source'), cell: (item) => text(item.source) },
+        { label: L('نوع البيانات', 'Data type'), cell: (item) => syntheticBadge(item.is_synthetic) || L('سجل فعلي', 'Real record') },
+      ], items, L('التقييمات', 'Valuations'))
+      : emptyState(L('لا توجد تقييمات', 'No valuations'), null)));
+  }
+
+  records.append(
+    card(L('سجل الفحص', 'Screening history'), history),
+    card(L('التقييمات', 'Valuations'), valuations, {
+      actions: ctx.can.edit ? [button(L('إضافة تقييم', 'Add valuation'), addValuation)] : [],
+    }),
+  );
+  const root = page(container, records);
+  ctx.onLeave(() => unmountMap?.());
+  return root;
+}

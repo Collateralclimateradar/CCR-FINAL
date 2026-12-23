@@ -37,6 +37,9 @@ export const API_BASE_URL = readApiBaseUrl();
 
 export const REQUEST_TIMEOUT_MS = 30_000;
 
+// Reports, imports and screening batches can take longer than one record.
+export const BATCH_TIMEOUT_MS = 120_000;
+
 // AI analysis may require additional provider processing time.
 export const AI_TIMEOUT_MS = 90_000;
 

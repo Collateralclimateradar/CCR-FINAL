@@ -137,3 +137,30 @@ def test_excel_export_keeps_text_as_text(api_env):
     cells = {cell.value: cell for cell in book["Collateral"]["A"]}
     assert cells["=1+1"].data_type == "s"
     assert "Notice" in book.sheetnames
+
+
+def test_report_items_carry_coordinates_for_the_map(api_env):
+    org = portfolio(api_env)
+    body = api_env.client.get(org_url(org, BASE), headers=api_env.headers(org)).json()
+    first = body["items"][0]
+    assert (first["latitude"], first["longitude"]) == ("25.204800", "55.270800")
+
+
+def test_single_collateral_report(api_env):
+    org = portfolio(api_env)
+    target = api_env.collateral(org, external_ref="ONE")
+    api_env.allocation(org, api_env.loan(org, external_ref="L-1"), target, "10.00")
+    archived = api_env.collateral(org, is_archived=True)
+    headers = api_env.headers(org)
+
+    response = api_env.client.get(org_url(org, f"{BASE}/{target}"), headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["external_reference"] == "ONE"
+    assert [a["loan_reference"] for a in body["loan_allocations"]] == ["L-1"]
+
+    foreign = api_env.collateral(api_env.bank())
+    for missing in (archived, foreign):
+        assert api_env.client.get(
+            org_url(org, f"{BASE}/{missing}"), headers=headers
+        ).status_code == 404

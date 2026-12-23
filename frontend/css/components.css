@@ -1,0 +1,551 @@
+/* ==========================================================
+   CCR — Components shared by the pages in js/pages
+   ========================================================== */
+
+.page.stack > .page-header {
+  margin-bottom: 0;
+}
+
+.region {
+  min-width: 0;
+}
+
+.region[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.region > * + * {
+  margin-top: var(--sp-4);
+}
+
+.region > .page-header {
+  margin-bottom: var(--dashboard-gap);
+}
+
+.region > .card + .card,
+.region > .grid-2 {
+  margin-top: var(--dashboard-gap);
+}
+
+.stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+h4 {
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+.btn[aria-busy="true"] {
+  cursor: progress;
+}
+
+.btn--danger {
+  background: var(--danger-text);
+  color: var(--surface);
+}
+
+.btn--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.icon-btn {
+  font-size: 20px;
+  line-height: 1;
+  flex: none;
+}
+
+.card__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--dashboard-gap);
+}
+
+.stat__link {
+  margin-top: auto;
+  padding-top: var(--sp-2);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- Tables ---------- */
+
+.table-wrap--full {
+  max-height: none;
+}
+
+.table-wrap--full .table thead th {
+  position: static;
+}
+
+.table .num {
+  white-space: nowrap;
+}
+
+/* Actions stay on one line. The table scrolls sideways when needed. */
+.table .toolbar {
+  flex-wrap: nowrap;
+}
+
+.table .btn {
+  white-space: nowrap;
+}
+
+/* Prevent short cells from breaking inside words. */
+.card .table td,
+.card .table .code {
+  overflow-wrap: normal;
+}
+
+.card .table td {
+  max-width: 44ch;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  color: var(--text-muted);
+}
+
+/* ---------- Filters ---------- */
+
+.filters {
+  margin-bottom: var(--sp-4);
+}
+
+.toolbar__search.input {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+
+.toolbar__select.input {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+}
+
+.inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+}
+
+.inline-field .input {
+  width: auto;
+}
+
+/* ---------- Forms ---------- */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 var(--sp-5);
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.field__hint {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.input[type="file"] {
+  padding-block: 9px;
+  height: auto;
+}
+
+.input[type="number"],
+.input[type="date"] {
+  text-align: start;
+}
+
+[dir="rtl"] .input[type="number"],
+[dir="rtl"] .input[type="date"],
+[dir="rtl"] .input[type="email"],
+[dir="rtl"] .input[type="password"] {
+  text-align: right;
+}
+
+/* ---------- Dialog ---------- */
+
+.dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-pop);
+}
+
+.dialog--wide {
+  width: min(760px, calc(100vw - 24px));
+}
+
+.dialog::backdrop {
+  background: rgba(10, 20, 30, 0.55);
+}
+
+.dialog__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.dialog__body {
+  padding: var(--sp-5);
+  overflow-wrap: anywhere;
+}
+
+.dialog__intro {
+  margin-bottom: var(--sp-4);
+  color: var(--text-muted);
+}
+
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.dialog > .dialog__actions {
+  padding: 0 var(--sp-5) var(--sp-5);
+}
+
+/* ---------- Label and value pairs ---------- */
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: var(--sp-4) var(--sp-5);
+  margin: 0;
+}
+
+.dialog .facts {
+  margin-block: var(--sp-4);
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* ---------- Hazards ---------- */
+
+.hazards {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hazards li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  max-width: 300px;
+  white-space: nowrap;
+}
+
+.hazards__name {
+  color: var(--text-muted);
+}
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 96px;
+  font-weight: 600;
+}
+
+.dist__bar {
+  gap: 2px;
+  background: transparent;
+}
+
+.dist__bar .seg {
+  flex: 1 1 0;
+  min-width: 4px;
+}
+
+.swatch {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+/* The markers keep the light colors in both themes, and so does their legend. */
+.ccr-map-card .legend {
+  --lvl-low: #DFAE7C;
+  --lvl-moderate: #C67E43;
+  --lvl-high: #A0471D;
+  --lvl-very_high: #64200F;
+  --lvl-unknown: #7D8990;
+  margin: var(--sp-3) 0 0;
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  white-space: nowrap;
+}
+
+.share__bar {
+  display: block;
+  width: 72px;
+  height: 8px;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 2px;
+}
+
+.share__bar span {
+  display: block;
+  height: 100%;
+  background: var(--brand-secondary);
+}
+
+/* ---------- Lists and text ---------- */
+
+.issue {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+}
+
+.disclosure summary {
+  padding-block: var(--sp-2);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.analysis {
+  max-width: 75ch;
+  margin-bottom: var(--sp-4);
+  line-height: 1.75;
+}
+
+.analysis > * + * {
+  margin-top: var(--sp-3);
+}
+
+.analysis ul {
+  padding-inline-start: var(--sp-5);
+}
+
+.form-error {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Map ---------- */
+
+.ccr-map-container--small {
+  height: 260px;
+}
+
+.ccr-map-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.ccr-map-container .ccr-map-canvas {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* Below the map, so that it never covers a control or a popup. */
+.ccr-map-status {
+  flex: none;
+  padding: 6px 12px;
+  background: var(--surface);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-xs);
+}
+
+/* ---------- Shell ---------- */
+
+svg.brand__mark {
+  display: block;
+  background: none;
+}
+
+.auth__logo .brand__mark {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #38536A;
+  border-radius: 9px;
+}
+
+.auth__product {
+  margin-bottom: var(--sp-5);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.nav__group + .nav__group {
+  margin-top: var(--sp-5);
+}
+
+.nav__title {
+  padding-inline: 14px;
+  margin-bottom: var(--sp-2);
+  color: var(--text-subtle);
+  font-size: var(--fs-xs);
+}
+
+.sidebar__org {
+  justify-self: start;
+  align-self: flex-start;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.run-status {
+  padding: 6px 12px;
+  background: var(--info-bg);
+  color: var(--info-text);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.account {
+  position: relative;
+  flex: none;
+}
+
+.account summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.account summary::-webkit-details-marker {
+  display: none;
+}
+
+.account__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  z-index: 60;
+  display: grid;
+  gap: var(--sp-2);
+  width: min(280px, calc(100vw - 24px));
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1024px) {
+  .topbar {
+    flex-wrap: nowrap;
+  }
+
+  /* Comfortable touch targets */
+  .btn,
+  .input,
+  .checkbox {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topbar .prefs {
+    flex-wrap: nowrap;
+  }
+
+  .topbar .prefs .btn {
+    min-height: 44px;
+    font-size: var(--fs-xs);
+  }
+
+  /* Prevents iOS from zooming into a focused field. */
+  .input {
+    font-size: 16px;
+  }
+
+  .toolbar__search.input,
+  .toolbar__select.input {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .run-status {
+    display: none;
+  }
+
+  .dialog__body {
+    padding: var(--sp-4);
+  }
+
+  .dialog__actions .btn {
+    flex: 1 1 auto;
+  }
+}
