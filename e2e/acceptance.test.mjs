@@ -319,6 +319,7 @@ step('coordinates outside the UAE use the written emirate, and every page says s
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/stated-screening.png`, fullPage: true });
   await page.getByLabel('Filter by status').selectOption('succeeded');
   await page.getByRole('row', { name: /COL-026.*written emirate/ }).waitFor();
+  await page.getByRole('row', { name: /COL-001.*No remarks/ }).waitFor();
 
   await page.getByRole('link', { name: 'Review these locations' }).click();
   await page.getByRole('heading', { level: 1, name: 'Climate exposure' }).waitFor();
