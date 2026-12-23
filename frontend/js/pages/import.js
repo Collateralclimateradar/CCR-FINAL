@@ -22,7 +22,7 @@ const EXAMPLE = [
 ];
 const FIELDS = [
   'external_ref', 'property_type', 'region', 'city', 'latitude', 'longitude',
-  'coordinates', 'country_code', 'owner_reference', 'description', 'is_synthetic',
+  'coordinates', 'country_code', 'owner_reference', 'description', 'collateral_kind', 'is_synthetic',
 ];
 const COORDINATES = ['latitude', 'longitude'];
 const SHOWN_ISSUES = 200;
@@ -79,8 +79,8 @@ export function importPage(ctx) {
     blob: new Blob([`\ufeff${TEMPLATE_COLUMNS.join(',')}\r\n${EXAMPLE.join(',')}\r\n`], { type: 'text/csv' }),
   });
 
-  const read = (file, mapping = null, first = null) => show(
-    () => collateralApi.importAnalyze(ctx.orgId, file, mapping),
+  const read = (file, { mapping, first, sheet } = {}) => show(
+    () => collateralApi.importAnalyze(ctx.orgId, file, { mapping, sheet }),
     (analysis) => drawAnalysis(file, analysis, first || analysis),
   );
 
@@ -127,7 +127,7 @@ export function importPage(ctx) {
           next.property_types = null;
         }
         next.columns = chosen.map(([index, name]) => ({ index, field: name }));
-        read(file, next, first);
+        read(file, { mapping: next, first });
       } catch (error) {
         if (!(error instanceof ChoiceError)) throw error;
         failure.textContent = error.message;
@@ -140,6 +140,7 @@ export function importPage(ctx) {
     const asks = unsure.length > 0 || missing.length > 0;
 
     return card(L('نتيجة قراءة الملف', 'File check'), h('div', { class: 'stack' },
+      analysis.sheets.length ? sheetChoice(file, analysis) : null,
       preview ? summary(preview, mapping) : null,
       failure,
       asks ? questions({ analysis, unsure, apply }) : h('div', { class: 'toolbar' },
@@ -152,15 +153,29 @@ export function importPage(ctx) {
       preview ? issueTable(preview.issues) : null));
   }
 
+  /** Another sheet has other columns, so it is read from the start. */
+  function sheetChoice(file, { sheets, mapping }) {
+    const control = select(sheets.map((name, index) => [String(index), name]), String(mapping.sheet), {
+      onChange: () => read(file, { sheet: Number(control.value) }),
+    });
+    return field(L('الورقة التي تحتوي على الضمانات', 'Sheet that holds the collateral'), control);
+  }
+
   function summary(preview, mapping) {
     const names = mapping.columns.map((column) => column.field);
     const located = names.includes('coordinates') || names.includes('latitude');
     const unlocated = preview.issues.filter((issue) => issue.code === 'MISSING_COORDINATES').length;
+    const others = preview.issues.filter((issue) => issue.code === 'NOT_REAL_ESTATE').length;
+    const invalid = preview.invalid_rows - others;
     return [
       notice(L(
-        `${num(preview.valid_rows)} صفًا جاهزًا للاستيراد من أصل ${num(preview.total_rows)}، و${num(preview.invalid_rows)} بها أخطاء ولن تُستورد. لم يُحفظ شيء بعد.`,
-        `${num(preview.valid_rows)} of ${num(preview.total_rows)} rows are ready. ${num(preview.invalid_rows)} have errors and will not be imported. Nothing is saved yet.`,
-      ), preview.invalid_rows ? 'warning' : 'success'),
+        `${num(preview.valid_rows)} صفًا جاهزًا للاستيراد من أصل ${num(preview.total_rows)}، و${num(invalid)} بها أخطاء ولن تُستورد. لم يُحفظ شيء بعد.`,
+        `${num(preview.valid_rows)} of ${num(preview.total_rows)} rows are ready. ${num(invalid)} have errors and will not be imported. Nothing is saved yet.`,
+      ), invalid ? 'warning' : 'success'),
+      others ? notice(L(
+        `${num(others)} ليست عقارات، مثل المعدات والنقد، ولن تُستورد. لاستيرادها أيضًا، اختر «لا يُستورد» لعمود تصنيف الضمان في مراجعة الأعمدة.`,
+        `${num(others)} are not real estate, such as equipment and cash, and will not be imported. To import them too, choose “Do not import” for the collateral class column in the column review.`,
+      )) : null,
       !unlocated ? null : notice(located
         ? L(`${num(unlocated)} منها بلا إحداثيات. يمكن استيرادها، لكن لا يمكن فحصها مناخيًا حتى تُضاف.`, `${num(unlocated)} of them have no coordinates. They can be imported, but not screened until coordinates are added.`)
         : L('لا يوجد في الملف عمود للإحداثيات. يمكن استيراد الضمانات، لكن لا يمكن فحصها مناخيًا حتى تُضاف.', 'The file has no coordinates column. The collateral can be imported, but not screened until coordinates are added.'), 'warning'),
@@ -227,7 +242,8 @@ export function importPage(ctx) {
       if (original.field !== column.field) return L('اختيارك', 'Your choice');
       return original.matched_by === 'ai' ? 'Climate Guard AI' : L('اسم معروف', 'Known name');
     };
-    const used = named.filter((column) => column.field).length;
+    // The collateral class only decides which rows are imported.
+    const used = named.filter((column) => column.field && column.field !== 'collateral_kind').length;
 
     return h('details', { class: 'disclosure' },
       h('summary', {}, L(`مراجعة الأعمدة (${num(used)} من ${num(named.length)} ستُستورد)`, `Review the columns (${num(used)} of ${num(named.length)} will be imported)`)),
@@ -253,8 +269,8 @@ export function importPage(ctx) {
     pageHeader(L('استيراد الضمانات', 'Import collateral'), L('ارفع ملف البنك كما هو: Excel ‏(xlsx) أو CSV، حتى 10 ميجابايت و10,000 صف.', 'Upload the bank’s file as it is: Excel (.xlsx) or CSV, up to 10 MB and 10,000 rows.'), [], [L('كل الضمانات', 'All collateral'), '#/collaterals']),
     card(L('الملف', 'File'), h('div', { class: 'stack' },
       field(L('ملف الضمانات', 'Collateral file'), input, L(
-        'يتعرف النظام على الأعمدة العربية والإنجليزية في أول ورقة. يرسل إلى Climate Guard AI أسماء الأعمدة وأنواع العقارات فقط، ولا يرسل بيانات الملاك أو المراجع أو المواقع.',
-        'CCR recognizes Arabic and English columns on the first sheet. It sends only column names and property types to Climate Guard AI, never owners, references or locations.',
+        'يتعرف النظام على ورقة الضمانات وأعمدتها العربية والإنجليزية. يرسل إلى Climate Guard AI أسماء الأعمدة وأنواع العقارات فقط، ولا يرسل بيانات الملاك أو المراجع أو المواقع.',
+        'CCR finds the collateral sheet and recognizes its Arabic and English columns. It sends only column names and property types to Climate Guard AI, never owners, references or locations.',
       )),
       h('div', { class: 'toolbar' }, button(L('تنزيل نموذج', 'Download template'), template)))),
     outcome,

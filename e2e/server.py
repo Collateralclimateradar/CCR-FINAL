@@ -8,6 +8,7 @@ AI model. Everything else, including PostgreSQL, is the production code.
 The database is emptied on every start. Its name must end in "_e2e".
 """
 
+import io
 import json
 import os
 import sys
@@ -33,6 +34,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 import uvicorn  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
+from openpyxl import Workbook  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
@@ -129,6 +131,22 @@ app.dependency_overrides[get_ai_provider] = lambda: ControlledModel()
 app.dependency_overrides[get_optional_ai_provider] = lambda: ControlledColumnModel()
 
 
+def bank_workbook():
+    """A guide sheet first, then the collateral, as banks often send it."""
+
+    book = Workbook()
+    book.active.title = "Data guide"
+    book.active.append(["column_name", "category", "description"])
+    book.active.append(["asset_id", "Asset", "Unique ID"])
+    sheet = book.create_sheet("Main data")
+    sheet.append(["asset_id", "emirate", "latitude", "longitude", "collateral_type", "asset_category"])
+    sheet.append(["UAE-1", "Dubai", 25.2, 55.27, "Real Estate", "Office Complex"])
+    sheet.append(["UAE-2", "Sharjah", 25.3, 55.4, "Equipment", "Data Center"])
+    output = io.BytesIO()
+    book.save(output)
+    return output.getvalue()
+
+
 class WebApp(SimpleHTTPRequestHandler):
     """Serve frontend/ with only the API address and, on request, the map key changed."""
 
@@ -136,7 +154,11 @@ class WebApp(SimpleHTTPRequestHandler):
         super().__init__(*args, directory=str(ROOT / "frontend"), **kwargs)
 
     def do_GET(self):
-        if self.path.split("?")[0] in ("/", "/index.html"):
+        if self.path == "/test/bank-file.xlsx":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(bank_workbook())
+        elif self.path.split("?")[0] in ("/", "/index.html"):
             page = (ROOT / "frontend/index.html").read_text("utf-8")
             assert PRODUCTION_API in page
             body = page.replace(PRODUCTION_API, f"http://localhost:{API_PORT}")
