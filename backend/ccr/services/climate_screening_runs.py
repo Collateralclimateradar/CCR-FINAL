@@ -25,9 +25,11 @@ from ccr.models import (
 )
 from ccr.services.audit import record_audit_event
 from ccr.services.climate_data_provider import (
+    STATED_AREA_LEVEL,
     ClimateDataNotCoveredError,
     ClimateDataUnavailableError,
     ClimateDataValidationError,
+    ClimateHazardResult,
 )
 from ccr.services.climate_location_screening import (
     CollateralLocationMissingError,
@@ -59,6 +61,9 @@ PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
 INVALID_PROVIDER_DATA = "INVALID_PROVIDER_DATA"
 LOCATION_CHANGED = "LOCATION_CHANGED"
 INTERNAL_ERROR = "INTERNAL_ERROR"
+
+# Not a failure: the result is saved, but the coordinates need a review.
+STATED_EMIRATE = "STATED_EMIRATE"
 
 RETRYABLE_REASONS = frozenset(
     {
@@ -113,6 +118,17 @@ def count_items(db: Session, run_id: uuid.UUID) -> dict[str, int]:
     for status, count in rows:
         counts[status] = count
     return counts
+
+
+def count_stated_emirate_items(db: Session, run_id: uuid.UUID) -> int:
+    """Count results that rest on the written emirate, not on coordinates."""
+
+    return db.scalar(
+        select(func.count(ClimateScreeningRunItem.id)).where(
+            ClimateScreeningRunItem.run_id == run_id,
+            ClimateScreeningRunItem.reason_code == STATED_EMIRATE,
+        )
+    )
 
 
 def get_run(
@@ -394,13 +410,20 @@ def _screen_item(
 ) -> dict | None:
     """Screen one item. Returns the outcome to store, or None if saved."""
 
-    def mark_succeeded(screening: ClimateLocationScreening) -> None:
+    def mark_succeeded(
+        screening: ClimateLocationScreening,
+        results: list[ClimateHazardResult],
+    ) -> None:
+        by_stated_emirate = any(
+            result.administrative_level == STATED_AREA_LEVEL
+            for result in results
+        )
         _settle(
             db,
             item_id,
             claimed_at,
             status="succeeded",
-            reason_code=None,
+            reason_code=STATED_EMIRATE if by_stated_emirate else None,
             attempts=attempts + 1,
             finished_at=_now(),
             screening_id=screening.id,

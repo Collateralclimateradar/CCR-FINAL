@@ -24,6 +24,7 @@ from ccr.services.climate_screening_runs import (
     ScreeningRunNotFoundError,
     cancel_run,
     count_items,
+    count_stated_emirate_items,
     get_run,
     list_run_items,
     process_batch,
@@ -61,6 +62,8 @@ class ScreeningRunRead(BaseModel):
     status: str
     total_count: int
     counts: dict[str, int]
+    # Succeeded, but by the written emirate: the coordinates need a review.
+    stated_emirate_count: int
     created_at: datetime
     completed_at: datetime | None
 
@@ -85,9 +88,10 @@ def _serialize(db: Session, run: ClimateScreeningRun) -> dict:
         **{
             field: getattr(run, field)
             for field in ScreeningRunRead.model_fields
-            if field != "counts"
+            if field not in ("counts", "stated_emirate_count")
         },
         "counts": count_items(db, run.id),
+        "stated_emirate_count": count_stated_emirate_items(db, run.id),
     }
 
 

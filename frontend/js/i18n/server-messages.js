@@ -32,6 +32,7 @@ export const serverMessagesAr = {
   'A climate screening run is already active for this organization.': 'يوجد فحص محفظة غير مكتمل لهذه المؤسسة.',
   'This run has no failures that can be retried.': 'لا توجد حالات فشل يمكن إعادة فحصها.',
   'Collateral coordinates are required before climate screening.': 'أضف إحداثيات الضمان قبل الفحص المناخي.',
+  'The collateral location is outside the area covered by climate screening. Check its coordinates and emirate.': 'الإحداثيات خارج دولة الإمارات، والإمارة غير مكتوبة أو غير معروفة. صحّح أحدهما ثم أعد الفحص.',
   'Only CSV and Excel (.xlsx) files are supported.': 'يقبل النظام ملفات Excel ‏(xlsx) وCSV فقط. افتح ملفك في Excel واحفظه بصيغة xlsx.',
   'The CSV file must use UTF-8 encoding. Save it as Excel (.xlsx) and try again.': 'تعذّرت قراءة ترميز ملف CSV. احفظه بصيغة Excel ‏(xlsx) ثم أعد المحاولة.',
   'The CSV file has invalid formatting.': 'تنسيق ملف CSV غير صالح.',

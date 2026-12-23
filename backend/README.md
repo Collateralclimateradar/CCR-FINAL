@@ -36,6 +36,7 @@ Climate data and geographic screening
 * Climate location screening for collateral with valid coordinates.
 * ThinkHazard provider integration.
 * UAE administrative-area resolution.
+* Coordinates outside the UAE: the emirate written in the record is screened instead. The saved results carry the administrative level `stated_admin1`, and reports, exports and the web app mark the location for review. Without a known emirate, the screening fails with a reason. Coordinates inside the UAE always decide, and a different written emirate is reported.
 * Screening for:
     * Flood
     * Coastal hazards

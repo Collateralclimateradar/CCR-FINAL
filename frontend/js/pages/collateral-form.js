@@ -15,7 +15,7 @@ function coordinateWarning({ country_code: country, latitude, longitude }) {
   if (inUae(...point)) return null;
   return inUae(point[1], point[0])
     ? L('يبدو أن خط العرض وخط الطول معكوسان. صحّحهما، أو احفظ مرة أخرى للمتابعة.', 'Latitude and longitude look swapped. Correct them, or save again to continue.')
-    : L('الإحداثيات خارج دولة الإمارات، ولن يشملها الفحص المناخي. صحّحها، أو احفظ مرة أخرى للمتابعة.', 'The coordinates are outside the UAE, so climate screening will not cover them. Correct them, or save again to continue.');
+    : L('الإحداثيات خارج دولة الإمارات، وسيعتمد الفحص المناخي على الإمارة المكتوبة فقط. صحّحها، أو احفظ مرة أخرى للمتابعة.', 'The coordinates are outside the UAE, so climate screening can only use the written emirate. Correct them, or save again to continue.');
 }
 
 export function openCollateralForm({ ctx, item = null, onSaved }) {

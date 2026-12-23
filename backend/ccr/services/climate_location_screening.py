@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 
 from ccr.models.collateral import Collateral
 from ccr.services.climate_data_provider import (
+    ClimateDataNotCoveredError,
     ClimateDataValidationError,
     ClimateHazard,
     ClimateHazardResult,
     validate_coordinates,
     validate_provider_result,
 )
+from ccr.services.uae_places import stated_emirate
 
 
 DEFAULT_HAZARDS = (
@@ -68,6 +70,9 @@ def screen_collateral_location(
     A screening is considered valid only when the provider returns exactly
     one valid result for every requested hazard and every result refers
     to the requested collateral coordinates.
+
+    When the coordinates are outside the covered area, the emirate written in
+    the record is screened instead, and the results are marked as such.
     """
 
     assess_location = getattr(provider, "assess_location", None)
@@ -119,11 +124,26 @@ def screen_collateral_location(
         collateral.longitude,
     )
 
-    results = assess_location(
-        latitude=expected_latitude,
-        longitude=expected_longitude,
-        hazards=hazards,
-    )
+    try:
+        results = assess_location(
+            latitude=expected_latitude,
+            longitude=expected_longitude,
+            hazards=hazards,
+        )
+    except ClimateDataNotCoveredError:
+        emirate = stated_emirate(collateral.region, collateral.country_code)
+        assess_stated_area = getattr(provider, "assess_stated_area", None)
+
+        # Not every source can classify an area by its name.
+        if emirate is None or not callable(assess_stated_area):
+            raise
+
+        results = assess_stated_area(
+            area=emirate,
+            latitude=expected_latitude,
+            longitude=expected_longitude,
+            hazards=hazards,
+        )
 
     if not isinstance(results, list):
         raise ClimateDataValidationError(

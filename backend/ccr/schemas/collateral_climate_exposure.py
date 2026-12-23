@@ -4,6 +4,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -76,6 +77,7 @@ class CollateralClimateExposureRead(BaseModel):
     screening_freshness: str
     screening_age_days: int | None
     missing_hazards: list[str]
+    location_review: Literal["outside_coverage", "emirate_mismatch"] | None
 
     hazards: list[ClimateHazardExposureRead]
     loan_allocations: list[LoanExposureAllocationRead]

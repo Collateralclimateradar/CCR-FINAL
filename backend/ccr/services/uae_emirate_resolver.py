@@ -35,6 +35,7 @@ THINKHAZARD_CODES = {
 }
 
 Ring = list[list[float]]
+Box = tuple[float, float, float, float]
 
 
 class UAEEmirateResolverError(AdministrativeDivisionResolutionError):
@@ -42,11 +43,22 @@ class UAEEmirateResolverError(AdministrativeDivisionResolutionError):
 
 
 @lru_cache(maxsize=1)
-def _load_boundaries() -> dict[str, list[list[Ring]]]:
-    """Polygons per emirate. Each is an outer ring, then any holes."""
+def _load_boundaries() -> list[tuple[str, Box, list[Ring]]]:
+    """Every polygon with its emirate and the box around it.
+
+    A polygon is an outer ring, then any holes.
+    """
 
     with BOUNDARIES_PATH.open(encoding="utf-8") as file:
-        return json.load(file)["emirates"]
+        emirates = json.load(file)["emirates"]
+
+    boundaries = []
+    for emirate, polygons in emirates.items():
+        for polygon in polygons:
+            xs, ys = zip(*polygon[0])
+            box = (min(xs), min(ys), max(xs), max(ys))
+            boundaries.append((emirate, box, polygon))
+    return boundaries
 
 
 def _is_inside(polygon: list[Ring], longitude: float, latitude: float) -> bool:
@@ -78,15 +90,29 @@ class UAEEmirateResolver:
         except ClimateDataValidationError as exc:
             raise UAEEmirateResolverError(str(exc)) from exc
 
-        for emirate, polygons in _load_boundaries().items():
-            if any(_is_inside(polygon, lon, lat) for polygon in polygons):
-                return AdministrativeDivision(
-                    code=THINKHAZARD_CODES[emirate],
-                    name=emirate,
-                    country="United Arab Emirates",
-                    admin1=emirate,
-                )
+        for emirate, (west, south, east, north), polygon in _load_boundaries():
+            if (
+                west <= lon <= east
+                and south <= lat <= north
+                and _is_inside(polygon, lon, lat)
+            ):
+                return self.resolve_name(emirate)
 
         raise AdministrativeDivisionNotFoundError(
             "Coordinates do not match a UAE emirate boundary."
+        )
+
+    def resolve_name(self, emirate: str) -> AdministrativeDivision:
+        """Return the ThinkHazard division of an emirate."""
+
+        if emirate not in THINKHAZARD_CODES:
+            raise AdministrativeDivisionNotFoundError(
+                "This is not the name of a UAE emirate."
+            )
+
+        return AdministrativeDivision(
+            code=THINKHAZARD_CODES[emirate],
+            name=emirate,
+            country="United Arab Emirates",
+            admin1=emirate,
         )

@@ -53,6 +53,7 @@ export function overviewPage(ctx) {
     const attention = report.items.filter((item) => item.needs_climate_screening || item.missing_hazards.length).length;
     const complete = report.complete_screening_count;
     const exposure = Object.entries(report.allocated_exposure_by_currency);
+    const toReview = report.items.filter((item) => item.location_review).length;
     const unlocated = report.items.filter((item) => !item.location_available).length;
 
     const map = h('div', { class: 'ccr-map-container' });
@@ -83,7 +84,10 @@ export function overviewPage(ctx) {
           h('div', { class: 'card__body' }, map, levelLegend())),
         card(t('overview.hazards.title'), h('div', { class: 'dist' },
           ...HAZARDS.map((hazard) => levelBar(countLevels(report.items, hazard), hazardLabel(hazard))),
-          h('p', { class: 'meter-note' }, t('overview.coverage.note'))), { note: t('overview.hazards.def') })));
+          h('p', { class: 'meter-note' }, t('overview.coverage.note')),
+          toReview ? h('p', { class: 'meter-note' },
+            L(`${num(toReview)} من المواقع تحتاج إلى مراجعة، لأن الإحداثيات لا تطابق الإمارة المكتوبة. `, `${num(toReview)} locations need a review, because the coordinates do not match the written emirate. `),
+            h('a', { href: '#/exposure/location' }, L('عرض المواقع', 'See the locations'))) : null), { note: t('overview.hazards.def') })));
   });
 
   loadInto(integrity, () => loanApi.integrity(ctx.orgId), integrityContent);

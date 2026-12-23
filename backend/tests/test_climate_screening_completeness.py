@@ -125,7 +125,10 @@ def test_location_outside_coverage_is_not_reported_as_an_outage(api_env):
         client=ThinkHazardClient(), division_resolver=NoDivision()
     )
     org = api_env.bank()
-    collateral = api_env.collateral(org, latitude=Decimal("51.5"), longitude=Decimal("0"))
+    # With a known emirate in the record, that emirate would be screened.
+    collateral = api_env.collateral(
+        org, region=None, latitude=Decimal("51.5"), longitude=Decimal("0")
+    )
     response = api_env.client.post(
         org_url(org, f"/collaterals/{collateral}/climate-location-screening"),
         json={},

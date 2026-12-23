@@ -18,6 +18,7 @@ from ccr.services.administrative_division import (
     validate_administrative_division,
 )
 from ccr.services.climate_data_provider import (
+    STATED_AREA_LEVEL,
     ClimateDataNotCoveredError,
     ClimateDataProvider,
     ClimateDataUnavailableError,
@@ -74,6 +75,42 @@ class ThinkHazardProvider(ClimateDataProvider):
     ) -> list[ClimateHazardResult]:
         """Retrieve normalized hazard classifications for one location."""
 
+        return self._assess(
+            latitude=latitude,
+            longitude=longitude,
+            hazards=hazards,
+            stated_area=None,
+        )
+
+    def assess_stated_area(
+        self,
+        *,
+        area: str,
+        latitude: float,
+        longitude: float,
+        hazards: tuple[ClimateHazard, ...],
+    ) -> list[ClimateHazardResult]:
+        """Classify the area a record names instead of the area of its point.
+
+        The results keep the recorded coordinates, and their administrative
+        level says that the area was stated and not located.
+        """
+
+        return self._assess(
+            latitude=latitude,
+            longitude=longitude,
+            hazards=hazards,
+            stated_area=area,
+        )
+
+    def _assess(
+        self,
+        *,
+        latitude: float,
+        longitude: float,
+        hazards: tuple[ClimateHazard, ...],
+        stated_area: str | None,
+    ) -> list[ClimateHazardResult]:
         try:
             lat, lon = validate_coordinates(latitude, longitude)
         except ClimateDataValidationError:
@@ -91,10 +128,13 @@ class ThinkHazardProvider(ClimateDataProvider):
             return []
 
         try:
-            division = self._division_resolver.resolve(
-                latitude=lat,
-                longitude=lon,
-            )
+            if stated_area is None:
+                division = self._division_resolver.resolve(
+                    latitude=lat,
+                    longitude=lon,
+                )
+            else:
+                division = self._division_resolver.resolve_name(stated_area)
         except AdministrativeDivisionNotFoundError as exc:
             raise ClimateDataNotCoveredError(
                 "No supported ThinkHazard administrative division "
@@ -130,7 +170,10 @@ class ThinkHazardProvider(ClimateDataProvider):
                 "ThinkHazard returned an invalid response."
             ) from exc
 
-        if division.admin2:
+        if stated_area is not None:
+            administrative_area = division.name
+            administrative_level = STATED_AREA_LEVEL
+        elif division.admin2:
             administrative_area = division.name
             administrative_level = "admin2"
         elif division.admin1:
