@@ -141,6 +141,12 @@ The acceptance tests are described in the repository README.
 
 GitHub Actions runs the configured backend tests. A successful test run confirms that the executed tests passed; it does not by itself establish production readiness or regulatory compliance.
 
+Back up the database
+
+The Back Up Render Database workflow makes an encrypted backup, restores it into a temporary database and tries the pending migrations there. It needs the repository secret CCR_BACKUP_PASSPHRASE, with at least 20 characters. Run it before every migration and download the file from the workflow run within 7 days. To restore it:
+
+gpg --decrypt ccr-database.dump.gpg | pg_restore --dbname="$DATABASE_URL" --clean --if-exists --no-owner --no-acl
+
 7. Backend structure
 
 backend/
