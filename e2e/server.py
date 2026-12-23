@@ -8,6 +8,7 @@ AI model. Everything else, including PostgreSQL, is the production code.
 The database is emptied on every start. Its name must end in "_e2e".
 """
 
+import json
 import os
 import sys
 import threading
@@ -36,7 +37,7 @@ from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
-from ccr.ai.dependencies import get_ai_provider  # noqa: E402
+from ccr.ai.dependencies import get_ai_provider, get_optional_ai_provider  # noqa: E402
 from ccr.ai.providers.base import AIResponse  # noqa: E402
 from ccr.api.v1.climate_location_screening import get_climate_data_provider  # noqa: E402
 from ccr.core.security import hash_password  # noqa: E402
@@ -103,9 +104,29 @@ class ControlledModel:
         )
 
 
+class ControlledColumnModel:
+    """Understands two names that are not in CCR's own lists."""
+
+    provider_name = "acceptance-model"
+
+    async def generate(self, request):
+        data = json.loads(request.messages[-1].content)
+        if "columns" in data:
+            answer = {"columns": [
+                {"index": column["index"], "field": "city", "confident": False}
+                for column in data["columns"] if column["name"] == "Town or area"
+            ]}
+        else:
+            answer = {"types": {name: "villa" for name in data["names"] if name == "قصر"}}
+        return AIResponse(
+            content=json.dumps(answer), provider=self.provider_name, model="acceptance-model-1"
+        )
+
+
 source = ControlledClimateSource()
 app.dependency_overrides[get_climate_data_provider] = lambda: source
 app.dependency_overrides[get_ai_provider] = lambda: ControlledModel()
+app.dependency_overrides[get_optional_ai_provider] = lambda: ControlledColumnModel()
 
 
 class WebApp(SimpleHTTPRequestHandler):

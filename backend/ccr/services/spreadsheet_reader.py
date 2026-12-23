@@ -16,6 +16,10 @@ class SpreadsheetError(ValueError):
     """Raised when an Excel file cannot be read safely."""
 
 
+class RowLimitError(SpreadsheetError):
+    """Raised when the worksheet has too many rows."""
+
+
 def _cell_text(value: object) -> str:
     if value is None:
         return ""
@@ -26,7 +30,9 @@ def _cell_text(value: object) -> str:
     return str(value)
 
 
-def convert_xlsx_to_csv(content: bytes, *, max_rows: int) -> bytes:
+def convert_xlsx_to_csv(
+    content: bytes, *, max_rows: int, max_columns: int = MAX_COLUMNS
+) -> bytes:
     """Return the first worksheet as UTF-8 CSV, keeping row positions."""
 
     try:
@@ -58,7 +64,7 @@ def convert_xlsx_to_csv(content: bytes, *, max_rows: int) -> bytes:
         data_rows = 0
         header_width = 0
         for position, row in enumerate(
-            sheet.iter_rows(values_only=True, max_col=MAX_COLUMNS)
+            sheet.iter_rows(values_only=True, max_col=max_columns)
         ):
             values = [_cell_text(value) for value in row]
             while values and not values[-1].strip():
@@ -71,7 +77,7 @@ def convert_xlsx_to_csv(content: bytes, *, max_rows: int) -> bytes:
 
             # Blank rows also count towards a hard stop on formatted sheets.
             if data_rows > max_rows or position > max_rows * 10:
-                raise SpreadsheetError(
+                raise RowLimitError(
                     f"The Excel file exceeds the {max_rows:,} row limit."
                 )
 

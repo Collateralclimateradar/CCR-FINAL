@@ -7,15 +7,20 @@ from fastapi import (
     APIRouter,
     Depends,
     File,
+    Form,
     HTTPException,
     Query,
     Response,
     UploadFile,
 )
+from fastapi.concurrency import run_in_threadpool
+from pydantic import ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ccr.ai.dependencies import get_optional_ai_provider
+from ccr.ai.providers.base import AIProvider
 from ccr.api.auth_deps import get_current_user, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
@@ -33,17 +38,24 @@ from ccr.schemas.collateral import (
     CollateralUpdate,
 )
 from ccr.schemas.collateral_import import (
+    CollateralImportAnalysis,
     CollateralImportPreview,
     CollateralImportReport,
+    ImportMapping,
 )
 from ccr.schemas.valuation import ValuationCreate, ValuationRead
 from ccr.services.audit import record_audit_event
 from ccr.services.concurrency import StaleRecordError, ensure_not_stale
+from ccr.services.collateral_column_mapping import (
+    read_table,
+    validate_mapped_table,
+)
 from ccr.services.collateral_import import (
     CSVImportError,
     flag_existing_references,
     validate_collateral_upload,
 )
+from ccr.services.collateral_import_analysis import analyze_import
 from ccr.services.collateral_import_execution import (
     CollateralImportConflict,
     execute_collateral_import,
@@ -155,6 +167,86 @@ async def preview_collateral_import(
         await file.close()
 
 
+def _read_mapping(
+    mapping: str | None = Form(default=None, max_length=50_000),
+) -> ImportMapping | None:
+    if mapping is None:
+        return None
+    try:
+        return ImportMapping.model_validate_json(mapping)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="The column mapping is invalid.",
+        ) from exc
+
+
+@router.post(
+    "/import/analyze",
+    response_model=CollateralImportAnalysis,
+    status_code=200,
+)
+async def analyze_collateral_import(
+    file: UploadFile = File(...),
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(*EDITOR_ROLES)),
+    mapping: ImportMapping | None = Depends(_read_mapping),
+    provider: AIProvider | None = Depends(get_optional_ai_provider),
+):
+    """Understand a bank file with any column names. Saves no collateral."""
+
+    try:
+        filename, content = await _read_import_upload(file)
+        table = await run_in_threadpool(read_table, filename, content)
+        analysis = await analyze_import(table, provider, mapping)
+    except CSVImportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        await file.close()
+
+    preview = None
+    if analysis.validation is not None:
+        preview = flag_existing_references(
+            analysis.validation.preview,
+            find_existing_references(
+                db,
+                org.id,
+                [r["external_ref"] for r in analysis.validation.valid_records],
+            ),
+        )
+
+    if analysis.ai_calls:
+        record_audit_event(
+            db,
+            organization_id=org.id,
+            actor_user_id=user.id,
+            action="collateral.import_columns_ai_matched",
+            entity_type="collateral_import",
+            entity_id=uuid.uuid4(),
+            after_data={
+                "calls": [
+                    {
+                        "provider": call.provider,
+                        "model": call.model,
+                        "input_tokens": call.input_tokens,
+                        "output_tokens": call.output_tokens,
+                    }
+                    for call in analysis.ai_calls
+                ],
+            },
+        )
+        db.commit()
+
+    return CollateralImportAnalysis(
+        mapping=analysis.mapping,
+        columns=analysis.columns,
+        missing=analysis.missing,
+        preview=preview,
+        ai=analysis.ai,
+    )
+
+
 @router.post(
     "/import",
     response_model=CollateralImportReport,
@@ -167,18 +259,35 @@ async def execute_collateral_csv_import(
     ),
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(*EDITOR_ROLES)),
+    mapping: ImportMapping | None = Depends(_read_mapping),
 ):
-    """Validate and import collateral records for the caller's bank."""
+    """Validate and import collateral records for the caller's bank.
+
+    Without a mapping, the file must follow the CCR template.
+    """
 
     try:
         filename, content = await _read_import_upload(file)
-        validation_result = validate_collateral_upload(filename, content)
+        column_names = None
+        if mapping is None:
+            validation_result = validate_collateral_upload(filename, content)
+        else:
+            table = await run_in_threadpool(read_table, filename, content)
+            validation_result = await run_in_threadpool(
+                validate_mapped_table, table, mapping
+            )
+            header = table.header(mapping.header_row)
+            column_names = {
+                column.field: header[column.index][:200]
+                for column in mapping.columns
+            }
 
         report = execute_collateral_import(
             db=db,
             organization_id=org.id,
             validation_result=validation_result,
             actor_user_id=user.id,
+            column_names=column_names,
         )
 
         return report

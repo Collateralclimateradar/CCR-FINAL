@@ -153,6 +153,20 @@ export const integrityLabel = (issue) => lookup('', issue.code, {
   SYNTHETIC_MISMATCH: ['سجل اصطناعي مرتبط بسجل حقيقي.', 'A synthetic record is linked to a real record.'],
 });
 
+export const importFieldLabel = (name) => lookup('', name, {
+  external_ref: ['مرجع الضمان', 'Collateral reference'],
+  owner_reference: ['مرجع المالك', 'Owner reference'],
+  property_type: ['نوع العقار', 'Property type'],
+  description: ['الوصف', 'Description'],
+  country_code: ['الدولة', 'Country'],
+  region: ['الإمارة', 'Emirate'],
+  city: ['المدينة', 'City'],
+  latitude: ['خط العرض', 'Latitude'],
+  longitude: ['خط الطول', 'Longitude'],
+  coordinates: ['الإحداثيات (العرض ثم الطول)', 'Coordinates (latitude, longitude)'],
+  is_synthetic: ['بيانات تجريبية (نعم أو لا)', 'Demo data (yes or no)'],
+});
+
 export const importIssueLabel = (issue) => {
   if (!isArabic()) return issue.message;
   return {

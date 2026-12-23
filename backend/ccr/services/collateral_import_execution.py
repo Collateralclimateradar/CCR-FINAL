@@ -45,6 +45,7 @@ def execute_collateral_import(
     organization_id: uuid.UUID,
     validation_result: CSVValidationResult,
     actor_user_id: uuid.UUID | None = None,
+    column_names: dict[str, str] | None = None,
 ) -> CollateralImportReport:
     """
     Persist valid CSV records and audit the operation
@@ -132,6 +133,7 @@ def execute_collateral_import(
                 "imported_rows": report.imported_rows,
                 "skipped_rows": report.skipped_rows,
                 "failed_rows": report.failed_rows,
+                **({"columns": column_names} if column_names else {}),
             },
         )
 
