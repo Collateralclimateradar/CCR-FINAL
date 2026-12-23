@@ -50,3 +50,14 @@ def client_db_down():
     app.dependency_overrides[get_db] = override
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def api_env():
+    """Isolated API environment with record-building helpers."""
+    from tests.support import ApiEnv
+
+    env = ApiEnv(app, get_db)
+    yield env
+    app.dependency_overrides.clear()
+    env.engine.dispose()

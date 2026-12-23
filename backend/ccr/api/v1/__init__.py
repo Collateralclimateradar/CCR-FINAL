@@ -25,6 +25,7 @@ from ccr.api.v1.health import router as health_router
 from ccr.api.v1.loan_collateral_allocations import (
     router as loan_collateral_allocations_router,
 )
+from ccr.api.v1.loans import router as loans_router
 from ccr.api.v1.organizations import router as organizations_router
 from ccr.api.v1.platform_admin import router as platform_admin_router
 
@@ -40,6 +41,7 @@ api_router.include_router(climate_location_screening_router)
 api_router.include_router(climate_screening_ai_router)
 api_router.include_router(climate_screening_policy_settings_router)
 api_router.include_router(collaterals_router)
+api_router.include_router(loans_router)
 api_router.include_router(loan_collateral_allocations_router)
 api_router.include_router(collateral_climate_exposure_router)
 

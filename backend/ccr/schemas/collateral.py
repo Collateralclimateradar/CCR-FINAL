@@ -103,6 +103,9 @@ class CollateralUpdate(BaseModel):
 
     is_synthetic: bool | None = None
 
+    # Optional version check: the updated_at value the caller last read.
+    expected_updated_at: datetime | None = None
+
     @field_validator(
         "external_ref",
         "property_type",
@@ -133,3 +136,4 @@ class CollateralRead(BaseModel):
     is_synthetic: bool
     is_archived: bool
     created_at: datetime
+    updated_at: datetime
