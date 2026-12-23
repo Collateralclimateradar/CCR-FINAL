@@ -1,5 +1,5 @@
 
-"""CSV parsing and validation for collateral imports.
+"""CSV and Excel parsing and validation for collateral imports.
 
 This module validates uploaded data only. It never writes to the database.
 """
@@ -16,6 +16,11 @@ from ccr.schemas.collateral_import import (
     CollateralImportPreview,
     CollateralImportRowPreview,
     ImportIssue,
+)
+from ccr.services.coordinate_plausibility import find_coordinate_warning
+from ccr.services.spreadsheet_reader import (
+    SpreadsheetError,
+    convert_xlsx_to_csv,
 )
 
 
@@ -240,7 +245,11 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
                         row_issues,
                         row_number,
                         "INVALID_FIELD",
-                        "The supplied value is invalid or missing.",
+                        # Pydantic's reason never repeats the submitted value.
+                        (
+                            "The supplied value is invalid or missing: "
+                            f"{error['msg']}"
+                        )[:500],
                         field,
                     )
 
@@ -262,6 +271,20 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
                     ),
                     "latitude",
                 )
+
+            if validated_data is not None:
+                coordinate_warning = find_coordinate_warning(
+                    validated_data["country_code"],
+                    validated_data["latitude"],
+                    validated_data["longitude"],
+                )
+                if coordinate_warning is not None:
+                    _add_warning(
+                        row_issues,
+                        row_number,
+                        *coordinate_warning,
+                        "latitude",
+                    )
 
             is_valid = not any(
                 issue.severity == "error"
@@ -350,3 +373,49 @@ def validate_collateral_csv(content: bytes) -> CSVValidationResult:
         raise CSVImportError(
             "The CSV file has invalid formatting."
         ) from exc
+
+
+def validate_collateral_upload(
+    filename: str,
+    content: bytes,
+) -> CSVValidationResult:
+    """Validate a CSV or Excel upload with one shared set of rules."""
+
+    if filename.lower().endswith(".xlsx"):
+        if len(content) > MAX_CSV_BYTES:
+            raise CSVImportError("The Excel file exceeds the 10 MB limit.")
+        try:
+            content = convert_xlsx_to_csv(content, max_rows=MAX_CSV_ROWS)
+        except SpreadsheetError as exc:
+            raise CSVImportError(str(exc)) from exc
+
+    return validate_collateral_csv(content)
+
+
+def flag_existing_references(
+    preview: CollateralImportPreview,
+    existing_refs: set[str],
+) -> CollateralImportPreview:
+    """Mark preview rows whose reference is already in the register."""
+
+    issues = []
+    for row in preview.rows:
+        if row.is_valid and row.external_ref in existing_refs:
+            _add_issue(
+                row.issues,
+                row.row_number,
+                "EXTERNAL_REF_ALREADY_EXISTS",
+                "This external reference already exists in this organization.",
+                "external_ref",
+            )
+            row.is_valid = False
+        issues.extend(row.issues)
+
+    valid_rows = sum(1 for row in preview.rows if row.is_valid)
+    return CollateralImportPreview(
+        total_rows=preview.total_rows,
+        valid_rows=valid_rows,
+        invalid_rows=preview.total_rows - valid_rows,
+        rows=preview.rows,
+        issues=issues,
+    )

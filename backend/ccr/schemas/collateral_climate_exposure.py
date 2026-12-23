@@ -97,3 +97,30 @@ class CollateralClimateExposureReportRead(BaseModel):
     allocated_exposure_by_currency: dict[str, Decimal]
     items: list[CollateralClimateExposureRead]
     assessment_notice: str
+
+
+class ConcentrationGroupRead(BaseModel):
+    """Climate and loan exposure of one region, city or property type."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str | None
+    collateral_count: int
+    screened_collateral_count: int
+    elevated_collateral_count: int
+    allocated_exposure_by_currency: dict[str, Decimal]
+    elevated_exposure_by_currency: dict[str, Decimal]
+    exposure_share_pct_by_currency: dict[str, Decimal]
+    hazard_levels: dict[str, dict[str, int]]
+
+
+class ConcentrationReportRead(BaseModel):
+    """Portfolio concentration for one grouping."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    group_by: str
+    collateral_count: int
+    allocated_exposure_by_currency: dict[str, Decimal]
+    groups: list[ConcentrationGroupRead]
+    assessment_notice: str

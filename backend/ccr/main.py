@@ -87,6 +87,12 @@ def create_app() -> FastAPI:
                 "Content-Type",
                 "Accept",
             ],
+            # Browsers hide these from the frontend unless listed.
+            expose_headers=[
+                "Content-Disposition",
+                "Retry-After",
+                "X-Total-Count",
+            ],
         )
         logger.info(
             "CORS enabled for %d explicitly configured origin(s)",

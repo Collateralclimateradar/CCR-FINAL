@@ -20,6 +20,26 @@ class CollateralImportConflict(Exception):
     """Raised when imported records conflict with existing data."""
 
 
+def find_existing_references(
+    db: Session,
+    organization_id: uuid.UUID,
+    external_refs: list[str],
+) -> set[str]:
+    """Return the references already used in the organization's register."""
+
+    if not external_refs:
+        return set()
+
+    return set(
+        db.scalars(
+            select(Collateral.external_ref).where(
+                Collateral.organization_id == organization_id,
+                Collateral.external_ref.in_(external_refs),
+            )
+        ).all()
+    )
+
+
 def execute_collateral_import(
     db: Session,
     organization_id: uuid.UUID,
@@ -39,17 +59,9 @@ def execute_collateral_import(
         for record in records
     ]
 
-    existing_refs: set[str] = set()
-
-    if external_refs:
-        existing_refs = set(
-            db.scalars(
-                select(Collateral.external_ref).where(
-                    Collateral.organization_id == organization_id,
-                    Collateral.external_ref.in_(external_refs),
-                )
-            ).all()
-        )
+    existing_refs = find_existing_references(
+        db, organization_id, external_refs
+    )
 
     importable_records = []
     additional_issues = []

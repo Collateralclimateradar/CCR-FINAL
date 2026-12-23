@@ -35,6 +35,8 @@ OwnerReference = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
 ]
 
+Description = Annotated[str, StringConstraints(max_length=5000)]
+
 
 class CollateralCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -42,7 +44,7 @@ class CollateralCreate(BaseModel):
     external_ref: Ref
     owner_reference: OwnerReference | None = None
     property_type: PropertyType
-    description: str | None = None
+    description: Description | None = None
     country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     region: Place | None = None
     city: Place | None = None
@@ -81,7 +83,7 @@ class CollateralUpdate(BaseModel):
     external_ref: Ref | None = None
     owner_reference: OwnerReference | None = None
     property_type: PropertyType | None = None
-    description: str | None = None
+    description: Description | None = None
     country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     region: Place | None = None
     city: Place | None = None
