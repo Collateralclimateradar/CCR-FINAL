@@ -249,16 +249,6 @@ def get_climate_location_screening_status(
             screened_at=as_utc(latest_screening.screened_at),
         )
 
-    # Use only this organization's configured policy.
-    # None means no age-based expiry is assumed.
-    max_age_days = get_climate_screening_max_age_days(org)
-
-    lifecycle = assess_climate_screening_lifecycle(
-        collateral=collateral,
-        latest_screening=lifecycle_screening,
-        max_age_days=max_age_days,
-    )
-
     latest_results: list[ClimateHazardResultRead] = []
 
     if latest_screening is not None:
@@ -281,6 +271,21 @@ def get_climate_location_screening_status(
             for result in stored_results
         ]
 
+    missing_hazards = find_missing_hazards(
+        result.hazard.value for result in latest_results
+    )
+
+    # Use only this organization's configured policy.
+    # None means no age-based expiry is assumed.
+    max_age_days = get_climate_screening_max_age_days(org)
+
+    lifecycle = assess_climate_screening_lifecycle(
+        collateral=collateral,
+        latest_screening=lifecycle_screening,
+        missing_hazards=missing_hazards,
+        max_age_days=max_age_days,
+    )
+
     return ClimateLocationScreeningStatusRead(
         collateral_id=collateral.id,
         has_screening=lifecycle.has_screening,
@@ -294,9 +299,7 @@ def get_climate_location_screening_status(
         last_screened_longitude=lifecycle.last_screened_longitude,
         freshness_status=lifecycle.freshness_status,
         screening_age_days=lifecycle.screening_age_days,
-        missing_hazards=find_missing_hazards(
-            result.hazard.value for result in latest_results
-        ),
+        missing_hazards=missing_hazards,
         assessment_notice=ASSESSMENT_NOTICE,
         latest_results=latest_results,
     )

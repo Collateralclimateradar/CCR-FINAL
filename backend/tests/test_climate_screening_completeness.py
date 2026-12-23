@@ -1,5 +1,7 @@
 """Incomplete, outdated and out-of-coverage screenings are made visible."""
 
+import csv
+import io
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
@@ -102,6 +104,67 @@ def test_exposure_report_applies_the_banks_freshness_policy(api_env):
     assert report["collaterals_needing_screening"] == 1
     assert report["items"][0]["screening_freshness"] == "stale"
     assert report["items"][0]["screening_age_days"] == 40
+
+
+def screening_flags(env, org, collateral):
+    """Return what every screening view says about one collateral."""
+
+    status = read(
+        env, org, f"/collaterals/{collateral}/climate-location-screening-status"
+    )
+    report = read(env, org, "/collateral-climate-exposure")
+    single = read(env, org, f"/collateral-climate-exposure/{collateral}")
+    export = env.client.get(
+        org_url(org, "/collateral-climate-exposure/export?format=csv"),
+        headers=env.headers(org, "viewer"),
+    )
+    (row,) = csv.DictReader(io.StringIO(export.content.decode("utf-8-sig")))
+    return {
+        "status": status["needs_screening"],
+        "report": report["items"][0]["needs_climate_screening"],
+        "report_count": report["collaterals_needing_screening"] == 1,
+        "single": single["needs_climate_screening"],
+        "export": row["needs_climate_screening"] == "true",
+    }
+
+
+def set_max_age(env, org, days):
+    with Session(env.engine) as db:
+        db.get(Organization, org).climate_screening_max_age_days = days
+        db.commit()
+
+
+@pytest.mark.parametrize(
+    ("hazards", "age_days", "needed"),
+    [
+        pytest.param(ALL, 5, False, id="complete-and-recent"),
+        pytest.param(("coastal", "extreme_heat"), 5, True, id="no-flood"),
+        pytest.param(("flood", "extreme_heat"), 5, True, id="no-coastal"),
+        pytest.param(("flood", "coastal"), 5, True, id="no-extreme-heat"),
+        pytest.param((), 5, True, id="no-results"),
+        pytest.param(ALL, 40, True, id="outdated"),
+    ],
+)
+def test_every_view_agrees_on_what_needs_screening(
+    api_env, hazards, age_days, needed
+):
+    org = api_env.bank()
+    collateral = api_env.collateral(org)
+    set_max_age(api_env, org, 30)
+    save_screening(api_env, org, collateral, hazards, age_days=age_days)
+
+    flags = screening_flags(api_env, org, collateral)
+    assert flags == dict.fromkeys(flags, needed)
+
+
+def test_a_newer_partial_screening_replaces_an_older_complete_one(api_env):
+    org = api_env.bank()
+    collateral = api_env.collateral(org)
+    save_screening(api_env, org, collateral, ALL, age_days=2)
+    save_screening(api_env, org, collateral, ["flood"], age_days=1)
+
+    flags = screening_flags(api_env, org, collateral)
+    assert flags == dict.fromkeys(flags, True)
 
 
 @pytest.mark.parametrize("value", [3651, 99999999999])

@@ -17,6 +17,7 @@ from ccr.db.base import Base
 from ccr.db.session import get_db
 from ccr.main import app
 from ccr.models import (
+    ClimateLocationHazardResult,
     ClimateLocationScreening,
     Collateral,
     Organization,
@@ -130,6 +131,24 @@ def create_policy_screening(
             is_synthetic=False,
         )
         db.add(screening)
+        db.flush()
+
+        # Cover every required hazard, so that only the age policy decides.
+        for hazard in ("flood", "coastal", "extreme_heat"):
+            db.add(
+                ClimateLocationHazardResult(
+                    organization_id=screening.organization_id,
+                    collateral_id=screening.collateral_id,
+                    screening_id=screening.id,
+                    hazard=hazard,
+                    level="low",
+                    source="test",
+                    retrieved_at=screened_at,
+                    latitude=screening.latitude,
+                    longitude=screening.longitude,
+                )
+            )
+
         db.commit()
 
 

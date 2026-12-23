@@ -333,6 +333,21 @@ step('exposure can be grouped, filtered and downloaded', async () => {
   }
 });
 
+step('an incomplete screening is not shown as an expired one', async () => {
+  const view = await open();
+  await view.route(/\/collateral-climate-exposure$/, async (route) => {
+    const response = await route.fetch();
+    const report = await response.json();
+    const item = report.items.find((entry) => entry.external_reference === 'COL-001');
+    Object.assign(item, { needs_climate_screening: true, missing_hazards: ['coastal'], screening_freshness: 'fresh' });
+    await route.fulfill({ response, json: report });
+  });
+  await signIn(view, accounts.analyst, '/#/exposure');
+  await view.getByLabel('View').selectOption('attention');
+  await view.getByRole('row', { name: /COL-001/ }).getByText('Incomplete').waitFor();
+  await view.context().close();
+});
+
 step('a licensed key adds satellite imagery, and streets stay available', async () => {
   const view = await open();
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');

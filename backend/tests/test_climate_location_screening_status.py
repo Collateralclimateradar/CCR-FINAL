@@ -240,7 +240,8 @@ def test_status_returns_latest_saved_results_without_provider_call(
     assert data["has_screening"] is True
     assert data["location_available"] is True
     assert data["location_changed_since_last_screening"] is False
-    assert data["needs_screening"] is False
+    # The saved screening covers flood only.
+    assert data["needs_screening"] is True
     assert data["last_screened_latitude"] == 25.2048
     assert data["last_screened_longitude"] == 55.2708
     assert data["last_screened_at"] is not None

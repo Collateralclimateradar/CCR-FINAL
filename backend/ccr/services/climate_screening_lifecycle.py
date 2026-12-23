@@ -1,6 +1,7 @@
 
 """Determine whether a collateral needs a new location screening."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -102,10 +103,14 @@ def assess_climate_screening_lifecycle(
     *,
     collateral: Any,
     latest_screening: Any | None,
+    missing_hazards: Collection[str] = (),
     max_age_days: int | None = None,
     now: datetime | None = None,
 ) -> ClimateScreeningLifecycleStatus:
-    """Assess location changes and optional screening-age policy.
+    """Assess location changes, completeness and optional age policy.
+
+    missing_hazards lists the required hazards that the latest screening does
+    not cover. Any missing hazard means a new screening is needed.
 
     Freshness meanings:
     - fresh: a configured age policy exists and the screening is within it.
@@ -197,7 +202,9 @@ def assess_climate_screening_lifecycle(
         has_screening=True,
         location_available=location_available,
         location_changed_since_last_screening=location_changed,
-        needs_screening=location_changed or is_stale,
+        needs_screening=(
+            location_changed or is_stale or bool(missing_hazards)
+        ),
         last_screened_at=last_screened_at,
         last_screened_latitude=(
             float(screened_latitude)

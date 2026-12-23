@@ -288,7 +288,8 @@ def test_viewer_can_read_screening_history_and_status(role_client):
     assert status_response.status_code == 200
     status = status_response.json()
     assert status["has_screening"] is True
-    assert status["needs_screening"] is False
+    # Only flood was screened, so the screening is still incomplete.
+    assert status["needs_screening"] is True
     assert len(status["latest_results"]) == 1
     assert status["latest_results"][0]["hazard"] == "flood"
 

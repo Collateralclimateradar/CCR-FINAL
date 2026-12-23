@@ -245,7 +245,8 @@ def test_exposure_report_returns_collateral_loan_and_hazard_data(
     assert report["organization_id"] == organization_id
     assert report["collateral_count"] == 1
     assert report["screened_collateral_count"] == 1
-    assert report["collaterals_needing_screening"] == 0
+    # The saved screening covers flood only.
+    assert report["collaterals_needing_screening"] == 1
 
     assert Decimal(
         report["allocated_exposure_by_currency"]["AED"]
@@ -259,7 +260,7 @@ def test_exposure_report_returns_collateral_loan_and_hazard_data(
     assert item["external_reference"].startswith("COL-")
     assert item["property_type"] == "villa"
     assert item["has_climate_screening"] is True
-    assert item["needs_climate_screening"] is False
+    assert item["needs_climate_screening"] is True
     assert item["has_elevated_climate_hazard"] is True
 
     assert len(item["hazards"]) == 1
