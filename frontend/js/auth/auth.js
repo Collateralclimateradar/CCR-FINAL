@@ -198,6 +198,11 @@ export async function signIn(email, password) {
     return;
   }
 
+  await adoptToken(result, operationId);
+}
+
+/** Start a session from a token response, then load the user. */
+export async function adoptToken(result, operationId = ++authOperationId) {
   const expiresIn = Number(result?.expires_in);
   const token = result?.access_token;
 

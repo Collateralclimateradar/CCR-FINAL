@@ -1,0 +1,154 @@
+// CCR — Localized wording for values that come from the API.
+
+import { getLanguage, hasKey, t } from '../i18n/index.js';
+import { formatDateTime, formatNumber, formatPercent } from '../core/formatters.js';
+import { serverMessagesAr } from '../i18n/server-messages.js';
+
+export const isArabic = () => getLanguage() === 'ar';
+
+/** Pick the wording for the current language. */
+export const L = (ar, en) => (isArabic() ? ar : en);
+
+const lookup = (prefix, value, table = {}) => {
+  if (value === null || value === undefined || value === '') return '—';
+  if (table[value]) return L(...table[value]);
+  const key = `${prefix}.${value}`;
+  return hasKey(key) ? t(key) : String(value);
+};
+
+export const text = (value) =>
+  value === null || value === undefined || value === '' ? '—' : String(value);
+
+export const num = (value) => formatNumber(value);
+export const percent = (ratio, digits = 0) => formatPercent(ratio, digits);
+
+export const dateTime = (value) =>
+  formatDateTime(value, { timeZone: 'Asia/Dubai' });
+
+/** Calendar dates have no time zone, so format them in UTC. */
+export const day = (value) =>
+  formatDateTime(value, { timeStyle: undefined, timeZone: 'UTC' });
+
+/** City and region, once when they have the same name. */
+export const place = ({ city, region }) =>
+  [...new Set([city, region])].filter(Boolean).join(L('، ', ', '));
+
+export function money(value, currency) {
+  if (value === null || value === undefined || value === '') return '—';
+  const amount = formatNumber(value, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  // The ISO code is unambiguous in both languages. The isolates keep the
+  // code and the number in order inside Arabic text.
+  return `\u2066${currency || ''} ${amount}\u2069`.replace('\u2066 ', '\u2066');
+}
+
+export const roleLabel = (role) => lookup('role', role);
+export const actionLabel = (action) => lookup('audit.action', action);
+export const entityLabel = (entity) => lookup('audit.entity', entity);
+export const hazardLabel = (hazard) => lookup('hazard', hazard);
+export const levelLabel = (level) =>
+  level === 'not_screened' ? t('level.notScreened') : lookup('level', level);
+
+export const HAZARDS = ['flood', 'coastal', 'extreme_heat'];
+export const LEVELS = [
+  'low', 'moderate', 'high', 'very_high', 'unknown', 'not_screened',
+];
+
+export const PROPERTY_TYPES = {
+  residential: ['سكني', 'Residential'],
+  villa: ['فيلا', 'Villa'],
+  apartment: ['شقة', 'Apartment'],
+  office: ['مكتب', 'Office'],
+  retail: ['تجزئة', 'Retail'],
+  commercial: ['تجاري', 'Commercial'],
+  warehouse: ['مستودع', 'Warehouse'],
+  industrial: ['صناعي', 'Industrial'],
+  hotel: ['فندق', 'Hotel'],
+  land: ['أرض', 'Land'],
+  mixed_use: ['متعدد الاستخدامات', 'Mixed use'],
+};
+export const propertyLabel = (type) =>
+  lookup('property', type, PROPERTY_TYPES);
+
+export const EMIRATES = [
+  'Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman',
+  'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah',
+];
+
+const LOAN_STATUS = {
+  active: ['نشط', 'Active'],
+  closed: ['مغلق', 'Closed'],
+  defaulted: ['متعثر', 'Defaulted'],
+  paid_off: ['مسدد', 'Paid off'],
+};
+export const LOAN_STATUSES = Object.keys(LOAN_STATUS);
+export const loanStatusLabel = (status) => lookup('', status, LOAN_STATUS);
+
+export const linkageLabel = (status) => lookup('', status, {
+  comparable: ['قابل للمقارنة', 'Comparable'],
+  missing_valuation: ['لا يوجد تقييم مسجل', 'No valuation recorded'],
+  no_allocated_exposure: ['لا يوجد تعرّض مخصص', 'No allocated exposure'],
+  currency_mismatch: ['عملة التقييم مختلفة عن القرض', 'Valuation and loan currencies differ'],
+  zero_valuation: ['قيمة التقييم صفر', 'Valuation is zero'],
+  invalid_input: ['بيانات غير صالحة', 'Invalid data'],
+});
+
+export const runReasonLabel = (code) => lookup('', code, {
+  MISSING_COORDINATES: ['لا توجد إحداثيات. أضفها ثم أعد الفحص.', 'No coordinates. Add them, then screen again.'],
+  COLLATERAL_NOT_ACTIVE: ['الضمان مؤرشف.', 'The collateral is archived.'],
+  OUTSIDE_COVERAGE: ['الموقع خارج نطاق مصدر البيانات. راجع الإحداثيات.', 'Outside the data source coverage. Check the coordinates.'],
+  PROVIDER_UNAVAILABLE: ['مصدر البيانات المناخية لم يستجب.', 'The climate data source did not respond.'],
+  INVALID_PROVIDER_DATA: ['رُفضت بيانات غير صالحة من المصدر.', 'The source returned invalid data, which was rejected.'],
+  LOCATION_CHANGED: ['تغيّر الموقع أثناء الفحص. أعد المحاولة.', 'The location changed during screening. Try again.'],
+  INTERNAL_ERROR: ['خطأ غير متوقع. أعد المحاولة.', 'Unexpected error. Try again.'],
+});
+
+export const itemStatusLabel = (status) => lookup('', status, {
+  pending: ['بالانتظار', 'Waiting'],
+  processing: ['قيد الفحص', 'In progress'],
+  succeeded: ['اكتمل', 'Screened'],
+  failed: ['فشل', 'Failed'],
+  skipped: ['تم تخطيه', 'Skipped'],
+});
+
+export const runStatusLabel = (status) => lookup('', status, {
+  active: ['غير مكتمل', 'Not finished'],
+  completed: ['مكتمل', 'Finished'],
+  cancelled: ['ملغى', 'Cancelled'],
+});
+
+export const integrityLabel = (issue) => lookup('', issue.code, {
+  ALLOCATION_ON_ENDED_LOAN: ['قرض مغلق أو مسدد ما زال لديه تعرّض مخصص.', 'A closed or paid-off loan still has allocated exposure.'],
+  LOAN_OVER_ALLOCATED: ['التعرّض المخصص يتجاوز الرصيد القائم.', 'Allocated exposure exceeds the outstanding balance.'],
+  ACTIVE_LOAN_WITHOUT_COLLATERAL: ['لا يوجد ضمان مرتبط بهذا القرض.', 'This loan has no linked collateral.'],
+  ALLOCATION_ON_ARCHIVED_COLLATERAL: ['تعرّض مخصص لضمان مؤرشف.', 'Exposure is allocated to an archived collateral.'],
+  SYNTHETIC_MISMATCH: ['سجل اصطناعي مرتبط بسجل حقيقي.', 'A synthetic record is linked to a real record.'],
+});
+
+export const importIssueLabel = (issue) => {
+  if (!isArabic()) return issue.message;
+  return {
+    INVALID_FIELD: 'القيمة غير صالحة أو مفقودة.',
+    EXTRA_VALUES: 'يحتوي الصف على قيم أكثر من الأعمدة.',
+    DUPLICATE_EXTERNAL_REF: 'المرجع مكرر داخل الملف.',
+    EXTERNAL_REF_ALREADY_EXISTS: 'المرجع موجود مسبقًا في سجل المؤسسة.',
+    MISSING_COORDINATES: 'لا توجد إحداثيات. يمكن استيراد السجل، لكن لا يمكن فحصه مناخيًا حتى تُضاف.',
+    COORDINATES_POSSIBLY_SWAPPED: 'يبدو أن خط العرض وخط الطول معكوسان.',
+    COORDINATES_OUTSIDE_COUNTRY: 'الإحداثيات خارج دولة الإمارات، ولن يشملها الفحص المناخي.',
+  }[issue.code] || issue.message;
+};
+
+/** Explain a failed request, with the server's own reason when it has one. */
+export function errorMessage(error) {
+  const key = `error.${error?.kind || 'unknown'}`;
+  const general = t(hasKey(key) ? key : 'error.unknown');
+  const detail = error?.detail;
+  const explains = ['conflict', 'validation', 'badRequest', 'forbidden', 'notFound', 'unavailable'];
+
+  if (!detail || !explains.includes(error?.kind)) return general;
+  if (!isArabic()) return detail;
+  if (serverMessagesAr[detail]) return serverMessagesAr[detail];
+  return `${general} (\u2068${detail}\u2069)`;
+}

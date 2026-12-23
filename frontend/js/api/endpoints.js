@@ -3,197 +3,157 @@
 // Keep route definitions aligned with the FastAPI backend.
 
 import { request } from './client.js';
-import { AI_TIMEOUT_MS } from '../config.js';
+import { AI_TIMEOUT_MS, BATCH_TIMEOUT_MS } from '../config.js';
 
-// ---------- Shared path helpers ----------
-
-function requireId(value, name) {
-  if (
-    value === undefined ||
-    value === null ||
-    String(value).trim() === ''
-  ) {
+function id(value, name) {
+  if (value === undefined || value === null || String(value).trim() === '') {
     throw new TypeError(`${name} is required.`);
   }
-
   return encodeURIComponent(String(value));
 }
 
-const org = (orgId) =>
-  `/organizations/${requireId(orgId, 'Organization ID')}`;
-
+const org = (orgId) => `/organizations/${id(orgId, 'Organization ID')}`;
 const col = (orgId, collateralId) =>
-  `${org(orgId)}/collaterals/${requireId(collateralId, 'Collateral ID')}`;
+  `${org(orgId)}/collaterals/${id(collateralId, 'Collateral ID')}`;
+const loan = (orgId, loanId) => `${org(orgId)}/loans/${id(loanId, 'Loan ID')}`;
+const run = (orgId, runId) =>
+  `${org(orgId)}/climate-screening-runs/${id(runId, 'Run ID')}`;
 
-const loan = (orgId, loanId) =>
-  `${org(orgId)}/loans/${requireId(loanId, 'Loan ID')}`;
-
-const screening = (orgId, collateralId, screeningId) =>
-  `${col(orgId, collateralId)}/climate-location-screenings/${requireId(screeningId, 'Screening ID')}`;
-
-// ---------- Authentication ----------
+const post = (path, json, options) =>
+  request(path, { method: 'POST', json, ...options });
+const patch = (path, json) => request(path, { method: 'PATCH', json });
 
 export const authApi = {
   login: (email, password) =>
-    request('/auth/login', {
-      method: 'POST',
-      json: { email, password },
-      auth: false,
+    post('/auth/login', { email, password }, { auth: false }),
+  me: () => request('/auth/me'),
+  changePassword: (currentPassword, newPassword) =>
+    post('/auth/change-password', {
+      current_password: currentPassword,
+      new_password: newPassword,
     }),
-
-  me: () =>
-    request('/auth/me'),
 };
-
-// ---------- Climate exposure ----------
 
 export const exposureApi = {
   report: (orgId) =>
-    request(`${org(orgId)}/collateral-climate-exposure`),
+    request(`${org(orgId)}/collateral-climate-exposure`, { timeoutMs: BATCH_TIMEOUT_MS }),
+  one: (orgId, collateralId) =>
+    request(`${org(orgId)}/collateral-climate-exposure/${id(collateralId, 'Collateral ID')}`),
+  concentration: (orgId, groupBy) =>
+    request(`${org(orgId)}/collateral-climate-exposure/concentration`, {
+      query: { group_by: groupBy },
+      timeoutMs: BATCH_TIMEOUT_MS,
+    }),
+  download: (orgId, format) =>
+    request(`${org(orgId)}/collateral-climate-exposure/export`, {
+      query: { format },
+      as: 'file',
+      timeoutMs: BATCH_TIMEOUT_MS,
+    }),
 };
-
-// ---------- Audit logs ----------
 
 export const auditApi = {
-  list: (
-    orgId,
-    {
-      limit = 100,
-      offset = 0,
-      action,
-      entityType,
-    } = {},
-  ) =>
+  list: (orgId, { limit = 50, offset = 0, action, entityType, from, to } = {}) =>
     request(`${org(orgId)}/audit-logs`, {
-      query: {
-        limit,
-        offset,
-        action,
-        entity_type: entityType,
-      },
+      query: { limit, offset, action, entity_type: entityType, created_from: from, created_to: to },
+      as: 'page',
     }),
 };
 
-// ---------- Collateral management ----------
+function uploadForm(file) {
+  const form = new FormData();
+  form.append('file', file);
+  return form;
+}
 
 export const collateralApi = {
-  list: (
-    orgId,
-    {
-      limit = 100,
-      offset = 0,
-      includeArchived = false,
-    } = {},
-  ) =>
+  list: (orgId, { limit = 50, offset = 0, q, includeArchived = false } = {}) =>
     request(`${org(orgId)}/collaterals`, {
-      query: {
-        limit,
-        offset,
-        include_archived: includeArchived ? 'true' : undefined,
-      },
+      query: { limit, offset, q, include_archived: includeArchived ? 'true' : undefined },
+      as: 'page',
     }),
-
-  // Create a collateral record.
-  create: (orgId, payload) =>
-    request(`${org(orgId)}/collaterals`, {
-      method: 'POST',
-      json: payload,
-    }),
-
+  create: (orgId, payload) => post(`${org(orgId)}/collaterals`, payload),
   get: (orgId, collateralId) =>
-    request(col(orgId, collateralId)),
-
-  valuations: (
-    orgId,
-    collateralId,
-    { limit = 100, offset = 0 } = {},
-  ) =>
-    request(`${col(orgId, collateralId)}/valuations`, {
-      query: { limit, offset },
-    }),
-
-  screeningStatus: (orgId, collateralId) =>
-    request(`${col(orgId, collateralId)}/climate-location-screening-status`),
-
-  screeningHistory: (
-    orgId,
-    collateralId,
-    { page = 1, pageSize = 20 } = {},
-  ) =>
+    request(col(orgId, collateralId), { query: { include_archived: 'true' } }),
+  update: (orgId, collateralId, changes) => patch(col(orgId, collateralId), changes),
+  archive: (orgId, collateralId) =>
+    request(col(orgId, collateralId), { method: 'DELETE' }),
+  restore: (orgId, collateralId) => post(`${col(orgId, collateralId)}/restore`),
+  valuations: (orgId, collateralId) =>
+    request(`${col(orgId, collateralId)}/valuations`, { query: { include_archived: 'true' } }),
+  addValuation: (orgId, collateralId, payload) =>
+    post(`${col(orgId, collateralId)}/valuations`, payload),
+  screeningHistory: (orgId, collateralId, { page = 1, pageSize = 5 } = {}) =>
     request(`${col(orgId, collateralId)}/climate-location-screenings`, {
-      query: {
-        page,
-        page_size: pageSize,
-      },
+      query: { page, page_size: pageSize },
     }),
-
-  screen: (orgId, collateralId, hazards) =>
-    request(`${col(orgId, collateralId)}/climate-location-screening`, {
-      method: 'POST',
-      json: hazards ? { hazards } : {},
+  screen: (orgId, collateralId) =>
+    post(`${col(orgId, collateralId)}/climate-location-screening`, {}, { timeoutMs: BATCH_TIMEOUT_MS }),
+  analyze: (orgId, collateralId, screeningId, language) =>
+    request(
+      `${col(orgId, collateralId)}/climate-location-screenings/${id(screeningId, 'Screening ID')}/ai-analysis`,
+      { method: 'POST', query: { language }, timeoutMs: AI_TIMEOUT_MS },
+    ),
+  importPreview: (orgId, file) =>
+    request(`${org(orgId)}/collaterals/import/preview`, {
+      method: 'POST', form: uploadForm(file), timeoutMs: BATCH_TIMEOUT_MS,
     }),
-
-  analyze: (orgId, collateralId, screeningId) =>
-    request(`${screening(orgId, collateralId, screeningId)}/ai-analysis`, {
-      method: 'POST',
-      timeoutMs: AI_TIMEOUT_MS,
-    }),
-
-  importPreview: (orgId, file) => {
-    if (!(file instanceof File)) {
-      throw new TypeError('A valid import file is required.');
-    }
-
-    const form = new FormData();
-    form.append('file', file);
-
-    return request(`${org(orgId)}/collaterals/import/preview`, {
-      method: 'POST',
-      form,
-    });
-  },
-
-  importExecute: (orgId, file) => {
-    if (!(file instanceof File)) {
-      throw new TypeError('A valid import file is required.');
-    }
-
-    const form = new FormData();
-    form.append('file', file);
-
-    return request(`${org(orgId)}/collaterals/import`, {
-      method: 'POST',
-      form,
-      timeoutMs: 120000,
-    });
-  },
-};
-
-// ---------- Climate assessments ----------
-
-export const assessmentApi = {
-  list: (
-    orgId,
-    {
-      limit = 100,
-      offset = 0,
-      hazardType,
-      collateralId,
-    } = {},
-  ) =>
-    request(`${org(orgId)}/climate-assessments`, {
-      query: {
-        limit,
-        offset,
-        hazard_type: hazardType,
-        collateral_id: collateralId,
-      },
+  importExecute: (orgId, file) =>
+    request(`${org(orgId)}/collaterals/import`, {
+      method: 'POST', form: uploadForm(file), timeoutMs: BATCH_TIMEOUT_MS,
     }),
 };
-
-// ---------- Loan and collateral allocations ----------
 
 export const loanApi = {
-  allocations: (orgId, loanId) =>
-    request(`${loan(orgId, loanId)}/collateral-allocations`),
+  list: (orgId, { limit = 50, offset = 0, q, status } = {}) =>
+    request(`${org(orgId)}/loans`, { query: { limit, offset, q, status }, as: 'page' }),
+  get: (orgId, loanId) => request(loan(orgId, loanId)),
+  create: (orgId, payload) => post(`${org(orgId)}/loans`, payload),
+  update: (orgId, loanId, changes) => patch(loan(orgId, loanId), changes),
+  integrity: (orgId) => request(`${org(orgId)}/loan-collateral-integrity`),
+  allocations: (orgId, loanId) => request(`${loan(orgId, loanId)}/collateral-allocations`),
+  allocate: (orgId, loanId, payload) =>
+    post(`${loan(orgId, loanId)}/collateral-allocations`, payload),
+  changeAllocation: (orgId, loanId, allocationId, amount) =>
+    patch(`${loan(orgId, loanId)}/collateral-allocations/${id(allocationId, 'Allocation ID')}`, {
+      allocated_exposure_amount: amount,
+    }),
+  releaseAllocation: (orgId, loanId, allocationId) =>
+    request(`${loan(orgId, loanId)}/collateral-allocations/${id(allocationId, 'Allocation ID')}`, {
+      method: 'DELETE',
+    }),
+};
+
+export const screeningApi = {
+  policy: (orgId) => request(`${org(orgId)}/climate-screening-policy`),
+  setPolicy: (orgId, maxAgeDays) =>
+    patch(`${org(orgId)}/climate-screening-policy`, { max_age_days: maxAgeDays }),
+  runs: (orgId) => request(`${org(orgId)}/climate-screening-runs`),
+  start: (orgId, scope) => post(`${org(orgId)}/climate-screening-runs`, { scope }),
+  items: (orgId, runId, { status, limit = 50, offset = 0 } = {}) =>
+    request(`${run(orgId, runId)}/items`, { query: { status, limit, offset }, as: 'page' }),
+  process: (orgId, runId, signal) =>
+    request(`${run(orgId, runId)}/process`, {
+      method: 'POST', query: { limit: 10 }, timeoutMs: BATCH_TIMEOUT_MS, signal,
+    }),
+  cancel: (orgId, runId) => post(`${run(orgId, runId)}/cancel`),
+  retry: (orgId, runId) => post(`${run(orgId, runId)}/retry`),
+};
+
+export const userApi = {
+  list: (orgId) => request(`${org(orgId)}/users`),
+  create: (orgId, payload) => post(`${org(orgId)}/users`, payload),
+  update: (orgId, userId, changes) =>
+    patch(`${org(orgId)}/users/${id(userId, 'User ID')}`, changes),
+  resetPassword: (orgId, userId) =>
+    post(`${org(orgId)}/users/${id(userId, 'User ID')}/reset-password`),
+};
+
+export const platformApi = {
+  banks: () => request('/platform-admin/organizations'),
+  onboard: (payload) => post('/platform-admin/organizations', payload),
+  setActive: (bankId, isActive) =>
+    patch(`/platform-admin/organizations/${id(bankId, 'Organization ID')}`, { is_active: isActive }),
+  addAdmin: (bankId, payload) =>
+    post(`/platform-admin/organizations/${id(bankId, 'Organization ID')}/admins`, payload),
 };

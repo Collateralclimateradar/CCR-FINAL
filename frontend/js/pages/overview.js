@@ -1,0 +1,108 @@
+// CCR — Portfolio overview.
+
+import { auditApi, exposureApi, loanApi } from '../api/endpoints.js';
+import { h } from '../core/dom.js';
+import { getLanguage, t } from '../i18n/index.js';
+import { mountCollateralMap } from '../maps/satellite-map.js';
+import {
+  button, card, emptyState, levelBar, levelLegend, linkButton, loadInto, page,
+  pageHeader, region,
+} from '../ui/components.js';
+import {
+  HAZARDS, L, actionLabel, dateTime, entityLabel, hazardLabel, money, num, percent,
+} from '../ui/text.js';
+import { integrityContent } from './loans.js';
+
+const stat = (label, value, definition, href) =>
+  h('article', { class: 'stat' },
+    h('div', { class: 'stat__label' }, label),
+    h('div', { class: 'stat__value' }, value),
+    h('p', { class: 'stat__note' }, definition),
+    href ? h('a', { class: 'stat__link', href }, L('عرض', 'View')) : null);
+
+function countLevels(items, hazard) {
+  const counts = {};
+  for (const item of items) {
+    const level = item.hazards.find((entry) => entry.hazard === hazard)?.level || 'not_screened';
+    counts[level] = (counts[level] || 0) + 1;
+  }
+  return counts;
+}
+
+export function overviewPage(ctx) {
+  const main = region();
+  const activity = region();
+  const integrity = region();
+  let unmountMap = null;
+
+  loadInto(main, () => exposureApi.report(ctx.orgId), (report) => {
+    unmountMap?.();
+    unmountMap = null;
+    const total = report.collateral_count;
+    if (!total) {
+      return card(t('overview.empty.title'), emptyState(
+        L('ابدأ بإضافة الضمانات', 'Start by adding collateral'),
+        ctx.can.create ? L('أضف سجلًا أو استورد ملفًا، ثم شغّل الفحص المناخي.', 'Add a record or import a file, then run climate screening.') : t('overview.empty.text'),
+        ctx.can.create ? linkButton(L('الانتقال إلى الضمانات', 'Go to collateral'), '#/collaterals', 'primary') : null,
+      ));
+    }
+
+    const elevated = report.items.filter((item) => item.has_elevated_climate_hazard).length;
+    const attention = report.items.filter((item) => item.needs_climate_screening || item.missing_hazards.length).length;
+    const complete = report.complete_screening_count;
+    const exposure = Object.entries(report.allocated_exposure_by_currency);
+    const unlocated = report.items.filter((item) => !item.location_available).length;
+
+    const map = h('div', { class: 'ccr-map-container' });
+    queueMicrotask(() => {
+      if (map.isConnected) unmountMap = mountCollateralMap(map, report.items, getLanguage());
+    });
+
+    return h('div', { class: 'stack' },
+      h('section', { class: 'stat-strip' },
+        stat(t('overview.stat.collaterals'), num(total), t('overview.stat.collaterals.def'), '#/collaterals'),
+        stat(L('فحص مكتمل وحديث', 'Complete, current screening'), num(complete), L('لديها نتيجة للأخطار الثلاثة لموقعها الحالي.', 'Have a result for all three hazards at the current location.')),
+        stat(t('overview.stat.needs'), num(attention), L('بلا فحص، أو فحصها قديم أو غير مكتمل.', 'Not screened, or the screening is expired or incomplete.'), '#/screening'),
+        stat(t('overview.stat.elevated'), num(elevated), t('overview.stat.elevated.def'), '#/exposure')),
+
+      h('section', { class: 'card ccr-map-card' },
+        h('div', { class: 'card__header' },
+          h('h2', { class: 'card__title' }, L('مواقع الضمانات', 'Collateral locations')),
+          h('p', { class: 'card__def' }, L('لون كل موقع هو أعلى مستوى خطر محفوظ له.', 'Each location shows its highest saved hazard level.'),
+            unlocated ? L(` بلا إحداثيات ولا تظهر هنا: ${num(unlocated)}.`, ` Without coordinates, so not shown: ${num(unlocated)}.`) : '')),
+        h('div', { class: 'card__body' }, map, levelLegend())),
+
+      h('div', { class: 'grid-2' },
+        card(t('overview.hazards.title'), h('div', { class: 'dist' },
+          ...HAZARDS.map((hazard) => levelBar(countLevels(report.items, hazard), hazardLabel(hazard)))), { note: t('overview.hazards.def') }),
+        h('div', { class: 'stack' },
+          card(t('overview.coverage.title'), h('div', {},
+            h('progress', { class: 'meter', max: total, value: complete, 'aria-label': t('overview.coverage.title') }),
+            h('p', { class: 'meter-text' }, t('overview.coverage.text', { screened: num(complete), total: num(total), percent: percent(complete / total) })),
+            h('p', { class: 'meter-note' }, t('overview.coverage.note')))),
+          card(t('overview.exposure.title'), exposure.length
+            ? h('dl', { class: 'amounts' }, ...exposure.map(([currency, amount]) =>
+              h('div', { class: 'amounts__row' }, h('dt', {}, currency), h('dd', {}, money(amount, currency)))))
+            : emptyState(t('overview.exposure.empty'), null), { note: t('overview.exposure.def') }))));
+  });
+
+  loadInto(integrity, () => loanApi.integrity(ctx.orgId), integrityContent);
+  if (ctx.can.audit) {
+    loadInto(activity, () => auditApi.list(ctx.orgId, { limit: 6 }), ({ items }) => (items.length
+      ? h('ul', { class: 'activity' }, ...items.map((event) => h('li', { class: 'activity__item' },
+        h('div', { class: 'activity__main' }, actionLabel(event.action)),
+        h('div', { class: 'activity__meta' },
+          h('bdi', {}, event.actor_name || entityLabel(event.entity_type)), L('، ', ', '), h('bdi', {}, dateTime(event.created_at))))))
+      : emptyState(t('overview.activity.empty'), null)));
+  }
+  ctx.onLeave(() => unmountMap?.());
+
+  return page(
+    pageHeader(t('overview.title'), t('overview.subtitle'), [button(L('طباعة', 'Print'), () => window.print())]),
+    main,
+    h('div', { class: ctx.can.audit ? 'grid-2' : 'stack' },
+      card(L('سلامة الربط بين القروض والضمانات', 'Loan and collateral integrity'), integrity, { actions: [linkButton(L('القروض', 'Loans'), '#/loans')] }),
+      ctx.can.audit ? card(t('overview.activity.title'), activity, { actions: [linkButton(L('سجل التدقيق', 'Audit log'), '#/audit')] }) : null),
+    h('div', { class: 'notice' }, h('div', { class: 'notice__title' }, t('overview.notice.title')), t('overview.notice.text')),
+  );
+}

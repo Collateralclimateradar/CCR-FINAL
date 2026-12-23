@@ -79,41 +79,11 @@
   font-weight: 600;
 }
 
-.ccr-map-legend {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px 20px;
-  margin-top: 14px;
-  color: var(--text-muted);
-  font-size: var(--fs-xs);
-}
+/* Leaflet draws the markers on a canvas inside a pane without a width. The
+   site-wide "max-width: 100%" would shrink that canvas to nothing. */
 
-.ccr-map-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.ccr-map-legend__dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  flex: none;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 50%;
-}
-
-.ccr-map-legend__dot--elevated {
-  background: #C65B55;
-}
-
-.ccr-map-legend__dot--screened {
-  background: #C49A45;
-}
-
-.ccr-map-legend__dot--unassessed {
-  background: #718096;
+.ccr-map-container canvas {
+  max-width: none;
 }
 
 /* Keep Leaflet controls above the map but below application navigation. */
@@ -156,10 +126,6 @@
 
   .ccr-map-canvas {
     min-height: 260px;
-  }
-
-  .ccr-map-legend {
-    gap: 10px 14px;
   }
 }
 

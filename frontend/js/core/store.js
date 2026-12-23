@@ -19,7 +19,6 @@ const STATE_KEYS = new Set([
   'theme',
   'session',
   'user',
-  'route',
   'cache',
   'authNotice',
 ]);
@@ -70,8 +69,6 @@ const state = {
 
   session: null,
   user: null,
-
-  route: 'overview',
 
   cache: {},
 

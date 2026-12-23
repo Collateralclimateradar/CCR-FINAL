@@ -1,6 +1,47 @@
-# Collateral Climate Radar (CCR) — Demo
+# Collateral Climate Radar (CCR)
 
 **Making Climate Risk Visible Across Real Estate Collateral.**
+
+CCR shows UAE banks which climate hazards affect the real estate that secures their loans. Its AI engine is Climate Guard AI 1.0.
+
+| Path | Content |
+| --- | --- |
+| `frontend/` | The web app, in Arabic and English. It has no build step. GitHub Pages serves this folder. |
+| `backend/` | The API and database migrations. See `backend/README.md`. |
+| `e2e/` | Acceptance tests of the web app against the real API. |
+| `index.html` | The earlier offline demo with synthetic data. It does not use the API. |
+
+## Run the acceptance tests
+
+They need Python with `backend/requirements-dev.txt`, Node, Playwright with Chromium, and an empty PostgreSQL database whose name ends in `_e2e`. **That database is emptied on every run.**
+
+```bash
+npm install --no-save playwright@1.63.0 axe-core@4.14.1 && npx playwright install chromium
+export DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/ccr_e2e
+AXE=node_modules/axe-core/axe.min.js e2e/run.sh
+```
+
+Only the climate data source and the AI model are replaced. `SCREENSHOTS=<folder>` saves an image of every page.
+
+## Deploy
+
+1. Run the **Apply Render Database Migrations** workflow.
+2. Deploy the backend. In production, set `ENVIRONMENT=production`, `JWT_SECRET` and `CORS_ALLOWED_ORIGINS`.
+3. Deploy the frontend. The new pages need the new API, so keep this order.
+
+The API address is in `frontend/index.html`, in both `ccr-api-base` and the content security policy. Change both together, also for local development.
+
+## Before production use
+
+- **Climate data:** check live results for all seven emirates. The tests use a controlled source.
+- **Satellite imagery:** set a licensed ArcGIS key in `frontend/index.html`, restricted to the CCR website. Without it, the map shows streets and says so.
+- **Operations:** set up backups, monitoring and an independent security test.
+
+Hazard levels describe an administrative area. They are not an engineering assessment of a property or an estimate of financial loss.
+
+# Offline demo
+
+The rest of this file describes the demo in the root `index.html`.
 
 ## Open it
 
