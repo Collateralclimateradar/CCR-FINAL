@@ -25,22 +25,28 @@ APPEND_ONLY_MESSAGES = {
 POSTGRES_RAISE_EXCEPTION = "P0001"
 
 
-@pytest.fixture
-def migrated_engine():
-    url = os.environ.get("DATABASE_URL", "")
-    if "postgresql" not in url:
-        pytest.skip("This test requires PostgreSQL.")
-    engine = create_engine(url)
+def _reset_to_migrated_schema(engine):
     with engine.begin() as connection:
         connection.execute(text("DROP SCHEMA public CASCADE"))
         connection.execute(text("CREATE SCHEMA public"))
     cfg = Config("alembic.ini")
     cfg.set_main_option("script_location", "migrations")
     command.upgrade(cfg, "head")
+
+
+@pytest.fixture(scope="module")
+def migrated_engine():
+    url = os.environ.get("DATABASE_URL", "")
+    if "postgresql" not in url:
+        pytest.skip("This test requires PostgreSQL.")
+    engine = create_engine(url)
+    _reset_to_migrated_schema(engine)
     _seed(engine)
     try:
         yield engine
     finally:
+        # Leave the database migrated and empty, as later CI steps expect.
+        _reset_to_migrated_schema(engine)
         engine.dispose()
 
 
