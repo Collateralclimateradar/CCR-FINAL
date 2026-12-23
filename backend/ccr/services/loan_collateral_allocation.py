@@ -46,6 +46,9 @@ def _lock_loan(
             Loan.organization_id == organization_id,
         )
         .with_for_update()
+        # The API may already have loaded this loan without a lock. Always
+        # use the values that are current once the lock is held.
+        .execution_options(populate_existing=True)
     )
 
     loan = db.execute(statement).scalar_one_or_none()
@@ -98,12 +101,21 @@ def _get_active_collateral(
     organization_id: uuid.UUID,
     collateral_id: uuid.UUID,
 ) -> Collateral:
-    """Return a non-archived collateral belonging to the organization."""
+    """Lock and return a non-archived collateral of the organization.
 
-    statement = select(Collateral).where(
-        Collateral.id == collateral_id,
-        Collateral.organization_id == organization_id,
-        Collateral.is_archived.is_(False),
+    The lock stops the collateral from being archived while exposure is
+    being allocated to it. Locks are always taken loan first, then collateral.
+    """
+
+    statement = (
+        select(Collateral)
+        .where(
+            Collateral.id == collateral_id,
+            Collateral.organization_id == organization_id,
+            Collateral.is_archived.is_(False),
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
 
     collateral = db.execute(statement).scalar_one_or_none()
@@ -170,6 +182,11 @@ def create_loan_collateral_allocation(
             organization_id=organization_id,
             collateral_id=collateral_id,
         )
+
+        if bool(collateral.is_synthetic) != bool(loan.is_synthetic):
+            raise LoanAllocationValidationError(
+                "A synthetic record cannot be linked to a real record."
+            )
 
         allocated_total = _get_allocated_total(
             db,
@@ -273,6 +290,7 @@ def update_loan_collateral_allocation(
                 LoanCollateral.loan_id == loan.id,
             )
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
 
         allocation = db.execute(
@@ -384,6 +402,7 @@ def delete_loan_collateral_allocation(
                 LoanCollateral.loan_id == loan.id,
             )
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
 
         allocation = db.execute(

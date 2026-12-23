@@ -9,9 +9,10 @@ from fastapi import (
     File,
     HTTPException,
     Query,
+    Response,
     UploadFile,
 )
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -20,6 +21,7 @@ from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import (
     Collateral,
+    LoanCollateral,
     Organization,
     User,
     UserRole,
@@ -36,13 +38,16 @@ from ccr.schemas.collateral_import import (
 )
 from ccr.schemas.valuation import ValuationCreate, ValuationRead
 from ccr.services.audit import record_audit_event
+from ccr.services.concurrency import StaleRecordError, ensure_not_stale
 from ccr.services.collateral_import import (
     CSVImportError,
-    validate_collateral_csv,
+    flag_existing_references,
+    validate_collateral_upload,
 )
 from ccr.services.collateral_import_execution import (
     CollateralImportConflict,
     execute_collateral_import,
+    find_existing_references,
 )
 
 router = APIRouter(
@@ -73,21 +78,21 @@ def require_collateral_create_access(
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
-async def _read_csv_upload(file: UploadFile) -> bytes:
-    """Read a CSV upload with a strict size limit."""
+async def _read_import_upload(file: UploadFile) -> tuple[str, bytes]:
+    """Read a CSV or Excel upload with a strict size limit."""
 
     filename = file.filename
 
     if not isinstance(filename, str) or not filename.strip():
         raise HTTPException(
             status_code=422,
-            detail="A CSV filename is required.",
+            detail="A CSV or Excel filename is required.",
         )
 
-    if not filename.lower().endswith(".csv"):
+    if not filename.lower().endswith((".csv", ".xlsx")):
         raise HTTPException(
             status_code=422,
-            detail="Only CSV files are supported.",
+            detail="Only CSV and Excel (.xlsx) files are supported.",
         )
 
     content = await file.read(MAX_UPLOAD_BYTES + 1)
@@ -107,10 +112,10 @@ async def _read_csv_upload(file: UploadFile) -> bytes:
     if not content:
         raise HTTPException(
             status_code=422,
-            detail="The uploaded CSV file is empty.",
+            detail="The uploaded file is empty.",
         )
 
-    return content
+    return filename.strip(), content
 
 
 @router.post(
@@ -123,14 +128,22 @@ async def preview_collateral_import(
     org: Organization = Depends(
         get_authorized_organization_or_404
     ),
+    db: Session = Depends(get_db),
     user: User = Depends(require_roles(*EDITOR_ROLES)),
 ):
-    """Validate a collateral CSV without writing to the database."""
+    """Validate a collateral file without writing to the database."""
 
     try:
-        content = await _read_csv_upload(file)
-        result = validate_collateral_csv(content)
-        return result.preview
+        filename, content = await _read_import_upload(file)
+        result = validate_collateral_upload(filename, content)
+        return flag_existing_references(
+            result.preview,
+            find_existing_references(
+                db,
+                org.id,
+                [record["external_ref"] for record in result.valid_records],
+            ),
+        )
 
     except CSVImportError as exc:
         raise HTTPException(
@@ -155,11 +168,11 @@ async def execute_collateral_csv_import(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(*EDITOR_ROLES)),
 ):
-    """Validate and import collateral CSV records for the caller's bank."""
+    """Validate and import collateral records for the caller's bank."""
 
     try:
-        content = await _read_csv_upload(file)
-        validation_result = validate_collateral_csv(content)
+        filename, content = await _read_import_upload(file)
+        validation_result = validate_collateral_upload(filename, content)
 
         report = execute_collateral_import(
             db=db,
@@ -192,11 +205,18 @@ def _get_collateral_or_404(
     collateral_id: uuid.UUID,
     *,
     include_archived: bool = False,
+    lock: bool = False,
 ):
     stmt = select(Collateral).where(
         Collateral.id == collateral_id,
         Collateral.organization_id == organization_id,
     )
+
+    if lock:
+        # Serialize edits, archiving, allocation and screening of one record.
+        stmt = stmt.with_for_update().execution_options(
+            populate_existing=True
+        )
 
     if not include_archived:
         stmt = stmt.where(
@@ -212,6 +232,20 @@ def _get_collateral_or_404(
         )
 
     return collateral
+
+
+def _is_linked_to_loan(db: Session, collateral: Collateral) -> bool:
+    return (
+        db.scalar(
+            select(LoanCollateral.id)
+            .where(
+                LoanCollateral.organization_id == collateral.organization_id,
+                LoanCollateral.collateral_id == collateral.id,
+            )
+            .limit(1)
+        )
+        is not None
+    )
 
 
 @router.post(
@@ -293,6 +327,7 @@ def create_collateral(
     response_model=list[CollateralRead],
 )
 def list_collaterals(
+    response: Response,
     org: Organization = Depends(
         get_authorized_organization_or_404
     ),
@@ -300,7 +335,10 @@ def list_collaterals(
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     include_archived: bool = Query(False),
+    q: str | None = Query(None, max_length=100),
 ):
+    """List collateral. X-Total-Count holds the unpaged number of matches."""
+
     stmt = select(Collateral).where(
         Collateral.organization_id == org.id
     )
@@ -309,6 +347,27 @@ def list_collaterals(
         stmt = stmt.where(
             Collateral.is_archived.is_(False)
         )
+
+    search = (q or "").strip()
+    if search:
+        stmt = stmt.where(
+            or_(
+                *(
+                    column.icontains(search, autoescape=True)
+                    for column in (
+                        Collateral.external_ref,
+                        Collateral.owner_reference,
+                        Collateral.property_type,
+                        Collateral.region,
+                        Collateral.city,
+                    )
+                )
+            )
+        )
+
+    response.headers["X-Total-Count"] = str(
+        db.scalar(select(func.count()).select_from(stmt.subquery()))
+    )
 
     stmt = (
         stmt.order_by(Collateral.external_ref)
@@ -358,9 +417,19 @@ def update_collateral(
         db,
         org.id,
         collateral_id,
+        lock=True,
     )
 
-    updates = payload.model_dump(exclude_unset=True)
+    try:
+        ensure_not_stale(collateral, payload.expected_updated_at)
+    except StaleRecordError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    updates = payload.model_dump(
+        exclude_unset=True,
+        exclude={"expected_updated_at"},
+    )
 
     if not updates:
         raise HTTPException(
@@ -383,6 +452,19 @@ def update_collateral(
             status_code=422,
             detail=(
                 "latitude and longitude must be provided together."
+            ),
+        )
+
+    if (
+        "is_synthetic" in updates
+        and updates["is_synthetic"] != collateral.is_synthetic
+        and _is_linked_to_loan(db, collateral)
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "The synthetic flag cannot change while this collateral "
+                "is linked to a loan."
             ),
         )
 
@@ -465,7 +547,17 @@ def archive_collateral(
         db,
         org.id,
         collateral_id,
+        lock=True,
     )
+
+    if _is_linked_to_loan(db, collateral):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This collateral secures at least one loan. Release its "
+                "loan allocations before archiving it."
+            ),
+        )
 
     before_data = {
         "is_archived": False,
@@ -529,6 +621,7 @@ def restore_collateral(
         org.id,
         collateral_id,
         include_archived=True,
+        lock=True,
     )
 
     if not collateral.is_archived:

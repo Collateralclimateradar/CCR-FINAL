@@ -56,15 +56,18 @@ jobs:
           DATABASE_URL: ${{ env.CI_DATABASE_URL }}
         run: alembic upgrade head
 
-      - name: Run loan-collateral concurrency PostgreSQL test
-        env:
-          DATABASE_URL: ${{ env.CI_DATABASE_URL }}
-        run: pytest -q tests/test_loan_collateral_concurrency_postgres.py
+      # The PostGIS image adds its own tables, so compare on a plain database.
+      - name: Check that the migrations match the models
+        run: |
+          PGPASSWORD=ci_only_password createdb -h localhost -U ci_user -T template0 ccr_check
+          export DATABASE_URL=postgresql+psycopg://ci_user:ci_only_password@localhost:5432/ccr_check
+          alembic upgrade head
+          alembic check
 
-      - name: Run climate screening PostgreSQL lock test
+      - name: Run PostgreSQL locking and concurrency tests
         env:
           DATABASE_URL: ${{ env.CI_DATABASE_URL }}
-        run: pytest -q tests/test_climate_location_screening_postgres.py
+        run: pytest -q tests/*_postgres.py
 
       - name: Verify append-only protection on real PostgreSQL
         env:

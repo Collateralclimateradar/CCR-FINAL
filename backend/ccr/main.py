@@ -4,12 +4,13 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from ccr.api.v1 import api_router, dev_router
 from ccr.core.config import Settings, get_settings
 from ccr.core.logging import configure_logging
+from ccr.core.security import MIN_SECRET_LENGTH
 from ccr.db.session import dispose_engine
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,25 @@ def get_cors_origins(settings: Settings) -> list[str]:
     )
 
 
+def find_configuration_problems(settings: Settings) -> list[str]:
+    """Describe production settings that leave the platform unusable."""
+
+    if settings.environment.lower() != "production":
+        return []
+
+    problems = []
+    if len(settings.jwt_secret) < MIN_SECRET_LENGTH:
+        problems.append(
+            f"JWT_SECRET has fewer than {MIN_SECRET_LENGTH} characters, "
+            "so nobody can sign in."
+        )
+    if not get_cors_origins(settings):
+        problems.append(
+            "CORS_ALLOWED_ORIGINS is empty, so the web app cannot call the API."
+        )
+    return problems
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
@@ -46,6 +66,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.app_version,
         settings.environment,
     )
+    for problem in find_configuration_problems(settings):
+        logger.critical("Configuration problem: %s", problem)
     yield
     dispose_engine()
     logger.info("Application stopped")
@@ -67,6 +89,27 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        headers = response.headers
+        headers.setdefault("X-Content-Type-Options", "nosniff")
+        headers.setdefault("X-Frame-Options", "DENY")
+        headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path.startswith("/api/"):
+            # Bank data must not stay in browser or proxy caches.
+            headers.setdefault("Cache-Control", "no-store")
+            headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'none'; frame-ancestors 'none'",
+            )
+        if is_production:
+            headers.setdefault(
+                "Strict-Transport-Security",
+                "max-age=31536000; includeSubDomains",
+            )
+        return response
+
     cors_origins = get_cors_origins(settings)
 
     if cors_origins:
@@ -86,6 +129,12 @@ def create_app() -> FastAPI:
                 "Authorization",
                 "Content-Type",
                 "Accept",
+            ],
+            # Browsers hide these from the frontend unless listed.
+            expose_headers=[
+                "Content-Disposition",
+                "Retry-After",
+                "X-Total-Count",
             ],
         )
         logger.info(

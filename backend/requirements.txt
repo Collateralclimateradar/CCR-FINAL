@@ -1,5 +1,7 @@
 
-fastapi>=0.115,<0.116
+fastapi>=0.168,<0.169
+# Earlier versions have published vulnerabilities, one of them in file uploads.
+starlette>=1.3.1,<2.0
 uvicorn[standard]>=0.30,<1.0
 sqlalchemy>=2.0,<2.1
 psycopg[binary]>=3.2,<4.0
@@ -10,3 +12,5 @@ argon2-cffi>=23.1,<26.0
 PyJWT>=2.8,<3.0
 email-validator>=2.2,<3.0
 openai>=2.0,<3.0
+openpyxl>=3.1,<4.0
+defusedxml>=0.7,<1.0

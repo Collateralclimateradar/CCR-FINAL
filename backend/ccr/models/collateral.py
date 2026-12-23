@@ -32,7 +32,7 @@ class Collateral(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UniqueConstraint(
             "organization_id",
             "id",
-            name="org_id_id",
+            name="uq_collaterals_org_id_id",
         ),
         CheckConstraint(
             "latitude BETWEEN -90 AND 90",

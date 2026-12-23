@@ -63,6 +63,8 @@ class CollateralClimateExposureRead(BaseModel):
     property_type: str
     region: str | None
     city: str | None
+    latitude: Decimal | None
+    longitude: Decimal | None
     is_synthetic: bool
 
     has_climate_screening: bool
@@ -71,6 +73,9 @@ class CollateralClimateExposureRead(BaseModel):
     location_changed_since_screening: bool
     last_screened_at: datetime | None
     screening_is_synthetic: bool | None
+    screening_freshness: str
+    screening_age_days: int | None
+    missing_hazards: list[str]
 
     hazards: list[ClimateHazardExposureRead]
     loan_allocations: list[LoanExposureAllocationRead]
@@ -89,6 +94,35 @@ class CollateralClimateExposureReportRead(BaseModel):
     collateral_count: int
     screened_collateral_count: int
     collaterals_needing_screening: int
+    complete_screening_count: int
+    incomplete_screening_count: int
     allocated_exposure_by_currency: dict[str, Decimal]
     items: list[CollateralClimateExposureRead]
+    assessment_notice: str
+
+
+class ConcentrationGroupRead(BaseModel):
+    """Climate and loan exposure of one region, city or property type."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str | None
+    collateral_count: int
+    screened_collateral_count: int
+    elevated_collateral_count: int
+    allocated_exposure_by_currency: dict[str, Decimal]
+    elevated_exposure_by_currency: dict[str, Decimal]
+    exposure_share_pct_by_currency: dict[str, Decimal]
+    hazard_levels: dict[str, dict[str, int]]
+
+
+class ConcentrationReportRead(BaseModel):
+    """Portfolio concentration for one grouping."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    group_by: str
+    collateral_count: int
+    allocated_exposure_by_currency: dict[str, Decimal]
+    groups: list[ConcentrationGroupRead]
     assessment_notice: str
