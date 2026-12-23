@@ -129,7 +129,7 @@ async def analyze_import(
 async def _match(table: ImportTable, assistant: _Assistant):
     header_row, has_known_names = find_header_row(table)
     header = table.header(header_row)
-    fields = match_known_columns(header)
+    fields = match_known_columns(table, header_row)
     matched_by = {index: "name" for index in fields}
     review = set()
 
@@ -161,6 +161,7 @@ async def _match(table: ImportTable, assistant: _Assistant):
         if values_contradict(field, table.values(header_row, index))
     }
     mapping = ImportMapping(
+        sheet=table.sheet,
         header_row=header_row,
         columns=[
             ColumnChoice(index=index, field=field)

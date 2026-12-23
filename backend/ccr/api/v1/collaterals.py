@@ -192,13 +192,16 @@ async def analyze_collateral_import(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(*EDITOR_ROLES)),
     mapping: ImportMapping | None = Depends(_read_mapping),
+    sheet: int | None = Form(default=None, ge=0, lt=50),
     provider: AIProvider | None = Depends(get_optional_ai_provider),
 ):
     """Understand a bank file with any column names. Saves no collateral."""
 
     try:
         filename, content = await _read_import_upload(file)
-        table = await run_in_threadpool(read_table, filename, content)
+        if mapping is not None:
+            sheet = mapping.sheet
+        table = await run_in_threadpool(read_table, filename, content, sheet)
         analysis = await analyze_import(table, provider, mapping)
     except CSVImportError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -240,6 +243,7 @@ async def analyze_collateral_import(
 
     return CollateralImportAnalysis(
         mapping=analysis.mapping,
+        sheets=list(table.sheet_names),
         columns=analysis.columns,
         missing=analysis.missing,
         preview=preview,
@@ -272,7 +276,9 @@ async def execute_collateral_csv_import(
         if mapping is None:
             validation_result = validate_collateral_upload(filename, content)
         else:
-            table = await run_in_threadpool(read_table, filename, content)
+            table = await run_in_threadpool(
+                read_table, filename, content, mapping.sheet
+            )
             validation_result = await run_in_threadpool(
                 validate_mapped_table, table, mapping
             )

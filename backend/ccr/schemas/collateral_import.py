@@ -18,6 +18,8 @@ MappedField = Literal[
     "longitude",
     "coordinates",
     "is_synthetic",
+    # Decides which rows are real estate. It is not stored.
+    "collateral_kind",
 ]
 
 AIStatus = Literal["used", "not_needed", "unavailable"]
@@ -128,6 +130,8 @@ class ImportMapping(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    # The position of the Excel worksheet.
+    sheet: int = Field(default=0, ge=0, lt=50)
     header_row: int = Field(ge=1, le=20)
     columns: list[ColumnChoice] = Field(max_length=20)
     # Applies to the whole file when it has no such column. Never guessed.
@@ -164,6 +168,8 @@ class CollateralImportAnalysis(BaseModel):
     """What an uploaded file contains. Nothing is saved."""
 
     mapping: ImportMapping
+    # Empty unless the file has several worksheets.
+    sheets: list[str]
     columns: list[ImportColumn]
     missing: list[str]
     preview: CollateralImportPreview | None
