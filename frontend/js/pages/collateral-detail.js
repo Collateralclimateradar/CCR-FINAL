@@ -19,6 +19,9 @@ import { openCollateralForm } from './collateral-form.js';
 
 const HISTORY_SIZE = 5;
 
+// The server took the area from the record, not from the coordinates.
+const statedArea = (hazards) => hazards.find((item) => item.administrative_level === 'stated_admin1')?.administrative_area;
+
 function screeningNotices(report) {
   const notices = [];
   if (!report.location_available) {
@@ -27,6 +30,13 @@ function screeningNotices(report) {
     notices.push(notice(L('تغيّر الموقع بعد آخر فحص. النتائج أدناه تخص الموقع السابق.', 'The location changed after the last screening. The results below are for the previous location.'), 'warning'));
   } else if (report.screening_freshness === 'stale') {
     notices.push(notice(L(`عمر الفحص ${num(report.screening_age_days)} يومًا، وتجاوز سياسة مؤسستك.`, `This screening is ${num(report.screening_age_days)} days old, which is past your institution’s policy.`), 'warning'));
+  }
+  if (report.location_review === 'outside_coverage') {
+    const area = placeName(statedArea(report.hazards));
+    notices.push(notice(L(`الإحداثيات المسجلة خارج دولة الإمارات، لذلك اعتمد هذا الفحص على الإمارة المكتوبة في السجل: ${area}. صحّح الإحداثيات ثم أعد الفحص.`, `The recorded coordinates are outside the UAE, so this screening uses the emirate written in the record: ${area}. Correct the coordinates, then screen again.`), 'warning'));
+  } else if (report.location_review === 'emirate_mismatch') {
+    const area = placeName(report.hazards[0].administrative_area);
+    notices.push(notice(L(`الإحداثيات تقع في ${area}، والإمارة المكتوبة في السجل هي ${placeName(report.region)}. اعتمد هذا الفحص على الإحداثيات. راجع أيهما الصحيح.`, `The coordinates are in ${area}, but the record says ${placeName(report.region)}. This screening uses the coordinates. Check which one is right.`), 'warning'));
   }
   if (report.has_climate_screening && report.missing_hazards.length) {
     const names = report.missing_hazards.map(hazardLabel).join(L('، ', ', '));
@@ -86,7 +96,11 @@ export function collateralDetailPage(ctx) {
     return [
       table([
         { label: L('تاريخ الفحص', 'Screened'), cell: (item) => dateTime(item.screened_at) },
-        { label: L('الموقع', 'Location'), cell: (item) => code(`${item.latitude}, ${item.longitude}`) },
+        { label: L('الموقع', 'Location'), cell: (item) => {
+          const area = statedArea(item.results);
+          return h('div', {}, code(`${item.latitude}, ${item.longitude}`),
+            area ? h('div', { class: 'field__hint' }, L(`حسب الإمارة المكتوبة: ${placeName(area)}`, `By the written emirate: ${placeName(area)}`)) : null);
+        } },
         ...hazardColumns((item) => item.results),
         {
           label: L('المرجع', 'Reference'),

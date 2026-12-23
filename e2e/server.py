@@ -46,6 +46,7 @@ from ccr.core.security import hash_password  # noqa: E402
 from ccr.main import app  # noqa: E402
 from ccr.models import Organization, User  # noqa: E402
 from ccr.services.climate_data_provider import (  # noqa: E402
+    STATED_AREA_LEVEL,
     ClimateDataNotCoveredError,
     ClimateDataUnavailableError,
     ClimateHazard,
@@ -73,6 +74,15 @@ class ControlledClimateSource:
         if not (22 <= latitude <= 27 and 51 <= longitude <= 57):
             raise ClimateDataNotCoveredError("Outside the covered area.")
         _, area, *levels = next(a for a in self.AREAS if latitude >= a[0])
+        return self._results(area, levels, "emirate", latitude, longitude, hazards)
+
+    def assess_stated_area(self, *, area, latitude, longitude, hazards):
+        if not self.available:
+            raise ClimateDataUnavailableError("The source is switched off.")
+        _, _, *levels = next(a for a in self.AREAS if a[1] == area)
+        return self._results(area, levels, STATED_AREA_LEVEL, latitude, longitude, hazards)
+
+    def _results(self, area, levels, administrative_level, latitude, longitude, hazards):
         by_hazard = dict(
             zip((ClimateHazard.FLOOD, ClimateHazard.COASTAL, ClimateHazard.EXTREME_HEAT), levels)
         )
@@ -87,7 +97,7 @@ class ControlledClimateSource:
                 reference_url="https://example.com/acceptance",
                 assessment_scope="administrative_area",
                 administrative_area=area,
-                administrative_level="emirate",
+                administrative_level=administrative_level,
             )
             for hazard in hazards
         ]

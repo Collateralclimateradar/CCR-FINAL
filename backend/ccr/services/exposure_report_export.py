@@ -36,6 +36,17 @@ def build_export_rows(
             "city": item.city,
             "is_synthetic": item.is_synthetic,
             **hazard_levels_of(item),
+            # The area the levels describe, and why the location needs review.
+            "screened_area": "; ".join(
+                sorted(
+                    {
+                        hazard.administrative_area
+                        for hazard in item.hazards
+                        if hazard.administrative_area
+                    }
+                )
+            ),
+            "location_review": item.location_review,
             "has_elevated_climate_hazard": item.has_elevated_climate_hazard,
             "screening_freshness": item.screening_freshness,
             "last_screened_at": item.last_screened_at,

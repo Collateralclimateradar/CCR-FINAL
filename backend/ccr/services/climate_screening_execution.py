@@ -19,6 +19,7 @@ from ccr.models import (
 )
 from ccr.services.audit import record_audit_event
 from ccr.services.climate_data_provider import (
+    STATED_AREA_LEVEL,
     ClimateHazard,
     ClimateHazardResult,
 )
@@ -29,6 +30,7 @@ from ccr.services.climate_location_screening import (
     CollateralScreeningNotFoundError,
     screen_collateral_location,
 )
+from ccr.services.uae_places import stated_emirate
 
 
 class CollateralLocationChangedError(CollateralScreeningError):
@@ -39,6 +41,13 @@ def _same_location(
     collateral: Collateral,
     result: ClimateHazardResult,
 ) -> bool:
+    if (
+        result.administrative_level == STATED_AREA_LEVEL
+        and stated_emirate(collateral.region, collateral.country_code)
+        != result.administrative_area
+    ):
+        return False
+
     return all(
         stored is not None
         and isclose(
@@ -63,7 +72,10 @@ def execute_climate_screening(
     actor_user_id: uuid.UUID | None,
     hazards: tuple[ClimateHazard, ...] = DEFAULT_HAZARDS,
     run_id: uuid.UUID | None = None,
-    before_commit: Callable[[ClimateLocationScreening], None] | None = None,
+    before_commit: (
+        Callable[[ClimateLocationScreening, list[ClimateHazardResult]], None]
+        | None
+    ) = None,
 ) -> tuple[ClimateLocationScreening, list[ClimateHazardResult]]:
     """Call the provider, then persist results and audit atomically.
 
@@ -150,6 +162,13 @@ def execute_climate_screening(
             "assessment_scopes": sorted(
                 {result.assessment_scope for result in results}
             ),
+            "administrative_levels": sorted(
+                {
+                    result.administrative_level
+                    for result in results
+                    if result.administrative_level
+                }
+            ),
             "screened_at": screened_at.isoformat(),
             "is_synthetic": collateral.is_synthetic,
         }
@@ -169,7 +188,7 @@ def execute_climate_screening(
 
         if before_commit is not None:
             db.flush()
-            before_commit(screening)
+            before_commit(screening, results)
 
         db.commit()
 

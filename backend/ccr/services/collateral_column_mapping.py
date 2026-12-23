@@ -7,7 +7,6 @@ holds which field. The values then pass the same validation as the template.
 import csv
 import io
 import re
-import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -30,6 +29,7 @@ from ccr.services.spreadsheet_reader import (
     convert_xlsx_to_csv,
     read_sheet_starts,
 )
+from ccr.services.uae_places import PLACE_BY_NAME, simplify
 
 HEADER_SEARCH_ROWS = 20
 MAX_COLUMNS = 200
@@ -103,17 +103,6 @@ _PROPERTY_TYPES = {
 }
 PROPERTY_TYPES = tuple(_PROPERTY_TYPES)
 
-_PLACES = {
-    "Abu Dhabi": ("abu dhabi", "abudhabi", "أبوظبي", "أبو ظبي"),
-    "Dubai": ("dubai", "دبي"),
-    "Sharjah": ("sharjah", "الشارقة"),
-    "Ajman": ("ajman", "عجمان"),
-    "Umm Al Quwain": ("umm al quwain", "umm al qaiwain", "أم القيوين"),
-    "Ras Al Khaimah": ("ras al khaimah", "رأس الخيمة"),
-    "Fujairah": ("fujairah", "al fujairah", "الفجيرة"),
-    "Al Ain": ("al ain", "العين"),
-}
-
 # Collateral that has no property to screen. Other kinds are not judged.
 _NOT_REAL_ESTATE = (
     "equipment", "machinery", "vehicle", "vehicles", "inventory",
@@ -131,17 +120,7 @@ _UAE = (
     "الإمارات العربية المتحدة", "دولة الإمارات العربية المتحدة",
 )
 
-_ARABIC_LETTERS = str.maketrans("أإآةى", "اااهي", "ـ")
 _ARABIC_NUMBERS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
-
-
-def simplify(value: str) -> str:
-    """One spelling for names that differ in case, marks or punctuation."""
-
-    text = unicodedata.normalize("NFKC", value).casefold()
-    text = "".join(c for c in text if not unicodedata.combining(c))
-    text = text.translate(_ARABIC_LETTERS)
-    return " ".join(re.sub(r"[\W_]+", " ", text).split())
 
 
 def _index(names: dict) -> dict[str, str]:
@@ -152,7 +131,6 @@ def _index(names: dict) -> dict[str, str]:
 
 _FIELD_BY_NAME = _index(_COLUMN_NAMES)
 _TYPE_BY_NAME = _index(_PROPERTY_TYPES)
-_PLACE_BY_NAME = _index(_PLACES)
 _UAE_NAMES = {simplify(name) for name in _UAE}
 _OTHER_KINDS = {simplify(name) for name in _NOT_REAL_ESTATE}
 
@@ -482,7 +460,7 @@ def _convert(field: str, value: str, types: dict[str, str]) -> str:
     if field == "property_type":
         return types.get(value) or _TYPE_BY_NAME.get(name) or value
     if field in ("region", "city"):
-        return _PLACE_BY_NAME.get(name) or value
+        return PLACE_BY_NAME.get(name) or value
     if field == "country_code":
         return "AE" if name in _UAE_NAMES else value.upper()
     if field == "is_synthetic":

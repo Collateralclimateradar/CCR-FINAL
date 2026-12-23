@@ -61,6 +61,10 @@ class AdministrativeDivisionResolver(Protocol):
         """
         ...
 
+    def resolve_name(self, name: str) -> AdministrativeDivision:
+        """Return the administrative division with this exact name."""
+        ...
+
 
 def _is_valid_division_code(code: object) -> bool:
     """Accept legacy numeric IDs and modern ThinkHazard string codes."""

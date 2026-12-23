@@ -30,6 +30,7 @@ const screeningBadge = (item) => {
   if (item.location_changed_since_screening) return badge(L('تغيّر الموقع', 'Location changed'), 'warning');
   if (item.needs_climate_screening) return badge(L('فحص قديم', 'Expired'), 'warning');
   if (item.missing_hazards.length) return badge(L('غير مكتمل', 'Incomplete'), 'warning');
+  if (item.location_review) return badge(L('راجع الموقع', 'Check location'), 'warning');
   return badge(L('مكتمل', 'Complete'), 'success');
 };
 
@@ -37,6 +38,7 @@ const FILTERS = {
   all: () => true,
   elevated: (item) => item.has_elevated_climate_hazard,
   attention: (item) => item.needs_climate_screening || item.missing_hazards.length > 0,
+  location: (item) => Boolean(item.location_review),
   linked: (item) => item.loan_allocations.length > 0,
 };
 
@@ -44,7 +46,9 @@ export function exposurePage(ctx) {
   const concentration = region();
   const detail = region();
   const rows = region();
-  const filters = { q: '', view: 'all', offset: 0 };
+  // Other pages link to one view, for example #/exposure/location. It comes first.
+  const linked = Object.hasOwn(FILTERS, ctx.params[0] || '');
+  const filters = { q: '', view: linked ? ctx.params[0] : 'all', offset: 0 };
   let report = null;
 
   const groupBy = h('select', { class: 'input toolbar__select', 'aria-label': L('التجميع حسب', 'Group by'), onChange: () => refreshGroups() },
@@ -117,7 +121,9 @@ export function exposurePage(ctx) {
     h('option', { value: 'all' }, L('كل الضمانات', 'All collateral')),
     h('option', { value: 'elevated' }, L('خطر مرتفع', 'Elevated hazard')),
     h('option', { value: 'attention' }, L('يحتاج إلى فحص', 'Needs screening')),
+    h('option', { value: 'location' }, L('موقعه يحتاج إلى مراجعة', 'Location needs a review')),
     h('option', { value: 'linked' }, L('مرتبط بقروض', 'Linked to loans')));
+  view.value = filters.view;
 
   loadInto(detail, () => exposureApi.report(ctx.orgId), (data) => {
     report = data;
@@ -128,13 +134,17 @@ export function exposurePage(ctx) {
 
   const download = (format) => async () => saveFile(await exposureApi.download(ctx.orgId, format));
 
+  const cards = [
+    card(L('تركز التعرّض', 'Concentration'), concentration, { actions: [groupBy], note: L('تُحسب الحصص داخل كل عملة على حدة. لا تُجمع العملات المختلفة.', 'Shares are calculated within each currency. Different currencies are never added together.') }),
+    card(L('التعرّض حسب الضمان', 'Exposure by collateral'), detail),
+  ];
+
   return page(
     pageHeader(L('التعرّض المناخي', 'Climate exposure'), L('أين يتركز تعرّض القروض، وما مستوى الأخطار المناخية فيه.', 'Where loan exposure is concentrated, and which climate hazards it faces.'), [
       busyButton(L('تنزيل CSV', 'Download CSV'), download('csv')),
       busyButton(L('تنزيل Excel', 'Download Excel'), download('xlsx'), { variant: 'primary' }),
     ]),
     notice(t('overview.notice.text')),
-    card(L('تركز التعرّض', 'Concentration'), concentration, { actions: [groupBy], note: L('تُحسب الحصص داخل كل عملة على حدة. لا تُجمع العملات المختلفة.', 'Shares are calculated within each currency. Different currencies are never added together.') }),
-    card(L('التعرّض حسب الضمان', 'Exposure by collateral'), detail),
+    ...(linked ? cards.reverse() : cards),
   );
 }

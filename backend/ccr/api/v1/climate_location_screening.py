@@ -45,6 +45,7 @@ from ccr.services.climate_screening_lifecycle import (
 from ccr.services.climate_screening_policy import (
     get_climate_screening_max_age_days,
 )
+from ccr.services.collateral_climate_exposure import find_stated_area
 from ccr.services.thinkhazard_client import ThinkHazardClient
 from ccr.services.thinkhazard_provider import ThinkHazardProvider
 from ccr.services.timestamps import as_utc
@@ -239,26 +240,6 @@ def get_climate_location_screening_status(
         latest_screening_statement
     ).scalar_one_or_none()
 
-    # The lifecycle service rejects naive timestamps, so restore UTC here.
-    lifecycle_screening = latest_screening
-
-    if latest_screening is not None:
-        lifecycle_screening = SimpleNamespace(
-            latitude=latest_screening.latitude,
-            longitude=latest_screening.longitude,
-            screened_at=as_utc(latest_screening.screened_at),
-        )
-
-    # Use only this organization's configured policy.
-    # None means no age-based expiry is assumed.
-    max_age_days = get_climate_screening_max_age_days(org)
-
-    lifecycle = assess_climate_screening_lifecycle(
-        collateral=collateral,
-        latest_screening=lifecycle_screening,
-        max_age_days=max_age_days,
-    )
-
     latest_results: list[ClimateHazardResultRead] = []
 
     if latest_screening is not None:
@@ -280,6 +261,27 @@ def get_climate_location_screening_status(
             _read_hazard_result(result)
             for result in stored_results
         ]
+
+    # The lifecycle service rejects naive timestamps, so restore UTC here.
+    lifecycle_screening = latest_screening
+
+    if latest_screening is not None:
+        lifecycle_screening = SimpleNamespace(
+            latitude=latest_screening.latitude,
+            longitude=latest_screening.longitude,
+            screened_at=as_utc(latest_screening.screened_at),
+            stated_area=find_stated_area(latest_results),
+        )
+
+    # Use only this organization's configured policy.
+    # None means no age-based expiry is assumed.
+    max_age_days = get_climate_screening_max_age_days(org)
+
+    lifecycle = assess_climate_screening_lifecycle(
+        collateral=collateral,
+        latest_screening=lifecycle_screening,
+        max_age_days=max_age_days,
+    )
 
     return ClimateLocationScreeningStatusRead(
         collateral_id=collateral.id,
@@ -475,7 +477,7 @@ def screen_collateral_climate_location(
             status_code=422,
             detail=(
                 "The collateral location is outside the area covered by "
-                "climate screening. Check its coordinates."
+                "climate screening. Check its coordinates and emirate."
             ),
         ) from exc
 

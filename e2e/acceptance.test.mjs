@@ -226,6 +226,7 @@ step('an analyst imports collateral and sees every problem first', async () => {
   await page.getByRole('button', { name: 'Confirm and continue' }).click();
   await page.getByText('26 of 27 rows are ready').waitFor();
   await page.getByText('Nothing is saved yet').waitFor();
+  await page.getByText('1 of them have coordinates outside the UAE').waitFor();
   await page.getByText('Review the columns (7 of 8 will be imported)').click();
   assert.equal(await page.getByLabel('Property type “قصر”').inputValue(), 'villa');
   assert.equal(await page.getByLabel('Content of the column “Owner name”').inputValue(), '');
@@ -310,6 +311,30 @@ step('an outage pauses screening, keeps results and can be continued', async () 
 
   await page.getByLabel('Filter by status').selectOption('skipped');
   await page.getByRole('link', { name: 'COL-025' }).waitFor();
+});
+
+step('coordinates outside the UAE use the written emirate, and every page says so', async () => {
+  await go('screening', 'Portfolio climate screening');
+  await page.getByText('1 of them have coordinates outside the UAE').waitFor();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/stated-screening.png`, fullPage: true });
+  await page.getByLabel('Filter by status').selectOption('succeeded');
+  await page.getByRole('row', { name: /COL-026.*written emirate/ }).waitFor();
+
+  await page.getByRole('link', { name: 'Review these locations' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Climate exposure' }).waitFor();
+  const row = page.getByRole('region', { name: 'Exposure by collateral' }).locator('tbody tr');
+  await row.getByText('Check location').waitFor();
+  assert.equal(await row.count(), 1);
+  assert.equal(await page.getByLabel('View').inputValue(), 'location');
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/stated-exposure.png`, fullPage: true });
+
+  await row.getByRole('link', { name: 'COL-026' }).click();
+  await page.getByText('this screening uses the emirate written in the record: Dubai').waitFor();
+  await page.getByText('By the written emirate: Dubai').waitFor();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/stated-record.png`, fullPage: true });
+
+  await go('overview', 'Overview');
+  await page.getByText('1 locations need a review').waitFor();
 });
 
 step('loan allocations can never exceed the outstanding balance', async () => {

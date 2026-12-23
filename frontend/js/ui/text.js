@@ -130,7 +130,8 @@ export const linkageLabel = (status) => lookup('', status, {
 export const runReasonLabel = (code) => lookup('', code, {
   MISSING_COORDINATES: ['لا توجد إحداثيات. أضفها ثم أعد الفحص.', 'No coordinates. Add them, then screen again.'],
   COLLATERAL_NOT_ACTIVE: ['الضمان مؤرشف.', 'The collateral is archived.'],
-  OUTSIDE_COVERAGE: ['الموقع خارج نطاق مصدر البيانات. راجع الإحداثيات.', 'Outside the data source coverage. Check the coordinates.'],
+  OUTSIDE_COVERAGE: ['الإحداثيات خارج دولة الإمارات، والإمارة غير مكتوبة أو غير معروفة. صحّح أحدهما ثم أعد الفحص.', 'The coordinates are outside the UAE, and no known emirate is written. Correct either one, then screen again.'],
+  STATED_EMIRATE: ['فُحص حسب الإمارة المكتوبة، لأن الإحداثيات خارج دولة الإمارات. راجعها.', 'Screened by the written emirate, because the coordinates are outside the UAE. Check them.'],
   PROVIDER_UNAVAILABLE: ['مصدر البيانات المناخية لم يستجب.', 'The climate data source did not respond.'],
   INVALID_PROVIDER_DATA: ['رُفضت بيانات غير صالحة من المصدر.', 'The source returned invalid data, which was rejected.'],
   LOCATION_CHANGED: ['تغيّر الموقع أثناء الفحص. أعد المحاولة.', 'The location changed during screening. Try again.'],
@@ -184,7 +185,7 @@ export const importIssueLabel = (issue) => {
     EXTERNAL_REF_ALREADY_EXISTS: 'المرجع موجود مسبقًا في سجل المؤسسة.',
     MISSING_COORDINATES: 'لا توجد إحداثيات. يمكن استيراد السجل، لكن لا يمكن فحصه مناخيًا حتى تُضاف.',
     COORDINATES_POSSIBLY_SWAPPED: 'يبدو أن خط العرض وخط الطول معكوسان.',
-    COORDINATES_OUTSIDE_COUNTRY: 'الإحداثيات خارج دولة الإمارات، ولن يشملها الفحص المناخي.',
+    COORDINATES_OUTSIDE_COUNTRY: 'الإحداثيات خارج دولة الإمارات. راجعها، لأن الفحص المناخي سيعتمد على الإمارة المكتوبة فقط.',
   }[issue.code] || issue.message;
 };
 

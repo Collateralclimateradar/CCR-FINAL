@@ -5,16 +5,20 @@ These checks only warn. They never reject or alter a bank's record.
 
 from decimal import Decimal
 
-# Bounding box around the UAE mainland, islands and territorial waters.
-_UAE_LATITUDE = (Decimal("22.4"), Decimal("26.6"))
-_UAE_LONGITUDE = (Decimal("50.9"), Decimal("56.7"))
+from ccr.services.administrative_division import (
+    AdministrativeDivisionResolutionError,
+)
+from ccr.services.uae_emirate_resolver import UAEEmirateResolver
 
 
 def _in_uae(latitude: Decimal, longitude: Decimal) -> bool:
-    return (
-        _UAE_LATITUDE[0] <= latitude <= _UAE_LATITUDE[1]
-        and _UAE_LONGITUDE[0] <= longitude <= _UAE_LONGITUDE[1]
-    )
+    """Use the same boundaries as climate screening."""
+
+    try:
+        UAEEmirateResolver().resolve(latitude=latitude, longitude=longitude)
+    except AdministrativeDivisionResolutionError:
+        return False
+    return True
 
 
 def find_coordinate_warning(
@@ -40,6 +44,6 @@ def find_coordinate_warning(
 
     return (
         "COORDINATES_OUTSIDE_COUNTRY",
-        "The coordinates are outside the UAE, so climate screening will "
-        "not cover this collateral.",
+        "The coordinates are outside the UAE. Check them. Climate screening "
+        "can only use the emirate written in the record.",
     )

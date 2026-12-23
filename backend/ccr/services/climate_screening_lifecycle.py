@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from ccr.services.uae_places import stated_emirate
+
 
 MIN_LATITUDE = Decimal("-90")
 MAX_LATITUDE = Decimal("90")
@@ -112,6 +114,9 @@ def assess_climate_screening_lifecycle(
     - stale: a configured age policy exists and the screening exceeds it.
     - unknown: no policy exists or the screening timestamp is unusable.
 
+    latest_screening.stated_area is the emirate a screening took from the
+    record instead of the coordinates. Correcting it is a location change.
+
     No expiry period is assumed when max_age_days is None.
     """
 
@@ -162,8 +167,17 @@ def assess_climate_screening_lifecycle(
         maximum=MAX_LONGITUDE,
     )
 
+    stated_area = getattr(latest_screening, "stated_area", None)
     location_changed = (
-        not location_available
+        (
+            stated_area is not None
+            and stated_area
+            != stated_emirate(
+                getattr(collateral, "region", None),
+                getattr(collateral, "country_code", None),
+            )
+        )
+        or not location_available
         or screened_latitude is None
         or screened_longitude is None
         or current_latitude != screened_latitude

@@ -16,6 +16,10 @@ from urllib.parse import urlsplit
 # Allows limited clock differences between CCR and external providers.
 MAX_FUTURE_CLOCK_SKEW = timedelta(minutes=5)
 
+# The area comes from the emirate written in the record, because the recorded
+# coordinates are outside every covered area.
+STATED_AREA_LEVEL = "stated_admin1"
+
 
 class ClimateHazard(str, Enum):
     FLOOD = "flood"

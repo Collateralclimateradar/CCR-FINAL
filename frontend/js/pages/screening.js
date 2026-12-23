@@ -74,6 +74,10 @@ export function screeningPage(ctx) {
 
     live.replaceChildren(...[
       progress(shown),
+      shown.stated_emirate_count ? notice([
+        L(`${num(shown.stated_emirate_count)} منها إحداثياتها خارج دولة الإمارات، ففُحصت حسب الإمارة المكتوبة في السجل. `, `${num(shown.stated_emirate_count)} of them have coordinates outside the UAE, so they were screened by the emirate written in the record. `),
+        h('a', { href: '#/exposure/location' }, L('مراجعة هذه المواقع', 'Review these locations')),
+      ], 'warning') : null,
       mine ? runnerMessage(runner) : null,
       active && !driving && !(mine && runner.state === 'stopped')
         ? notice(L('هذا الفحص غير مكتمل. تابعه لإنهاء بقية الضمانات.', 'This screening is not finished. Continue it to screen the remaining collateral.'), 'warning') : null,

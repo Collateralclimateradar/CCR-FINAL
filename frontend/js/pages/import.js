@@ -165,6 +165,7 @@ export function importPage(ctx) {
     const names = mapping.columns.map((column) => column.field);
     const located = names.includes('coordinates') || names.includes('latitude');
     const unlocated = preview.issues.filter((issue) => issue.code === 'MISSING_COORDINATES').length;
+    const outside = preview.issues.filter((issue) => ['COORDINATES_OUTSIDE_COUNTRY', 'COORDINATES_POSSIBLY_SWAPPED'].includes(issue.code)).length;
     const others = preview.issues.filter((issue) => issue.code === 'NOT_REAL_ESTATE').length;
     const invalid = preview.invalid_rows - others;
     return [
@@ -179,6 +180,10 @@ export function importPage(ctx) {
       !unlocated ? null : notice(located
         ? L(`${num(unlocated)} منها بلا إحداثيات. يمكن استيرادها، لكن لا يمكن فحصها مناخيًا حتى تُضاف.`, `${num(unlocated)} of them have no coordinates. They can be imported, but not screened until coordinates are added.`)
         : L('لا يوجد في الملف عمود للإحداثيات. يمكن استيراد الضمانات، لكن لا يمكن فحصها مناخيًا حتى تُضاف.', 'The file has no coordinates column. The collateral can be imported, but not screened until coordinates are added.'), 'warning'),
+      outside ? notice(L(
+        `${num(outside)} منها إحداثياتها خارج دولة الإمارات. الأفضل تصحيحها في الملف. إن استوردتها كما هي، فسيعتمد الفحص المناخي على الإمارة المكتوبة وتظهر علامة مراجعة.`,
+        `${num(outside)} of them have coordinates outside the UAE. It is best to correct the file. If you import them as they are, climate screening uses the written emirate and marks them for review.`,
+      ), 'warning') : null,
     ];
   }
 

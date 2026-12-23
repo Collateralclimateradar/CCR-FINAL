@@ -34,12 +34,14 @@ from ccr.models import (
 from ccr.services.climate_credit_linkage import (
     calculate_credit_linkage,
 )
+from ccr.services.climate_data_provider import STATED_AREA_LEVEL
 from ccr.services.climate_location_screening import find_missing_hazards
 from ccr.services.climate_screening_lifecycle import (
     assess_climate_screening_lifecycle,
 )
 
 from ccr.services.timestamps import as_utc
+from ccr.services.uae_places import stated_emirate
 
 
 ASSESSMENT_NOTICE = (
@@ -122,6 +124,8 @@ class CollateralClimateExposure:
     missing_hazards: tuple[str, ...] = ()
     latitude: Decimal | None = None
     longitude: Decimal | None = None
+    # Why the recorded location needs a review, if it does.
+    location_review: str | None = None
 
 
 @dataclass(frozen=True)
@@ -183,6 +187,40 @@ def _build_credit_linkage(
         exposure_to_value_pct=result.exposure_to_value_pct,
         collateral_coverage_multiple=result.collateral_coverage_multiple,
     )
+
+
+def find_stated_area(results) -> str | None:
+    """Return the emirate that was taken from the record, if one was."""
+
+    return next(
+        (
+            result.administrative_area
+            for result in results
+            if result.administrative_level == STATED_AREA_LEVEL
+        ),
+        None,
+    )
+
+
+def _find_location_review(
+    collateral: Collateral,
+    hazards: tuple[ClimateHazardExposure, ...],
+) -> str | None:
+    """Say why the coordinates and the written emirate do not agree."""
+
+    if find_stated_area(hazards) is not None:
+        return "outside_coverage"
+
+    written = stated_emirate(collateral.region, collateral.country_code)
+    located = {
+        stated_emirate(hazard.administrative_area, None)
+        for hazard in hazards
+    } - {None}
+
+    if written is not None and located and written not in located:
+        return "emirate_mismatch"
+
+    return None
 
 
 def get_collateral_climate_exposure_report(
@@ -418,6 +456,10 @@ def get_collateral_climate_exposure_report(
             collateral.id
         )
 
+        collateral_hazards = tuple(
+            hazards_by_collateral[collateral.id]
+        )
+
         lifecycle = assess_climate_screening_lifecycle(
             collateral=collateral,
             latest_screening=(
@@ -425,6 +467,7 @@ def get_collateral_climate_exposure_report(
                     latitude=latest_screening.latitude,
                     longitude=latest_screening.longitude,
                     screened_at=as_utc(latest_screening.screened_at),
+                    stated_area=find_stated_area(collateral_hazards),
                 )
                 if latest_screening is not None
                 else None
@@ -469,9 +512,6 @@ def get_collateral_climate_exposure_report(
             allocated_exposure_by_currency=collateral_totals_by_currency,
         )
 
-        collateral_hazards = tuple(
-            hazards_by_collateral[collateral.id]
-        )
         missing_hazards = tuple(
             find_missing_hazards(hazard.hazard for hazard in collateral_hazards)
         )
@@ -517,6 +557,11 @@ def get_collateral_climate_exposure_report(
                 missing_hazards=missing_hazards,
                 latitude=collateral.latitude,
                 longitude=collateral.longitude,
+                location_review=(
+                    None
+                    if lifecycle.location_changed_since_last_screening
+                    else _find_location_review(collateral, collateral_hazards)
+                ),
             )
         )
 
