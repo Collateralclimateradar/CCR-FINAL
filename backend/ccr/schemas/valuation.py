@@ -2,11 +2,17 @@
 """Data shapes for valuations."""
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 
 Source = Annotated[
@@ -39,6 +45,14 @@ class ValuationCreate(BaseModel):
 
     # Required on purpose: the sender must say if the record is synthetic.
     is_synthetic: bool
+
+    @field_validator("valuation_date")
+    @classmethod
+    def reject_future_dates(cls, value):
+        # One day of tolerance covers time zones ahead of UTC, like the UAE.
+        if value > datetime.now(timezone.utc).date() + timedelta(days=1):
+            raise ValueError("The valuation date cannot be in the future")
+        return value
 
 
 class ValuationRead(BaseModel):

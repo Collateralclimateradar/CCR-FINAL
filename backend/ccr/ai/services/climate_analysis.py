@@ -5,7 +5,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Sequence
+from typing import Literal, Sequence
 
 from ccr.ai.providers.base import (
     AIMessage,
@@ -32,6 +32,17 @@ Strict rules:
 - Do not claim to provide engineering, legal, or financial advice.
 - Write a clear, structured report suitable for a professional reader.
 """
+
+
+AnalysisLanguage = Literal["en", "ar"]
+
+LANGUAGE_INSTRUCTIONS = {
+    "en": "- Write the report in English.\n",
+    "ar": (
+        "- Write the whole report in Modern Standard Arabic. Keep source "
+        "names, URLs and identifiers unchanged.\n"
+    ),
+}
 
 
 def _normalize_timestamp(value: datetime | str) -> str:
@@ -91,6 +102,7 @@ async def analyze_climate_screening(
     screening_id: uuid.UUID,
     screened_at: datetime | str,
     findings: Sequence[ClimateHazardFinding],
+    language: AnalysisLanguage = "en",
 ) -> AIResponse:
     """Generate an explanation of an existing validated screening."""
 
@@ -133,7 +145,7 @@ async def analyze_climate_screening(
         messages=(
             AIMessage(
                 role="system",
-                content=SYSTEM_PROMPT,
+                content=SYSTEM_PROMPT + LANGUAGE_INSTRUCTIONS[language],
             ),
             AIMessage(
                 role="user",

@@ -24,6 +24,7 @@ services:
       ENABLE_DEV_ROUTES: ${ENABLE_DEV_ROUTES:-false}
       JWT_SECRET: ${JWT_SECRET:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
 
       # OpenAI configuration
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

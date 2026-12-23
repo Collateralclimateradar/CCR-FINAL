@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from ccr.ai.providers.base import AIProvider, AIResponse
 from ccr.ai.services.climate_analysis import (
+    AnalysisLanguage,
     ClimateHazardFinding,
     analyze_climate_screening,
 )
@@ -34,6 +35,7 @@ async def analyze_saved_climate_screening(
     organization_id: uuid.UUID,
     collateral_id: uuid.UUID,
     screening_id: uuid.UUID,
+    language: AnalysisLanguage = "en",
 ) -> AIResponse:
     """Analyze an existing screening owned by the requested organization.
 
@@ -115,4 +117,5 @@ async def analyze_saved_climate_screening(
         screening_id=screening.id,
         screened_at=screening.screened_at,
         findings=findings,
+        language=language,
     )

@@ -2,10 +2,11 @@
 """Organization-scoped, read-only audit log endpoints."""
 
 import re
+from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ccr.api.auth_deps import require_roles
@@ -116,7 +117,10 @@ def _sanitize_data(value: Any) -> Any:
     return value
 
 
-def _serialize_audit_log(event: AuditLog) -> dict:
+def _serialize_audit_log(
+    event: AuditLog,
+    actor_name: str | None = None,
+) -> dict:
     """Serialize an audit event without exposing sensitive data."""
 
     return {
@@ -127,6 +131,7 @@ def _serialize_audit_log(event: AuditLog) -> dict:
             if event.actor_user_id is not None
             else None
         ),
+        "actor_name": actor_name,
         "action": event.action,
         "entity_type": event.entity_type,
         "entity_id": event.entity_id,
@@ -138,6 +143,7 @@ def _serialize_audit_log(event: AuditLog) -> dict:
 
 @router.get("")
 def list_audit_logs(
+    response: Response,
     org: Organization = Depends(
         get_authorized_organization_or_404
     ),
@@ -147,6 +153,8 @@ def list_audit_logs(
     offset: int = Query(0, ge=0),
     action: str | None = Query(None, max_length=100),
     entity_type: str | None = Query(None, max_length=50),
+    created_from: datetime | None = Query(None),
+    created_to: datetime | None = Query(None),
 ):
     """Return audit events belonging only to the caller's organization."""
 
@@ -168,8 +176,20 @@ def list_audit_logs(
                 AuditLog.entity_type == normalized_entity_type
             )
 
+    if created_from is not None:
+        stmt = stmt.where(AuditLog.created_at >= created_from)
+
+    if created_to is not None:
+        stmt = stmt.where(AuditLog.created_at < created_to)
+
+    response.headers["X-Total-Count"] = str(
+        db.scalar(select(func.count()).select_from(stmt.subquery()))
+    )
+
     stmt = (
-        stmt.order_by(
+        stmt.outerjoin(User, User.id == AuditLog.actor_user_id)
+        .add_columns(User.full_name)
+        .order_by(
             AuditLog.created_at.desc(),
             AuditLog.id.desc(),
         )
@@ -177,9 +197,7 @@ def list_audit_logs(
         .offset(offset)
     )
 
-    events = db.scalars(stmt).all()
-
     return [
-        _serialize_audit_log(event)
-        for event in events
+        _serialize_audit_log(event, actor_name)
+        for event, actor_name in db.execute(stmt)
     ]

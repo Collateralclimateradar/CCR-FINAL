@@ -17,6 +17,9 @@ from ccr.api.v1.climate_screening_ai import (
 from ccr.api.v1.climate_screening_policy_settings import (
     router as climate_screening_policy_settings_router,
 )
+from ccr.api.v1.climate_screening_runs import (
+    router as climate_screening_runs_router,
+)
 from ccr.api.v1.collateral_climate_exposure import (
     router as collateral_climate_exposure_router,
 )
@@ -25,8 +28,10 @@ from ccr.api.v1.health import router as health_router
 from ccr.api.v1.loan_collateral_allocations import (
     router as loan_collateral_allocations_router,
 )
+from ccr.api.v1.loans import router as loans_router
 from ccr.api.v1.organizations import router as organizations_router
 from ccr.api.v1.platform_admin import router as platform_admin_router
+from ccr.api.v1.users import router as users_router
 
 
 # Always available authenticated and public API routes.
@@ -39,16 +44,19 @@ api_router.include_router(climate_assessments_router)
 api_router.include_router(climate_location_screening_router)
 api_router.include_router(climate_screening_ai_router)
 api_router.include_router(climate_screening_policy_settings_router)
+api_router.include_router(climate_screening_runs_router)
 api_router.include_router(collaterals_router)
+api_router.include_router(loans_router)
 api_router.include_router(loan_collateral_allocations_router)
 api_router.include_router(collateral_climate_exposure_router)
+api_router.include_router(users_router)
 
 # Internal CCR platform administration.
 api_router.include_router(platform_admin_router)
 
 
 # DEVELOPMENT ONLY:
-# Organization creation has no production onboarding flow yet.
-# Keep these routes separate and disabled in production.
+# Production banks are onboarded through the platform administration routes.
+# These unauthenticated routes stay separate and disabled in production.
 dev_router = APIRouter()
 dev_router.include_router(organizations_router)

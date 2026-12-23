@@ -4,12 +4,13 @@
 import logging
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from ccr.ai.dependencies import get_ai_provider
 from ccr.ai.providers.base import AIProvider
+from ccr.ai.services.climate_analysis import AnalysisLanguage
 from ccr.ai.services.saved_climate_screening import (
     ClimateScreeningHasNoFindingsError,
     ClimateScreeningNotFoundError,
@@ -61,6 +62,7 @@ async def analyze_climate_screening_with_ai(
         require_roles(UserRole.ADMIN, UserRole.ANALYST)
     ),
     provider: AIProvider = Depends(get_ai_provider),
+    language: AnalysisLanguage = Query("en"),
 ):
     """Explain saved geographic findings without changing risk scores."""
 
@@ -71,6 +73,7 @@ async def analyze_climate_screening_with_ai(
             organization_id=org.id,
             collateral_id=collateral_id,
             screening_id=screening_id,
+            language=language,
         )
     except ClimateScreeningNotFoundError as exc:
         raise HTTPException(

@@ -3,7 +3,10 @@
 
 import os
 import sys
+from pathlib import Path
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from email_validator import EmailNotValidError, validate_email
 from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.engine import make_url
@@ -13,8 +16,18 @@ from ccr.core.security import hash_password
 from ccr.models import Organization, User, UserRole
 
 
-EXPECTED_DATABASE_REVISION = "0015_platform_admin_role"
+BACKEND_DIR = Path(__file__).resolve().parent.parent
 INTERNAL_ORGANIZATION_NAME = "CCR Internal"
+
+
+def expected_database_revision() -> str:
+    """Return the newest migration in this code version."""
+
+    config = Config()
+    config.set_main_option(
+        "script_location", str(BACKEND_DIR / "migrations")
+    )
+    return ScriptDirectory.from_config(config).get_current_head()
 
 
 def required_env(name: str, strip: bool = True) -> str:
@@ -73,7 +86,7 @@ def main() -> None:
                     text("SELECT version_num FROM alembic_version")
                 ).scalar_one_or_none()
 
-                if revision != EXPECTED_DATABASE_REVISION:
+                if revision != expected_database_revision():
                     raise RuntimeError(
                         "Database migration revision is not the expected head."
                     )

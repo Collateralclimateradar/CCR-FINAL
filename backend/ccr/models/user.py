@@ -7,7 +7,15 @@ A user with no hash cannot log in.
 import enum
 import uuid
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, String, Uuid
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    String,
+    Uuid,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ccr.db.base import Base
@@ -62,4 +70,20 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     password_hash: Mapped[str | None] = mapped_column(
         String(255),
+    )
+
+    # Increased to end every session that was issued before.
+    token_version: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+        nullable=False,
+    )
+
+    # True while the user still has a temporary password.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
     )

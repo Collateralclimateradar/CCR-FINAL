@@ -2,8 +2,7 @@
 """Authenticated geographic climate screening for bank collateral."""
 
 import uuid
-from datetime import datetime, timezone
-from math import isclose
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Literal
 
@@ -23,8 +22,8 @@ from ccr.models import (
     User,
     UserRole,
 )
-from ccr.services.audit import record_audit_event
 from ccr.services.climate_data_provider import (
+    ClimateDataNotCoveredError,
     ClimateDataUnavailableError,
     ClimateDataValidationError,
     ClimateHazard,
@@ -34,7 +33,11 @@ from ccr.services.climate_location_screening import (
     DEFAULT_HAZARDS,
     CollateralLocationMissingError,
     CollateralScreeningNotFoundError,
-    screen_collateral_location,
+    find_missing_hazards,
+)
+from ccr.services.climate_screening_execution import (
+    CollateralLocationChangedError,
+    execute_climate_screening,
 )
 from ccr.services.climate_screening_lifecycle import (
     assess_climate_screening_lifecycle,
@@ -44,6 +47,7 @@ from ccr.services.climate_screening_policy import (
 )
 from ccr.services.thinkhazard_client import ThinkHazardClient
 from ccr.services.thinkhazard_provider import ThinkHazardProvider
+from ccr.services.timestamps import as_utc
 from ccr.services.uae_emirate_resolver import UAEEmirateResolver
 
 
@@ -161,6 +165,9 @@ class ClimateLocationScreeningStatusRead(BaseModel):
     freshness_status: Literal["fresh", "stale", "unknown"]
     screening_age_days: int | None
 
+    # Required hazards the latest screening did not assess.
+    missing_hazards: list[str]
+
     assessment_notice: str
     latest_results: list[ClimateHazardResultRead]
 
@@ -232,25 +239,14 @@ def get_climate_location_screening_status(
         latest_screening_statement
     ).scalar_one_or_none()
 
-    # DateTime(timezone=True) is the database contract for screened_at.
-    # SQLite drops tzinfo when reading this column, so restore UTC at
-    # this persistence boundary. The lifecycle service itself continues
-    # to reject arbitrary naive timestamps from other callers.
+    # The lifecycle service rejects naive timestamps, so restore UTC here.
     lifecycle_screening = latest_screening
 
     if latest_screening is not None:
-        screened_at = latest_screening.screened_at
-
-        if (
-            screened_at.tzinfo is None
-            or screened_at.utcoffset() is None
-        ):
-            screened_at = screened_at.replace(tzinfo=timezone.utc)
-
         lifecycle_screening = SimpleNamespace(
             latitude=latest_screening.latitude,
             longitude=latest_screening.longitude,
-            screened_at=screened_at,
+            screened_at=as_utc(latest_screening.screened_at),
         )
 
     # Use only this organization's configured policy.
@@ -298,6 +294,9 @@ def get_climate_location_screening_status(
         last_screened_longitude=lifecycle.last_screened_longitude,
         freshness_status=lifecycle.freshness_status,
         screening_age_days=lifecycle.screening_age_days,
+        missing_hazards=find_missing_hazards(
+            result.hazard.value for result in latest_results
+        ),
         assessment_notice=ASSESSMENT_NOTICE,
         latest_results=latest_results,
     )
@@ -444,11 +443,12 @@ def screen_collateral_climate_location(
     """Screen collateral, persist results, and audit atomically."""
 
     try:
-        results = screen_collateral_location(
+        screening, results = execute_climate_screening(
             db,
             organization_id=org.id,
             collateral_id=collateral_id,
             provider=provider,
+            actor_user_id=user.id,
             hazards=tuple(payload.hazards),
         )
 
@@ -467,6 +467,18 @@ def screen_collateral_climate_location(
             ),
         ) from exc
 
+    except CollateralLocationChangedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    except ClimateDataNotCoveredError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "The collateral location is outside the area covered by "
+                "climate screening. Check its coordinates."
+            ),
+        ) from exc
+
     except ClimateDataUnavailableError as exc:
         raise HTTPException(
             status_code=503,
@@ -479,139 +491,11 @@ def screen_collateral_climate_location(
             detail="The climate data provider returned invalid data.",
         ) from exc
 
-    screened_at = datetime.now(timezone.utc)
-
-    # Refresh and lock the collateral row after the provider call.
-    # PostgreSQL holds this lock until the transaction ends.
-    collateral_statement = (
-        select(Collateral)
-        .where(
-            Collateral.id == collateral_id,
-            Collateral.organization_id == org.id,
-            Collateral.is_archived.is_(False),
-        )
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-
-    collateral = db.execute(
-        collateral_statement
-    ).scalar_one_or_none()
-
-    if collateral is None:
-        db.rollback()
-        raise HTTPException(
-            status_code=404,
-            detail="Collateral not found.",
-        )
-
-    # Reject results if the collateral location changed during
-    # the external provider request.
-    if (
-        collateral.latitude is None
-        or collateral.longitude is None
-        or not results
-        or any(
-            not (
-                isclose(
-                    float(collateral.latitude),
-                    result.latitude,
-                    rel_tol=0.0,
-                    abs_tol=0.000001,
-                )
-                and isclose(
-                    float(collateral.longitude),
-                    result.longitude,
-                    rel_tol=0.0,
-                    abs_tol=0.000001,
-                )
-            )
-            for result in results
-        )
-    ):
-        db.rollback()
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "Collateral location changed during screening. "
-                "Please retry the screening."
-            ),
-        )
-
-    retrieved_at = max(
-        (result.retrieved_at for result in results),
-        default=screened_at,
-    )
-
-    screening = ClimateLocationScreening(
-        organization_id=org.id,
-        collateral_id=collateral.id,
-        latitude=collateral.latitude,
-        longitude=collateral.longitude,
-        screened_at=screened_at,
-        retrieved_at=retrieved_at,
-        is_synthetic=collateral.is_synthetic,
-    )
-
-    try:
-        db.add(screening)
-        db.flush()
-
-        for result in results:
-            hazard_result = ClimateLocationHazardResult(
-                organization_id=org.id,
-                collateral_id=collateral.id,
-                screening_id=screening.id,
-                hazard=result.hazard.value,
-                level=result.level.value,
-                source=result.source,
-                retrieved_at=result.retrieved_at,
-                latitude=result.latitude,
-                longitude=result.longitude,
-                raw_category=result.raw_category,
-                reference_url=result.reference_url,
-                assessment_scope=result.assessment_scope,
-                administrative_area=result.administrative_area,
-                administrative_level=result.administrative_level,
-            )
-            db.add(hazard_result)
-
-        record_audit_event(
-            db,
-            organization_id=org.id,
-            actor_user_id=user.id,
-            action="collateral.climate_location_screened",
-            entity_type="collateral",
-            entity_id=collateral.id,
-            after_data={
-                "provider": provider.name,
-                "screening_id": str(screening.id),
-                "hazards_requested": [
-                    hazard.value for hazard in payload.hazards
-                ],
-                "result_count": len(results),
-                "assessment_scopes": sorted(
-                    {
-                        result.assessment_scope
-                        for result in results
-                    }
-                ),
-                "screened_at": screened_at.isoformat(),
-                "is_synthetic": collateral.is_synthetic,
-            },
-        )
-
-        db.commit()
-
-    except Exception:
-        db.rollback()
-        raise
-
     return ClimateLocationScreeningRead(
         screening_id=screening.id,
-        collateral_id=collateral.id,
+        collateral_id=collateral_id,
         provider=provider.name,
-        screened_at=screened_at,
+        screened_at=screening.screened_at,
         assessment_notice=ASSESSMENT_NOTICE,
         results=[
             ClimateHazardResultRead(

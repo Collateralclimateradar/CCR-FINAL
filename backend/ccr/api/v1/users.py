@@ -1,0 +1,114 @@
+"""User management for bank administrators."""
+
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from ccr.api.auth_deps import require_roles
+from ccr.api.deps import get_authorized_organization_or_404
+from ccr.db.session import get_db
+from ccr.models import Organization, User, UserRole
+from ccr.schemas.user import (
+    UserCreate,
+    UserRead,
+    UserUpdate,
+    UserWithTemporaryPassword,
+)
+from ccr.services.user_management import (
+    UserConflictError,
+    UserManagementError,
+    UserNotFoundError,
+    add_user,
+    list_users,
+    reset_password,
+    update_user,
+)
+
+router = APIRouter(
+    prefix="/organizations/{organization_id}/users",
+    tags=["users"],
+)
+
+require_admin = require_roles(UserRole.ADMIN)
+
+
+def user_http_error(exc: UserManagementError) -> HTTPException:
+    status_code = {UserNotFoundError: 404, UserConflictError: 409}[type(exc)]
+    return HTTPException(status_code=status_code, detail=str(exc))
+
+
+@router.get("", response_model=list[UserRead])
+def read_users(
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    return list_users(db, org.id)
+
+
+@router.post("", response_model=UserWithTemporaryPassword, status_code=201)
+def create_user(
+    payload: UserCreate,
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    """Create an account. The temporary password is returned only here."""
+
+    try:
+        created, temporary_password = add_user(
+            db,
+            organization_id=org.id,
+            actor_user_id=user.id,
+            **payload.model_dump(),
+        )
+    except UserManagementError as exc:
+        raise user_http_error(exc) from exc
+
+    db.commit()
+    db.refresh(created)
+    return {"user": created, "temporary_password": temporary_password}
+
+
+@router.patch("/{user_id}", response_model=UserRead)
+def change_user(
+    user_id: uuid.UUID,
+    payload: UserUpdate,
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    try:
+        return update_user(
+            db,
+            organization_id=org.id,
+            user_id=user_id,
+            changes=payload.model_dump(exclude_unset=True),
+            actor_user_id=user.id,
+        )
+    except UserManagementError as exc:
+        raise user_http_error(exc) from exc
+
+
+@router.post(
+    "/{user_id}/reset-password",
+    response_model=UserWithTemporaryPassword,
+)
+def reset_user_password(
+    user_id: uuid.UUID,
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_admin),
+):
+    try:
+        changed, temporary_password = reset_password(
+            db,
+            organization_id=org.id,
+            user_id=user_id,
+            actor_user_id=user.id,
+        )
+    except UserManagementError as exc:
+        raise user_http_error(exc) from exc
+
+    return {"user": changed, "temporary_password": temporary_password}
