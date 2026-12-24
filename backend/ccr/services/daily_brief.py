@@ -6,6 +6,7 @@ ccr/ai/services/daily_brief.py), but it never adds, removes or counts one.
 
 import hashlib
 import uuid
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -14,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ccr.models import CoveragePlan, DailyBrief, HiddenBriefTask, MizanTest, Organization
+from ccr.models import DailyBrief, HiddenBriefTask, MizanTest, Organization
 from ccr.services.audit import record_audit_event
 from ccr.services.climate_screening_policy import (
     get_climate_screening_max_age_days,
@@ -23,7 +24,6 @@ from ccr.services.collateral_climate_exposure import (
     CollateralClimateExposure,
     get_collateral_climate_exposure_report,
 )
-from ccr.services.coverage_plan import uncovered_loans
 from ccr.services.loan_collateral_integrity import (
     check_loan_collateral_integrity,
 )
@@ -113,40 +113,51 @@ def _latest_test(db: Session, organization_id: uuid.UUID) -> MizanTest | None:
     )
 
 
-def _not_covered_task(db: Session, test: MizanTest) -> BriefTask | None:
-    loans = uncovered_loans(test)
+def _uncovered_loans(test: MizanTest) -> list[dict]:
+    """Loans that the test leaves uncovered, the largest amount first."""
+
+    loans: dict[str, dict] = {}
+    amounts: dict[str, Decimal] = defaultdict(Decimal)
+    for item in test.items:
+        if not item["result"]:
+            continue
+        name = item["loan_reference"]
+        key = f"loan:{name}" if name else f"row:{item['row_number']}"
+        amounts[key] += Decimal(item["result"]["uncovered_after"])
+        loans.setdefault(key, {
+            "key": key, "reference": item["reference"],
+            "property_type": item["property_type"], "emirate": item["emirate"],
+        })
+    found = [
+        {**loan, "amount": amounts[key]}
+        for key, loan in loans.items() if amounts[key] > 0
+    ]
+    return sorted(found, key=lambda loan: (-loan["amount"], loan["key"]))
+
+
+def _not_covered_task(test: MizanTest) -> BriefTask | None:
+    loans = _uncovered_loans(test)
     if not loans:
         return None
-    plan_id = db.scalar(
-        select(CoveragePlan.id).where(CoveragePlan.mizan_test_id == test.id)
-        .order_by(CoveragePlan.created_at.desc()).limit(1)
-    )
-    total = sum(loan.amount for loan in loans)
+    total = sum(loan["amount"] for loan in loans)
     # The fewest loans that hold at least half of the uncovered amount.
     half, first = Decimal(0), 0
     while half * 2 < total:
-        half += loans[first].amount
+        half += loans[first]["amount"]
         first += 1
     return BriefTask(
         "loans_not_covered", "", len(loans),
         [
-            {
-                "id": None, "reference": loan.properties[0],
-                "property_type": loan.property_types[0],
-                "emirate": loan.emirates[0] if len(loan.emirates) == 1 else None,
-                "amount": loan.amount,
-            }
+            {**{k: v for k, v in loan.items() if k != "key"}, "id": None}
             for loan in loans[:MAX_EXAMPLES]
         ],
         {
             "amount": total, "currency": "AED", "first_loans": first,
             "first_loans_pct": int(half * 100 / total),
             "test_id": str(test.id),
-            # The newest plan, if there is one.
-            "plan_id": str(plan_id) if plan_id else "",
         },
         is_demo=test.is_synthetic or test.uses_demo_rates,
-        keys=[_key(loan.key) for loan in loans],
+        keys=[_key(loan["key"]) for loan in loans],
     )
 
 
@@ -209,7 +220,7 @@ def find_tasks(
         )
 
     test = _latest_test(db, organization.id)
-    if test and (task := _not_covered_task(db, test)):
+    if test and (task := _not_covered_task(test)):
         found.append(task)
     if items and (
         test is None or test.is_synthetic

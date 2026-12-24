@@ -4,7 +4,6 @@ import { auditApi, exposureApi, loanApi } from '../api/endpoints.js';
 import { h } from '../core/dom.js';
 import { getLanguage, t } from '../i18n/index.js';
 import { mountCollateralMap } from '../maps/satellite-map.js';
-import { dailyBrief } from '../ui/daily-brief.js';
 import {
   button, card, emptyState, levelBar, levelLegend, linkButton, loadInto, page,
   pageHeader, region,
@@ -104,7 +103,6 @@ export function overviewPage(ctx) {
 
   return page(
     pageHeader(t('overview.title'), t('overview.subtitle'), [button(L('طباعة', 'Print'), () => window.print(), { class: 'btn btn--secondary desktop-only' })]),
-    dailyBrief(ctx),
     main,
     h('div', { class: ctx.can.audit ? 'grid-2' : 'stack' },
       h('div', { class: 'stack' },

@@ -13,7 +13,6 @@ from ccr.models.climate_screening_run import (
     ClimateScreeningRun,
     ClimateScreeningRunItem,
 )
-from ccr.models.coverage_plan import CoveragePlan
 from ccr.models.daily_brief import DailyBrief, HiddenBriefTask
 from ccr.models.loan import Loan
 from ccr.models.loan_collateral import LoanCollateral
@@ -34,7 +33,6 @@ __all__ = [
     "Loan",
     "LoanCollateral",
     "LoginThrottle",
-    "CoveragePlan",
     "DailyBrief",
     "HiddenBriefTask",
     "MizanTest",

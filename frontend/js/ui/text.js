@@ -189,58 +189,6 @@ export const importIssueLabel = (issue) => {
   }[issue.code] || issue.message;
 };
 
-const BRIEF_TASKS = {
-  loans_not_covered: ['قروض لا يغطيها العقار بعد الصدمة المناخية', 'Loans not covered after the climate shock',
-    'هذه نتيجة آخر اختبار في ميزان. ابدأ بالقروض الأكبر.', 'From the latest Mizan test. Start with the largest loans.'],
-  loan_above_value: ['قروض أكبر من قيمة العقار', 'Loans above the property value',
-    'المبلغ المخصص أكبر من آخر تقييم مسجل.', 'The allocated amount is larger than the latest recorded valuation.'],
-  record_errors: ['سجلات متعارضة بين القروض والضمانات', 'Conflicts between loans and collateral',
-    'تؤثر هذه التعارضات في كل تقرير حتى تُصحح.', 'These conflicts affect every report until they are corrected.'],
-  location_review: ['مواقع لا تطابق الإمارة المكتوبة', 'Locations that do not match the written emirate',
-    'قد يكون الفحص المناخي لموقع آخر.', 'The climate screening may be for another place.'],
-  screening_needed: ['عقارات تحتاج إلى فحص مناخي', 'Properties that need climate screening',
-    'لا توجد لها نتيجة حديثة وكاملة.', 'They have no current and complete result.'],
-  location_missing: ['عقارات بلا إحداثيات', 'Properties without coordinates',
-    'لا يمكن فحصها حتى تُضاف الإحداثيات.', 'They cannot be screened until coordinates are added.'],
-  valuation_needed: ['عقارات تحتاج إلى تقييم حديث', 'Properties that need a current valuation',
-    'تضمن قروضًا، ولا يوجد لها تقييم خلال آخر سنة.', 'They secure loans and have no valuation from the last year.'],
-  loans_without_collateral: ['قروض بلا ضمان مرتبط', 'Loans without linked collateral',
-    'لا يظهر خطرها المناخي في أي تقرير.', 'Their climate risk does not appear in any report.'],
-  stress_test_due: ['اختبار الضغط السنوي مستحق', 'The yearly stress test is due',
-    'لا يوجد اختبار على بيانات حقيقية خلال آخر سنة.', 'There is no test on real data from the last year.'],
-  elevated_hazard: ['عقارات بخطر مناخي مرتفع', 'Properties with a high climate hazard', '', ''],
-};
-export const briefTaskText = ({ code, count }) => {
-  const [ar, en, reasonAr, reasonEn] = BRIEF_TASKS[code];
-  const name = L(ar, en);
-  return { name, title: code === 'stress_test_due' ? name : `${name}: ${num(count)}`, reason: L(reasonAr, reasonEn) };
-};
-
-const GUIDANCE = {
-  collaterals: {
-    above_value: ['القروض أكبر من قيمة العقار. راجع التغطية أولًا.', 'The loans are larger than the property value. Review the cover first.'],
-    add_location: ['أضف الإحداثيات حتى يمكن فحصه مناخيًا.', 'Add coordinates so that it can be screened.'],
-    check_location: ['راجع الموقع: الإحداثيات لا تطابق الإمارة المكتوبة.', 'Check the location: the coordinates do not match the written emirate.'],
-    screen: ['افحصه مناخيًا: لا توجد نتيجة حديثة وكاملة.', 'Screen it: there is no current and complete result.'],
-    add_valuation: ['أضف تقييمًا للعقار.', 'Add a valuation.'],
-    renew_valuation: ['حدّث التقييم: مضى عليه أكثر من سنة.', 'Renew the valuation: it is more than a year old.'],
-    high_hazard: ['خطر مناخي مرتفع في المنطقة. راجع التأمين وإجراءات الحماية.', 'A high climate hazard in the area. Review insurance and protection.'],
-  },
-  loans: {
-    record_conflict: ['صحّح تعارضًا بين القرض والضمان.', 'Correct a conflict between the loan and its collateral.'],
-    defaulted: ['القرض متعثر. راجع ضماناته.', 'The loan is in default. Review its collateral.'],
-    no_collateral: ['اربط ضمانًا: لا يوجد عقار مرتبط بالقرض.', 'Link collateral: no property secures this loan.'],
-    past_maturity: ['تجاوز تاريخ الاستحقاق ولا يزال قائمًا.', 'The loan is past its maturity date and still open.'],
-    matures_soon: ['يستحق خلال 90 يومًا. راجع الضمان قبل التجديد.', 'It matures within 90 days. Review the collateral before a renewal.'],
-    above_value: ['القروض على أحد العقارات أكبر من قيمته.', 'The loans on one of the properties are larger than its value.'],
-    property_not_screened: ['عقار مرتبط يحتاج إلى فحص مناخي.', 'A linked property needs climate screening.'],
-    property_location: ['موقع عقار مرتبط يحتاج إلى مراجعة.', 'The location of a linked property needs a check.'],
-    property_valuation: ['عقار مرتبط يحتاج إلى تقييم حديث.', 'A linked property needs a current valuation.'],
-    high_hazard: ['عقار مرتبط في منطقة خطرها المناخي مرتفع.', 'A linked property is in an area with a high climate hazard.'],
-  },
-};
-export const guidanceStep = (kind, step) => L(...GUIDANCE[kind][step]);
-
 export const mizanHazardLabel = (hazard) => lookup('', hazard, {
   storm_surge: ['فيضان البحر (العاصفة البحرية)', 'Storm surge'],
   rainfall_flood: ['فيضان الأمطار', 'Rainfall flood'],
