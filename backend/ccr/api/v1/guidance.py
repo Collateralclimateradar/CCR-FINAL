@@ -18,6 +18,7 @@ from ccr.api.deps import get_authorized_organization_or_404
 from ccr.api.v1.audit import READ_ROLES as AUDIT_ROLES
 from ccr.db.session import get_db
 from ccr.models import Loan, Organization, User, UserRole
+from ccr.models.user import PLATFORM_NAME
 from ccr.services.audit import record_audit_event
 from ccr.services.guidance import (
     audit_week,
@@ -222,5 +223,7 @@ async def explain_audit_week(
         entity=("organization", org.id),
     )
     for alias, name in people.items():
+        if name == PLATFORM_NAME and language == "ar":
+            name = "مسؤول منصة CCR"
         text = text.replace(alias, name)
     return {"text": text}

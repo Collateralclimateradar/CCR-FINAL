@@ -14,8 +14,10 @@ from sqlalchemy import (
     Integer,
     String,
     Uuid,
+    case,
     false,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ccr.db.base import Base
@@ -27,6 +29,10 @@ class UserRole(str, enum.Enum):
     ANALYST = "analyst"
     VIEWER = "viewer"
     PLATFORM_ADMIN = "platform_admin"
+
+
+# Shown to a bank instead of the personal name. The user id stays in the log.
+PLATFORM_NAME = "CCR platform administrator"
 
 
 class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -87,3 +93,19 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default=false(),
         nullable=False,
     )
+
+    @hybrid_property
+    def shown_name(self) -> str:
+        """The name that a bank sees in its records."""
+
+        if self.role == UserRole.PLATFORM_ADMIN.value:
+            return PLATFORM_NAME
+        return self.full_name
+
+    @shown_name.inplace.expression
+    @classmethod
+    def _shown_name(cls):
+        return case(
+            (cls.role == UserRole.PLATFORM_ADMIN.value, PLATFORM_NAME),
+            else_=cls.full_name,
+        )

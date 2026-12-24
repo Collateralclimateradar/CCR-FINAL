@@ -58,6 +58,10 @@ export const countryName = (code) => {
   return text(code);
 };
 
+/** The API never gives a bank the personal name of CCR staff. */
+export const personName = (name) =>
+  (name === 'CCR platform administrator' ? L('مسؤول منصة CCR', name) : name);
+
 /** City and region, once when they have the same name. */
 export const place = ({ city, region }) =>
   [...new Set([city, region])].filter(Boolean).map(placeName).join(L('، ', ', '));

@@ -157,13 +157,13 @@ def audit_week(
 
     now = now or datetime.now(timezone.utc)
     rows = db.execute(
-        select(User.full_name, AuditLog.actor_user_id, AuditLog.action, func.count())
+        select(User.shown_name, AuditLog.actor_user_id, AuditLog.action, func.count())
         .outerjoin(User, User.id == AuditLog.actor_user_id)
         .where(
             AuditLog.organization_id == organization_id,
             AuditLog.created_at >= now - WEEK,
         )
-        .group_by(User.full_name, AuditLog.actor_user_id, AuditLog.action)
+        .group_by(User.id, AuditLog.actor_user_id, AuditLog.action)
     ).all()
     people: dict = {}
     for name, user_id, action, count in rows:

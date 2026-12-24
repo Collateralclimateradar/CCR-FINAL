@@ -8,7 +8,7 @@ import {
 } from '../ui/components.js';
 import { auditWeekCard } from '../ui/guidance.js';
 import { openDialog } from '../ui/dialog.js';
-import { L, actionLabel, dateTime, entityLabel } from '../ui/text.js';
+import { L, actionLabel, dateTime, entityLabel, personName } from '../ui/text.js';
 
 const LIMIT = 50;
 const ACTIONS = Object.keys(en)
@@ -28,7 +28,7 @@ function openDetails(event) {
     title: actionLabel(event.action), wide: true,
     content: h('div', { class: 'stack' },
       facts([
-        [L('المستخدم', 'User'), event.actor_name || L('حساب محذوف أو النظام', 'Removed account or system')],
+        [L('المستخدم', 'User'), personName(event.actor_name) || L('حساب محذوف أو النظام', 'Removed account or system')],
         [L('الوقت', 'Time'), dateTime(event.created_at)],
         [entityLabel(event.entity_type), code(event.entity_id)],
       ]),
@@ -59,7 +59,7 @@ export function auditPage(ctx) {
   }), ({ items, total }) => (items.length ? [
     table([
       { label: L('الوقت', 'Time'), cell: (event) => dateTime(event.created_at) },
-      { label: L('المستخدم', 'User'), cell: (event) => event.actor_name || '—' },
+      { label: L('المستخدم', 'User'), cell: (event) => personName(event.actor_name) || '—' },
       { label: L('الإجراء', 'Action'), cell: (event) => actionLabel(event.action) },
       { label: L('السجل', 'Record'), cell: (event) => entityLabel(event.entity_type) },
       { label: L('التفاصيل', 'Details'), actions: true, cell: (event) => button(L('عرض التفاصيل', 'View details'), () => openDetails(event)) },

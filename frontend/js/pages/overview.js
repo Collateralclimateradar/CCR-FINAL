@@ -10,7 +10,7 @@ import {
   pageHeader, region,
 } from '../ui/components.js';
 import {
-  HAZARDS, L, actionLabel, currencyName, dateTime, entityLabel, hazardLabel, money, num, percent,
+  HAZARDS, L, actionLabel, currencyName, dateTime, entityLabel, hazardLabel, money, num, percent, personName,
 } from '../ui/text.js';
 import { integrityContent } from './loans.js';
 
@@ -97,7 +97,7 @@ export function overviewPage(ctx) {
       ? h('ul', { class: 'activity' }, ...items.map((event) => h('li', { class: 'activity__item' },
         h('div', { class: 'activity__main' }, actionLabel(event.action)),
         h('div', { class: 'activity__meta' },
-          h('bdi', {}, event.actor_name || entityLabel(event.entity_type)), L('، ', ', '), h('bdi', {}, dateTime(event.created_at))))))
+          h('bdi', {}, personName(event.actor_name) || entityLabel(event.entity_type)), L('، ', ', '), h('bdi', {}, dateTime(event.created_at))))))
       : emptyState(t('overview.activity.empty'), null)));
   }
   ctx.onLeave(() => unmountMap?.());

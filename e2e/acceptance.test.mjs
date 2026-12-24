@@ -576,6 +576,10 @@ step('a licensed key adds satellite imagery, and streets stay available', async 
 
 step('the audit log shows who changed what', async () => {
   await go('audit', 'Audit log');
+  // The bank sees that CCR created it, but not who works at CCR.
+  await page.getByLabel('Action').selectOption('organization.created');
+  await page.getByRole('cell', { name: 'CCR platform administrator' }).waitFor();
+  assert.equal(await page.getByText('Platform Operator').count(), 0);
   await page.getByLabel('Action').selectOption('collateral.updated');
   await page.getByRole('button', { name: 'View details' }).first().click();
   await dialog().getByText('Deira').waitFor();
