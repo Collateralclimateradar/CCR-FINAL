@@ -414,6 +414,36 @@ step('exposure can be grouped, filtered and downloaded', async () => {
   }
 });
 
+step('a written goal becomes a checked plan with a memo that can be approved once', async () => {
+  await go('mizan', 'Mizan');
+  await page.getByRole('button', { name: 'Run the demo' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Demo' }).waitFor();
+  const goal = page.getByLabel('Your goal, in your own words');
+  await goal.fill('Something else');
+  await page.getByRole('button', { name: 'Fill the form' }).click();
+  await page.getByText('The goal is not clear.').waitFor();
+  await goal.fill('Bring it down by half with the fewest customers');
+  await page.getByRole('button', { name: 'Fill the form' }).click();
+  await page.getByText('Check the form, then calculate.').waitFor();
+  assert.equal(await page.getByLabel('Number', { exact: true }).inputValue(), '50');
+  await page.getByRole('button', { name: 'Calculate the plan' }).click();
+  await page.getByText('AED 12,892,000.00').first().waitFor();
+  await page.getByRole('button', { name: 'Save and draft the memo' }).click();
+
+  await page.getByRole('heading', { level: 1, name: 'Coverage plan' }).waitFor();
+  const memo = page.getByLabel('Memo text');
+  assert.match(await memo.inputValue(), /DEMO-010: AED 7,600,000\.00/);
+  await page.getByRole('button', { name: 'Let Climate Guard AI write it' }).click();
+  await dialog().getByRole('button', { name: 'Write a new memo' }).click();
+  await page.waitForFunction(() => document.querySelector('textarea').value.includes('Start with DEMO-010'));
+  await memo.fill(`${await memo.inputValue()}\nReviewed.`);
+  await page.getByRole('button', { name: 'Approve the plan' }).click();
+  await dialog().getByRole('button', { name: 'Approve the plan' }).click();
+  await page.getByText('Approved', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Memo text').count(), 0);
+  await page.getByText('Reviewed.').waitFor();
+});
+
 step('the daily brief says what to do, and a task can be put aside and brought back', async () => {
   await go('overview', 'Overview');
   const brief = page.locator('.brief');
@@ -469,7 +499,7 @@ step('Arabic reads before and after in the right order', async () => {
   await signIn(view, accounts.analyst);
   await view.waitForSelector('.stat');
   await view.goto(`${WEB}/#/mizan`);
-  await view.getByRole('link', { name: 'Demo', exact: true }).click();
+  await view.getByRole('link', { name: 'Demo', exact: true }).first().click();
   await view.getByRole('button', { name: 'كيف حُسب DEMO-022؟' }).click();
   const cell = view.locator('dialog[open] tbody tr').last().locator('td').nth(1);
   // Where each number is drawn. In Arabic, the first one is on the right.
@@ -651,7 +681,14 @@ for (const lang of ['ar', 'en']) {
       const loan = (await view.getByRole('link', { name: 'LN-001' }).first().getAttribute('href')).slice(2);
       await view.goto(`${WEB}/#/mizan`);
       const test = (await view.getByRole('link', { name: 'Demo', exact: true }).first().getAttribute('href')).slice(2);
-      const pages = ['overview', 'collaterals', record, 'collaterals/import', 'loans', loan, 'screening', 'exposure', 'mizan', test, 'audit', 'users'];
+      // A draft in the language of the page, so that the memo can be edited.
+      await view.goto(`${WEB}/#/${test}`);
+      await view.locator('#ccr-plan-value').fill('50');
+      await view.locator('.btn', { hasText: lang === 'ar' ? 'احسب الخطة' : 'Calculate the plan' }).click();
+      await view.locator('.btn', { hasText: lang === 'ar' ? 'احفظ وجهّز المذكرة' : 'Save and draft the memo' }).click();
+      await view.waitForURL(/\/plan\//);
+      const planPath = new URL(view.url()).hash.slice(2);
+      const pages = ['overview', 'collaterals', record, 'collaterals/import', 'loans', loan, 'screening', 'exposure', 'mizan', test, planPath, 'audit', 'users'];
 
       for (const path of pages) {
         await view.setViewportSize(DEVICES.desktop);
@@ -664,7 +701,7 @@ for (const lang of ['ar', 'en']) {
           const { violations } = await view.evaluate(() => window.axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }));
           violations.forEach((v) => accessibility.add(`${v.id} (${v.impact}): ${v.nodes[0].html.slice(0, 160)} ${v.nodes[0].any?.[0]?.message ?? ''}`));
         }
-        const name = path.replace(/\/.*-.*/, '-detail').replace('/', '-');
+        const name = path === planPath ? 'plan' : path.replace(/\/.*-.*/, '-detail').replace('/', '-');
 
         for (const [device, size] of Object.entries(DEVICES)) {
           await view.setViewportSize(size);

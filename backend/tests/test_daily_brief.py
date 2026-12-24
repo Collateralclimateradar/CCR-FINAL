@@ -10,7 +10,8 @@ from sqlalchemy.orm import Session
 
 from ccr.ai.dependencies import get_optional_ai_provider
 from ccr.ai.providers.base import AIResponse
-from ccr.ai.services.daily_brief import BriefNarrativeError, read_answer
+from ccr.ai.services.daily_brief import read_answer
+from ccr.ai.services.facts import UnsupportedTextError
 from ccr.main import app
 from ccr.models import DailyBrief, HiddenBriefTask, Organization, Valuation
 from ccr.services.daily_brief import get_brief, hide_task
@@ -83,7 +84,7 @@ def test_each_problem_is_found_and_counted(api_env):
     api_env.loan(bank, external_ref="ALONE")
 
     tasks = tasks_of(api_env, bank)
-    found = {code: [e["reference"] for e in t.examples] for code, t in tasks.items()}
+    found = {code: [e.get("reference") or e["loan_reference"] for e in t.examples] for code, t in tasks.items()}
     assert found["loan_above_value"] == ["ABOVE"]
     assert sorted(found["valuation_needed"]) == ["NO-VALUE", "OLD"]
     assert found["location_missing"] == ["NO-VALUE"]
@@ -190,7 +191,7 @@ def test_a_true_answer_is_accepted(text):
     '{"headline": "Fine.", "reasons": ["a"]}',
 ])
 def test_an_invented_or_malformed_answer_is_refused(content):
-    with pytest.raises(BriefNarrativeError):
+    with pytest.raises(UnsupportedTextError):
         read_answer(content, FACTS)
 
 
@@ -198,6 +199,7 @@ def test_the_model_writes_once_for_the_same_facts(api_env, use_model):
     model = use_model(answer("Start with the loan."))
     bank = api_env.bank()
     pledge(api_env, bank, "500000", "600000", owner_reference="OWNER-SECRET")
+    api_env.loan(bank, external_ref="LOAN-SECRET")
     headers = api_env.headers(bank, "analyst")
     url, post = org_url(bank, "/daily-brief"), api_env.client.post
     assert api_env.client.get(url, headers=headers).json()["can_write_narrative"] is True
@@ -207,7 +209,7 @@ def test_the_model_writes_once_for_the_same_facts(api_env, use_model):
         assert body["narrative"]["headline"] == "Start with the loan."
         assert body["can_write_narrative"] is False
     assert len(model.requests) == 1
-    assert "OWNER-SECRET" not in str(model.requests)
+    assert "SECRET" not in str(model.requests)
 
     # New facts: the old text is not shown beside them, and one more call is left.
     pledge(api_env, bank, "500000", "600000")

@@ -10,7 +10,9 @@ import { badge, busyButton, card, linkButton, loadInto, region } from './compone
 import { L, briefTaskText, day, money, num, placeName } from './text.js';
 
 const LINKS = {
-  loans_not_covered: (task) => [L('عرض القروض', 'See the loans'), `#/mizan/${task.details.test_id}`],
+  loans_not_covered: ({ details: { test_id: test, plan_id: plan } }) => (plan
+    ? [L('فتح خطة التغطية', 'Open the coverage plan'), `#/mizan/${test}/plan/${plan}`]
+    : [L('إعداد خطة التغطية', 'Make a coverage plan'), `#/mizan/${test}`]),
   loan_above_value: () => [L('عرض العقارات', 'See the properties'), '#/exposure/above-value'],
   record_errors: () => [L('عرض التعارضات', 'See the conflicts'), '#/loans'],
   location_review: () => [L('مراجعة المواقع', 'Check the locations'), '#/exposure/location'],
@@ -42,7 +44,7 @@ const details = ({ code, count, details: values }) => {
 const examples = ({ code, examples: records }) => (records.length ? h('div', { class: 'brief__records' },
   h('span', {}, L('ابدأ بـ:', 'Start with:')),
   ...records.map((record) => {
-    const name = h('bdi', { class: 'code' }, record.reference);
+    const name = h('bdi', { class: 'code' }, record.reference || record.loan_reference);
     return h('span', {},
       record.id ? h('a', { href: `#/${RECORD_PAGE[code] || 'collaterals'}/${record.id}` }, name) : name,
       record.emirate ? ` (${placeName(record.emirate)})` : null);
@@ -51,8 +53,12 @@ const examples = ({ code, examples: records }) => (records.length ? h('div', { c
 export function dailyBrief(ctx) {
   const target = region();
   const language = getLanguage();
+  // The explanation can arrive while somebody is using the brief.
+  let version = 0;
+  let showHidden = false;
 
   const draw = (brief, refresh) => {
+    const current = ++version;
     if (!brief.collateral_count && !brief.tasks.length) return null;
     const { narrative } = brief;
     const writes = brief.can_write_narrative && ctx.can.edit;
@@ -64,7 +70,7 @@ export function dailyBrief(ctx) {
     if (writes) {
       // The tasks are already on the screen. The explanation joins them.
       briefApi.write(ctx.orgId, language).then((written) => {
-        if (target.isConnected) target.replaceChildren(draw({ ...written, can_write_narrative: false }, refresh));
+        if (target.isConnected && current === version) target.replaceChildren(draw({ ...written, can_write_narrative: false }, refresh));
       }).catch(() => target.querySelector('.brief__writing')?.remove());
     }
 
@@ -95,7 +101,7 @@ export function dailyBrief(ctx) {
             ctx.can.edit ? put(task, 'later', L('لاحقًا', 'Later')) : null));
       })) : h('p', {}, L('لا توجد مهام تحتاج إليك الآن.', 'Nothing needs you right now.')),
       changes(brief.changes),
-      brief.hidden.length ? h('details', { class: 'disclosure no-print' },
+      brief.hidden.length ? h('details', { class: 'disclosure no-print', open: showHidden || null, onToggle: (event) => { showHidden = event.target.open; } },
         h('summary', {}, L(`مهام مخفية مؤقتًا (${num(brief.hidden.length)})`, `Put aside for now (${num(brief.hidden.length)})`)),
         h('ul', { class: 'brief__hidden' }, ...brief.hidden.map((task) => h('li', {},
           h('span', {}, briefTaskText(task).title, L(`، تعود في ${day(task.hidden_until)}`, `, back on ${day(task.hidden_until)}`)), ' ',

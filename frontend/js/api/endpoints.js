@@ -84,6 +84,30 @@ export const mizanApi = {
     request(`${mizan(orgId, testId)}/export`, { as: 'file', timeoutMs: BATCH_TIMEOUT_MS }),
 };
 
+const plans = (orgId, testId, planId) =>
+  `${mizan(orgId, testId)}/coverage-plans${planId ? `/${id(planId, 'Plan')}` : ''}`;
+
+export const planApi = {
+  /** Let Climate Guard AI turn a written goal into the form. */
+  readGoal: (orgId, testId, text) =>
+    request(`${mizan(orgId, testId)}/coverage-goal`, {
+      method: 'POST', json: { text }, timeoutMs: AI_TIMEOUT_MS,
+    }),
+  preview: (orgId, testId, goal) => post(`${plans(orgId, testId)}/preview`, goal),
+  create: (orgId, testId, goal, language) =>
+    request(plans(orgId, testId), { method: 'POST', json: goal, query: { language } }),
+  list: (orgId, testId) => request(plans(orgId, testId)),
+  get: (orgId, testId, planId) => request(plans(orgId, testId, planId)),
+  writeMemo: (orgId, testId, planId, language) =>
+    request(`${plans(orgId, testId, planId)}/ai-memo`, {
+      method: 'POST', query: { language }, timeoutMs: AI_TIMEOUT_MS,
+    }),
+  saveMemo: (orgId, testId, planId, memo) =>
+    request(`${plans(orgId, testId, planId)}/memo`, { method: 'PUT', json: { memo } }),
+  approve: (orgId, testId, planId, memo) =>
+    post(`${plans(orgId, testId, planId)}/approve`, { memo }),
+};
+
 export const briefApi = {
   get: (orgId, language) =>
     request(`${org(orgId)}/daily-brief`, { query: { language }, timeoutMs: BATCH_TIMEOUT_MS }),

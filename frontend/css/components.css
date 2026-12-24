@@ -634,6 +634,40 @@ a.btn {
   }
 }
 
+/* ---------- Coverage plan ---------- */
+
+.stat-strip.stat-strip--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .stat-strip.stat-strip--three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.memo {
+  max-width: 75ch;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .print-only {
+    display: block;
+  }
+}
+
+.memo__edit.input {
+  line-height: 1.75;
+  resize: vertical;
+}
+
 /* ---------- Map ---------- */
 
 .ccr-map-container--small {
