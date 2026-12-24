@@ -10,9 +10,7 @@ import { badge, busyButton, card, linkButton, loadInto, region } from './compone
 import { L, briefTaskText, day, money, num, placeName } from './text.js';
 
 const LINKS = {
-  loans_not_covered: ({ details: { test_id: test, plan_id: plan } }) => (plan
-    ? [L('فتح خطة التغطية', 'Open the coverage plan'), `#/mizan/${test}/plan/${plan}`]
-    : [L('إعداد خطة التغطية', 'Make a coverage plan'), `#/mizan/${test}`]),
+  loans_not_covered: (task) => [L('عرض القروض', 'See the loans'), `#/mizan/${task.details.test_id}`],
   loan_above_value: () => [L('عرض العقارات', 'See the properties'), '#/exposure/above-value'],
   record_errors: () => [L('عرض التعارضات', 'See the conflicts'), '#/loans'],
   location_review: () => [L('مراجعة المواقع', 'Check the locations'), '#/exposure/location'],

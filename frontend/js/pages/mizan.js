@@ -5,7 +5,6 @@ import { mizanApi } from '../api/endpoints.js';
 import { h } from '../core/dom.js';
 import { formatNumber } from '../core/formatters.js';
 import { navigate } from '../core/router.js';
-import { coverageCard, planPage } from './coverage-plan.js';
 import { openDialog } from '../ui/dialog.js';
 import {
   badge, busyButton, button, card, emptyState, facts, field, loadInto,
@@ -32,11 +31,7 @@ const demoRatesNotice = () => notice(L(
   'The rates are for a demo and are not official. Do not use this result for a decision. Upload the bank’s own rates for a real result.',
 ), 'warning');
 
-export const mizanPage = (ctx) => {
-  const [testId, part, planId] = ctx.params;
-  if (part === 'plan' && planId) return planPage(ctx, testId, planId);
-  return testId ? resultPage(ctx, testId) : startPage(ctx);
-};
+export const mizanPage = (ctx) => (ctx.params[0] ? resultPage(ctx, ctx.params[0]) : startPage(ctx));
 
 // ---------- Start ----------
 
@@ -219,7 +214,6 @@ function drawResult(ctx, test) {
       { label: L('النسبة', 'Percent'), num: true, cell: (row) => pct(row[1].loss_pct) },
       { label: L('غير مغطى', 'Not covered'), num: true, cell: (row) => aed(row[1].uncovered_after) },
     ], [[L('الأقل', 'Low'), range.low], [L('الأساسية', 'Central'), totals], [L('الأعلى', 'High'), range.high]], L('نطاق النتيجة', 'Range of the result'))) : null,
-    Number(totals.uncovered_after) > 0 ? coverageCard(ctx, test) : null,
     groupsCard(summary),
     itemsCard(ctx, test),
     warnings.length ? card(L('نقاط تحتاج إلى مراجعة', 'Points to check'), countTable(summary.warnings, mizanWarningLabel, L('الملاحظة', 'Point')), {

@@ -123,32 +123,6 @@ class ControlledColumnModel:
 
     async def generate(self, request):
         data = json.loads(request.messages[-1].content)
-        if "goal" in data and "property_types" in data:
-            answer = (
-                {"understood": True, "kind": "reduce_pct", "value": 50}
-                if "half" in data["goal"] else {"understood": False}
-            )
-            return AIResponse(
-                content=json.dumps(answer), provider=self.provider_name,
-                model="acceptance-model-1",
-            )
-        if "first_loans" in data:
-            first = data["first_loans"][0]
-            return AIResponse(
-                content=(
-                    f"Memo to the risk committee\n\nStart with {first['properties'][0]}. "
-                    f"It needs AED {first['amount']}."
-                ),
-                provider=self.provider_name, model="acceptance-model-1",
-            )
-        if "steps" in data or "problems" in data or "people" in data:
-            arabic = "Arabic" in request.messages[0].content
-            text = "ابدأ بالخطوة الأولى." if arabic else "Begin at the top. <img src=x onerror=alert(1)>"
-            if "people" in data:
-                text = f"{text} {data['people'][0]['person']}"
-            return AIResponse(
-                content=text, provider=self.provider_name, model="acceptance-model-1",
-            )
         if "tasks" in data:
             arabic = "Arabic" in request.messages[0].content
             text = (

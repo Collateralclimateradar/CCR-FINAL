@@ -11,7 +11,6 @@ import {
 import {
   L, PROPERTY_TYPES, demoOnlyNote, importFieldLabel, importIssueLabel, num, propertyLabel,
 } from '../ui/text.js';
-import { importHelp } from '../ui/guidance.js';
 
 const TEMPLATE_COLUMNS = [
   'external_ref', 'owner_reference', 'property_type', 'description', 'country_code',
@@ -151,7 +150,6 @@ export function importPage(ctx) {
           save(file, mapping);
         }, { variant: 'primary', disabled: preview.valid_rows === 0 })),
       review({ analysis, first, apply }),
-      preview ? importHelp(ctx, preview) : null,
       preview ? issueTable(preview.issues) : null));
   }
 
@@ -277,8 +275,8 @@ export function importPage(ctx) {
     ctx.can.platform ? notice(demoOnlyNote()) : null,
     card(L('الملف', 'File'), h('div', { class: 'stack' },
       field(L('ملف الضمانات', 'Collateral file'), input, L(
-        'يتعرف النظام على ورقة الضمانات وأعمدتها العربية والإنجليزية. يرسل إلى Climate Guard AI أسماء الأعمدة وأنواع العقارات فقط، وعدد المشكلات ونوعها إذا طلبت المساعدة، ولا يرسل بيانات الملاك أو المراجع أو المواقع.',
-        'CCR finds the collateral sheet and recognizes its Arabic and English columns. It sends only column names and property types to Climate Guard AI, and the kinds and number of problems if you ask for help, never owners, references or locations.',
+        'يتعرف النظام على ورقة الضمانات وأعمدتها العربية والإنجليزية. يرسل إلى Climate Guard AI أسماء الأعمدة وأنواع العقارات فقط، ولا يرسل بيانات الملاك أو المراجع أو المواقع.',
+        'CCR finds the collateral sheet and recognizes its Arabic and English columns. It sends only column names and property types to Climate Guard AI, never owners, references or locations.',
       )),
       h('div', { class: 'toolbar' }, button(L('تنزيل نموذج', 'Download template'), template)))),
     outcome,

@@ -14,7 +14,6 @@ import {
   L, countryName, dateTime, day, errorMessage, hazardLabel, levelLabel, linkageLabel,
   loanStatusLabel, money, num, place, placeName, propertyLabel, text,
 } from '../ui/text.js';
-import { guidanceCard } from '../ui/guidance.js';
 import { renderAnalysis } from '../ui/analysis.js';
 import { openCollateralForm } from './collateral-form.js';
 
@@ -185,7 +184,6 @@ export function collateralDetailPage(ctx) {
       ], [L('كل الضمانات', 'All collateral'), '#/collaterals']),
 
       item.is_archived ? notice(L('هذا الضمان مؤرشف ولا يدخل في التقارير.', 'This collateral is archived and excluded from reports.'), 'warning') : null,
-      item.is_archived ? null : guidanceCard(ctx, 'collaterals', item.id),
 
       h('div', { class: 'grid-2' },
         report ? card(L('آخر فحص مناخي', 'Latest climate screening'), h('div', { class: 'stack' },
