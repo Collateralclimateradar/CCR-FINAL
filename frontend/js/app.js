@@ -26,6 +26,7 @@ import { importPage } from './pages/import.js';
 import { loanDetailPage, loansPage, resetLoanFilters } from './pages/loans.js';
 import { screeningPage } from './pages/screening.js';
 import { exposurePage } from './pages/exposure.js';
+import { mizanPage } from './pages/mizan.js';
 import { auditPage } from './pages/audit.js';
 import { usersPage } from './pages/users.js';
 import { banksPage } from './pages/banks.js';
@@ -66,6 +67,7 @@ const routes = {
   loans: { render: (ctx) => (ctx.params[0] ? loanDetailPage(ctx) : loansPage(ctx)) },
   screening: { render: screeningPage },
   exposure: { render: exposurePage },
+  mizan: { render: mizanPage },
   audit: { render: auditPage, allowed: (can) => can.audit },
   users: { render: usersPage, allowed: (can) => can.admin },
   banks: { render: banksPage, allowed: (can) => can.platform },
@@ -216,7 +218,7 @@ function leavePage() {
 function navigation(can, current) {
   const groups = [
     [L('المحفظة', 'Portfolio'), ['overview', 'collaterals', 'loans']],
-    [L('المخاطر المناخية', 'Climate risk'), ['screening', 'exposure']],
+    [L('المخاطر المناخية', 'Climate risk'), ['screening', 'exposure', 'mizan']],
     [L('الحوكمة', 'Governance'), ['audit', 'users', 'banks']],
   ];
   return h('nav', { class: 'nav', 'aria-label': t('nav.primary') }, ...groups.map(([title, names]) => {

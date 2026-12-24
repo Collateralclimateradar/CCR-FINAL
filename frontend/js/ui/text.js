@@ -189,6 +189,54 @@ export const importIssueLabel = (issue) => {
   }[issue.code] || issue.message;
 };
 
+export const mizanHazardLabel = (hazard) => lookup('', hazard, {
+  storm_surge: ['فيضان البحر (العاصفة البحرية)', 'Storm surge'],
+  rainfall_flood: ['فيضان الأمطار', 'Rainfall flood'],
+});
+
+/** A type that only the bank uses is shown as the bank wrote it. */
+export const mizanTypeLabel = (type) => lookup('', type, {
+  villa: ['فيلا', 'Villa'],
+  apartment: ['شقة', 'Apartment'],
+  hotel: ['فندق', 'Hotel'],
+  under_construction: ['تحت الإنشاء', 'Under construction'],
+  commercial: ['مبنى تجاري', 'Commercial building'],
+  warehouse: ['مستودع', 'Warehouse'],
+  leisure: ['ترفيهي', 'Leisure'],
+});
+
+export const mizanReasonLabel = (code) => lookup('', code, {
+  NOT_REAL_ESTATE: ['ليس عقارًا.', 'Not real estate.'],
+  REFERENCE_MISSING: ['لا يوجد مرجع للعقار.', 'No property reference.'],
+  REFERENCE_REPEATED: ['المرجع مكرر في الملف.', 'The reference is repeated in the file.'],
+  CURRENCY_MISSING: ['العملة غير مكتوبة.', 'No currency.'],
+  CURRENCY_NOT_AED: ['العملة ليست الدرهم.', 'The currency is not AED.'],
+  LOAN_AMOUNT_NOT_VALID: ['مبلغ القرض مفقود أو غير واضح.', 'The loan amount is missing or unclear.'],
+  VALUE_MISSING: ['لا توجد قيمة للعقار.', 'No property value.'],
+  VALUE_NOT_VALID: ['قيمة العقار غير واضحة.', 'The property value is unclear.'],
+  ZONE_MISSING: ['منطقة الفيضان غير مكتوبة.', 'No flood zone.'],
+  ZONE_NOT_VALID: ['منطقة الفيضان ليست رقمًا من 1 إلى 5.', 'The flood zone is not a number from 1 to 5.'],
+  PROPERTY_TYPE_MISSING: ['نوع العقار غير مكتوب.', 'No property type.'],
+  PROPERTY_TYPE_WITHOUT_RATE: ['لا توجد نسبة لهذا النوع في ملف النسب.', 'The rates file has no rate for this type.'],
+  NO_RATE_FOR_ZONE: ['لا توجد نسبة لهذا النوع في هذه المنطقة.', 'There is no rate for this type in this zone.'],
+  LOAN_BALANCES_DIFFER: ['القرض نفسه مكتوب بأرصدة مختلفة.', 'The same loan has different balances.'],
+  OTHER_PROPERTY_OF_LOAN_LEFT_OUT: ['عقار آخر يضمن القرض نفسه مستبعد.', 'Another property of the same loan is left out.'],
+});
+
+export const mizanWarningLabel = (code) => lookup('', code, {
+  VALUE_DERIVED: ['القيمة محسوبة من نسبة القرض إلى القيمة، وليست تقييمًا.', 'The value is worked out from the loan-to-value ratio. It is not a valuation.'],
+  VALUATION_OLD: ['مضى على التقييم أكثر من سنة.', 'The valuation is more than a year old.'],
+  VALUATION_DATE_MISSING: ['تاريخ التقييم مفقود أو غير واضح.', 'The valuation date is missing or unclear.'],
+  VALUATION_DATE_UNCLEAR: ['قد يكون اليوم والشهر معكوسين في تاريخ التقييم.', 'Day and month may be exchanged in the valuation date.'],
+  VALUATION_DATE_IN_FUTURE: ['تاريخ التقييم في المستقبل.', 'The valuation date is in the future.'],
+  LTV_DOES_NOT_MATCH: ['نسبة القرض إلى القيمة في الملف لا تطابق المبالغ.', 'The loan-to-value ratio in the file does not match the amounts.'],
+  LOAN_ABOVE_VALUE: ['القرض أكبر من قيمة العقار قبل أي صدمة.', 'The loan is larger than the value before any shock.'],
+  EMIRATE_NOT_KNOWN: ['الإمارة غير مكتوبة أو غير معروفة.', 'The emirate is missing or not known.'],
+  LOCATION_NOT_VALID: ['الإحداثيات غير واضحة.', 'The coordinates are unclear.'],
+  LOCATION_OUTSIDE_UAE: ['الإحداثيات خارج دولة الإمارات.', 'The coordinates are outside the UAE.'],
+  LOCATION_IN_OTHER_EMIRATE: ['الإحداثيات في إمارة غير المكتوبة.', 'The coordinates are in another emirate.'],
+});
+
 /** Explain a failed request, with the server's own reason when it has one. */
 export function errorMessage(error) {
   const key = `error.${error?.kind || 'unknown'}`;
@@ -199,5 +247,11 @@ export function errorMessage(error) {
   if (!detail || !explains.includes(error?.kind)) return general;
   if (!isArabic()) return detail;
   if (serverMessagesAr[detail]) return serverMessagesAr[detail];
+  const row = /^Row (\d+) of the rates file\b(.*)$/.exec(detail);
+  if (row) {
+    const problem = /order/.test(row[2]) ? 'النسب الأقل والأساسية والأعلى ليست بالترتيب'
+      : /repeats/.test(row[2]) ? 'هذه النسبة مكررة' : 'البيانات ناقصة أو غير صالحة';
+    return `الصف ${num(row[1])} من ملف النسب: ${problem}.`;
+  }
   return `${general} (\u2068${detail}\u2069)`;
 }

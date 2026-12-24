@@ -98,6 +98,7 @@ export default {
   'nav.loans': 'Loans',
   'nav.screening': 'Climate screening',
   'nav.exposure': 'Climate exposure',
+  'nav.mizan': 'Mizan stress test',
   'nav.audit': 'Audit log',
   'nav.users': 'Users',
   'nav.banks': 'Banks',
@@ -116,6 +117,7 @@ export default {
   'audit.action.climate_screening_run.cancelled': 'Portfolio screening cancelled',
   'audit.action.climate_screening_run.retried': 'Portfolio screening retried',
   'audit.action.exposure_report.exported': 'Exposure report exported',
+  'audit.action.mizan_test.created': 'Mizan test saved',
   'audit.action.organization.climate_screening_policy_updated': 'Screening policy changed',
   'audit.action.organization.created': 'Bank created',
   'audit.action.organization.updated': 'Bank status changed',
@@ -128,6 +130,7 @@ export default {
   'audit.entity.loan_collateral': 'Allocation',
   'audit.entity.climate_screening_run': 'Portfolio screening',
   'audit.entity.exposure_report': 'Exposure report',
+  'audit.entity.mizan_test': 'Mizan test',
   'audit.entity.organization': 'Bank',
   'audit.entity.user': 'User',
 

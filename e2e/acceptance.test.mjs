@@ -414,6 +414,65 @@ step('exposure can be grouped, filtered and downloaded', async () => {
   }
 });
 
+step('Mizan leaves out what it cannot calculate and explains every number', async () => {
+  await go('mizan', 'Mizan');
+  const zones = ['P-1,villa,Dubai,3000000,2026-09-01,2400000,AED,3', 'P-2,villa,Dubai,3000000,2026-09-01,2400000,AED,'];
+  await page.setInputFiles('#ccr-mizan-collateral', {
+    name: 'collateral.csv', mimeType: 'text/csv',
+    buffer: Buffer.from(['reference,property_type,emirate,property_value,valuation_date,loan_amount,currency,storm_surge_zone', ...zones].join('\n')),
+  });
+  const kind = page.getByLabel('Is the data in this file real or for a demo?');
+  await kind.selectOption('real');
+  await page.getByRole('button', { name: 'Check the file' }).click();
+  await page.getByText('Demo rates are not used with real data.').waitFor();
+  await page.setInputFiles('#ccr-mizan-rates', {
+    name: 'rates.csv', mimeType: 'text/csv', buffer: Buffer.from('hazard,zone,property_type,shock_pct\nstorm surge,3,villa,33\n'),
+  });
+  await page.getByRole('button', { name: 'Check the file' }).click();
+  await page.getByText('1 of 2 properties will be calculated.').waitFor();
+  await page.getByRole('cell', { name: 'No flood zone.' }).first().waitFor();
+  await page.getByLabel('Name of the test').fill('Q4');
+  await page.getByRole('button', { name: 'Calculate and save' }).click();
+
+  await page.getByRole('heading', { level: 1, name: 'Q4' }).waitFor();
+  await page.locator('.stat').getByText('AED 990,000.00').waitFor();
+  await page.locator('.stat').getByText('AED 390,000.00').first().waitFor();
+  assert.equal(await page.getByText('not official').count(), 0);
+  await page.getByRole('button', { name: 'How was P-1 calculated?' }).click();
+  await dialog().getByText('from the bank’s rates file').waitFor();
+  await page.keyboard.press('Escape');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download Excel' }).click()]);
+  assert.match(file.suggestedFilename(), /^mizan-.*\.xlsx$/);
+
+  await go('mizan', 'Mizan');
+  await page.getByRole('button', { name: 'Run the demo' }).click();
+  await page.getByText('not official').waitFor();
+  await page.getByText('Unchanged', { exact: true }).waitFor();
+});
+
+step('Arabic reads before and after in the right order', async () => {
+  const view = await open({ lang: 'ar' });
+  await signIn(view, accounts.analyst);
+  await view.waitForSelector('.stat');
+  await view.goto(`${WEB}/#/mizan`);
+  await view.getByRole('link', { name: 'Demo', exact: true }).click();
+  await view.getByRole('button', { name: 'كيف حُسب DEMO-022؟' }).click();
+  const cell = view.locator('dialog[open] tbody tr').last().locator('td').nth(1);
+  // Where each number is drawn. In Arabic, the first one is on the right.
+  const [before, after] = await cell.evaluate((node) => {
+    const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode();
+    return ['68.28', '124.14'].map((value) => {
+      const range = document.createRange();
+      range.setStart(text, text.data.indexOf(value));
+      range.setEnd(text, text.data.indexOf(value) + value.length);
+      return range.getBoundingClientRect().left;
+    });
+  });
+  assert.ok(before > after, 'the value before the shock comes first');
+  if (SHOTS) await view.screenshot({ path: `${SHOTS}/mizan-explained-ar.png` });
+  await view.context().close();
+});
+
 step('a licensed key adds satellite imagery, and streets stay available', async () => {
   const view = await open();
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -576,7 +635,9 @@ for (const lang of ['ar', 'en']) {
       const record = accounts.falconRecord.slice(2);
       await view.goto(`${WEB}/#/loans`);
       const loan = (await view.getByRole('link', { name: 'LN-001' }).first().getAttribute('href')).slice(2);
-      const pages = ['overview', 'collaterals', record, 'collaterals/import', 'loans', loan, 'screening', 'exposure', 'audit', 'users'];
+      await view.goto(`${WEB}/#/mizan`);
+      const test = (await view.getByRole('link', { name: 'Demo', exact: true }).first().getAttribute('href')).slice(2);
+      const pages = ['overview', 'collaterals', record, 'collaterals/import', 'loans', loan, 'screening', 'exposure', 'mizan', test, 'audit', 'users'];
 
       for (const path of pages) {
         await view.setViewportSize(DEVICES.desktop);
