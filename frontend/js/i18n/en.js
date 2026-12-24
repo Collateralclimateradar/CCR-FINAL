@@ -118,6 +118,8 @@ export default {
   'audit.action.climate_screening_run.retried': 'Portfolio screening retried',
   'audit.action.exposure_report.exported': 'Exposure report exported',
   'audit.action.mizan_test.created': 'Mizan test saved',
+  'audit.action.brief_task.updated': 'Brief task hidden or shown',
+  'audit.action.daily_brief.ai_written': 'Daily summary written by AI',
   'audit.action.organization.climate_screening_policy_updated': 'Screening policy changed',
   'audit.action.organization.created': 'Bank created',
   'audit.action.organization.updated': 'Bank status changed',
@@ -131,6 +133,8 @@ export default {
   'audit.entity.climate_screening_run': 'Portfolio screening',
   'audit.entity.exposure_report': 'Exposure report',
   'audit.entity.mizan_test': 'Mizan test',
+  'audit.entity.brief_task': 'Brief task',
+  'audit.entity.daily_brief': 'Daily brief',
   'audit.entity.organization': 'Bank',
   'audit.entity.user': 'User',
 
