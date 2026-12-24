@@ -11,6 +11,7 @@ import { FormError, confirmDialog, formDialog } from '../ui/dialog.js';
 import {
   L, LOAN_STATUSES, dateTime, day, integrityLabel, loanStatusLabel, money, num, place, placeName,
 } from '../ui/text.js';
+import { guidanceCard } from '../ui/guidance.js';
 
 const LIMIT = 50;
 const filters = { q: '', status: '', offset: 0 };
@@ -192,6 +193,7 @@ export function loanDetailPage(ctx) {
         ctx.can.edit && (!ended || ctx.can.admin) ? button(L('تعديل', 'Edit'), () => openLoanForm({ ctx, loan, onSaved: reload })) : null,
         canAllocate ? button(L('ربط ضمان', 'Link collateral'), () => linkCollateral(loan, reload), { variant: 'primary', disabled: Number(loan.unallocated_amount) <= 0 }) : null,
       ], [L('كل القروض', 'All loans'), '#/loans']),
+      guidanceCard(ctx, 'loans', loan.id),
       card(L('بيانات القرض', 'Loan'), facts([
         [L('الحالة', 'Status'), h('div', { class: 'toolbar' }, statusBadge(loan.status), syntheticBadge(loan.is_synthetic))],
         [L('المبلغ الأصلي', 'Original amount'), money(loan.original_amount, loan.currency)],
