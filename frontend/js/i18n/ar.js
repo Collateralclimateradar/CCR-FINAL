@@ -119,6 +119,8 @@ export default {
   'audit.action.climate_screening_run.retried': 'إعادة فحص المحفظة',
   'audit.action.exposure_report.exported': 'تصدير تقرير التعرّض',
   'audit.action.mizan_test.created': 'اختبار ميزان محفوظ',
+  'audit.action.brief_task.updated': 'إخفاء مهمة من الموجز أو إظهارها',
+  'audit.action.daily_brief.ai_written': 'ملخص اليوم من Climate Guard AI',
   'audit.action.organization.climate_screening_policy_updated': 'تغيير سياسة الفحص',
   'audit.action.organization.created': 'إنشاء بنك',
   'audit.action.organization.updated': 'تغيير حالة بنك',
@@ -132,6 +134,8 @@ export default {
   'audit.entity.climate_screening_run': 'فحص المحفظة',
   'audit.entity.exposure_report': 'تقرير التعرّض',
   'audit.entity.mizan_test': 'اختبار ميزان',
+  'audit.entity.brief_task': 'مهمة في الموجز',
+  'audit.entity.daily_brief': 'موجز اليوم',
   'audit.entity.organization': 'بنك',
   'audit.entity.user': 'مستخدم',
 

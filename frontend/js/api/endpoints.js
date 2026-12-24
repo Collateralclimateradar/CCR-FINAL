@@ -84,6 +84,19 @@ export const mizanApi = {
     request(`${mizan(orgId, testId)}/export`, { as: 'file', timeoutMs: BATCH_TIMEOUT_MS }),
 };
 
+export const briefApi = {
+  get: (orgId, language) =>
+    request(`${org(orgId)}/daily-brief`, { query: { language }, timeoutMs: BATCH_TIMEOUT_MS }),
+  /** Ask Climate Guard AI to explain the brief. Returns the whole brief. */
+  write: (orgId, language) =>
+    request(`${org(orgId)}/daily-brief/narrative`, {
+      method: 'POST', query: { language }, timeoutMs: AI_TIMEOUT_MS,
+    }),
+  /** action: done, later or show */
+  update: (orgId, code, action) =>
+    post(`${org(orgId)}/daily-brief/tasks/${id(code, 'Task')}`, { action }),
+};
+
 export const auditApi = {
   list: (orgId, { limit = 50, offset = 0, action, entityType, from, to } = {}) =>
     request(`${org(orgId)}/audit-logs`, {

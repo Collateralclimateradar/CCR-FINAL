@@ -189,6 +189,33 @@ export const importIssueLabel = (issue) => {
   }[issue.code] || issue.message;
 };
 
+const BRIEF_TASKS = {
+  loans_not_covered: ['قروض لا يغطيها العقار بعد الصدمة المناخية', 'Loans not covered after the climate shock',
+    'هذه نتيجة آخر اختبار في ميزان. ابدأ بالقروض الأكبر.', 'From the latest Mizan test. Start with the largest loans.'],
+  loan_above_value: ['قروض أكبر من قيمة العقار', 'Loans above the property value',
+    'المبلغ المخصص أكبر من آخر تقييم مسجل.', 'The allocated amount is larger than the latest recorded valuation.'],
+  record_errors: ['سجلات متعارضة بين القروض والضمانات', 'Conflicts between loans and collateral',
+    'تؤثر هذه التعارضات في كل تقرير حتى تُصحح.', 'These conflicts affect every report until they are corrected.'],
+  location_review: ['مواقع لا تطابق الإمارة المكتوبة', 'Locations that do not match the written emirate',
+    'قد يكون الفحص المناخي لموقع آخر.', 'The climate screening may be for another place.'],
+  screening_needed: ['عقارات تحتاج إلى فحص مناخي', 'Properties that need climate screening',
+    'لا توجد لها نتيجة حديثة وكاملة.', 'They have no current and complete result.'],
+  location_missing: ['عقارات بلا إحداثيات', 'Properties without coordinates',
+    'لا يمكن فحصها حتى تُضاف الإحداثيات.', 'They cannot be screened until coordinates are added.'],
+  valuation_needed: ['عقارات تحتاج إلى تقييم حديث', 'Properties that need a current valuation',
+    'تضمن قروضًا، ولا يوجد لها تقييم خلال آخر سنة.', 'They secure loans and have no valuation from the last year.'],
+  loans_without_collateral: ['قروض بلا ضمان مرتبط', 'Loans without linked collateral',
+    'لا يظهر خطرها المناخي في أي تقرير.', 'Their climate risk does not appear in any report.'],
+  stress_test_due: ['اختبار الضغط السنوي مستحق', 'The yearly stress test is due',
+    'لا يوجد اختبار على بيانات حقيقية خلال آخر سنة.', 'There is no test on real data from the last year.'],
+  elevated_hazard: ['عقارات بخطر مناخي مرتفع', 'Properties with a high climate hazard', '', ''],
+};
+export const briefTaskText = ({ code, count }) => {
+  const [ar, en, reasonAr, reasonEn] = BRIEF_TASKS[code];
+  const name = L(ar, en);
+  return { name, title: code === 'stress_test_due' ? name : `${name}: ${num(count)}`, reason: L(reasonAr, reasonEn) };
+};
+
 export const mizanHazardLabel = (hazard) => lookup('', hazard, {
   storm_surge: ['فيضان البحر (العاصفة البحرية)', 'Storm surge'],
   rainfall_flood: ['فيضان الأمطار', 'Rainfall flood'],

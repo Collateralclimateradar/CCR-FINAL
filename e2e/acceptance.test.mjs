@@ -414,6 +414,20 @@ step('exposure can be grouped, filtered and downloaded', async () => {
   }
 });
 
+step('the daily brief says what to do, and a task can be put aside and brought back', async () => {
+  await go('overview', 'Overview');
+  const brief = page.locator('.brief');
+  await brief.getByText('Start with the first task. <img src=x').waitFor();
+  assert.equal(await brief.locator('img').count(), 0);
+  const task = brief.locator('.brief__task').filter({ hasText: 'Locations that do not match the written emirate' });
+  await task.getByRole('button', { name: /^Later/ }).click();
+  await brief.getByText('Put aside for now (1)').click();
+  assert.equal(await task.count(), 0);
+  await brief.getByRole('button', { name: /^Show/ }).click();
+  await task.getByRole('link', { name: 'Check the locations' }).click();
+  await page.getByRole('heading', { level: 1, name: 'Climate exposure' }).waitFor();
+});
+
 step('Mizan leaves out what it cannot calculate and explains every number', async () => {
   await go('mizan', 'Mizan');
   const zones = ['P-1,villa,Dubai,3000000,2026-09-01,2400000,AED,3', 'P-2,villa,Dubai,3000000,2026-09-01,2400000,AED,'];
