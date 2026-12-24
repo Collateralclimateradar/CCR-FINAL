@@ -34,11 +34,18 @@ const screeningBadge = (item) => {
   return badge(L('مكتمل', 'Complete'), 'success');
 };
 
+const yearAgo = () => new Date(Date.now() + (4 - 365 * 24) * 3_600_000).toISOString().slice(0, 10);
+
 const FILTERS = {
   all: () => true,
   elevated: (item) => item.has_elevated_climate_hazard,
   attention: (item) => item.needs_climate_screening || item.missing_hazards.length > 0,
   location: (item) => Boolean(item.location_review),
+  'above-value': (item) => Number(item.credit_linkage.exposure_to_value_pct) > 100,
+  'no-location': (item) => !item.location_available,
+  // The same rule as in the daily brief: a loan depends on the value.
+  valuation: (item) => item.loan_allocations.length > 0
+    && (!item.credit_linkage.valuation_date || item.credit_linkage.valuation_date < yearAgo()),
   linked: (item) => item.loan_allocations.length > 0,
 };
 
@@ -122,6 +129,9 @@ export function exposurePage(ctx) {
     h('option', { value: 'elevated' }, L('خطر مرتفع', 'Elevated hazard')),
     h('option', { value: 'attention' }, L('يحتاج إلى فحص', 'Needs screening')),
     h('option', { value: 'location' }, L('موقعه يحتاج إلى مراجعة', 'Location needs a review')),
+    h('option', { value: 'no-location' }, L('بلا إحداثيات', 'No coordinates')),
+    h('option', { value: 'valuation' }, L('يحتاج إلى تقييم حديث', 'Needs a current valuation')),
+    h('option', { value: 'above-value' }, L('القرض أكبر من القيمة', 'Loan above the value')),
     h('option', { value: 'linked' }, L('مرتبط بقروض', 'Linked to loans')));
   view.value = filters.view;
 

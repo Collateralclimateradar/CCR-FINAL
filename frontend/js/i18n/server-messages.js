@@ -43,6 +43,7 @@ export const serverMessagesAr = {
   'The file exceeds the 10,000 row limit.': 'يتجاوز الملف الحد الأقصى، وهو 10,000 صف. قسّمه إلى أكثر من ملف.',
   'The file has more than 200 columns.': 'يحتوي الملف على أكثر من 200 عمود.',
   'File too large. Maximum size is 10 MB.': 'حجم الملف أكبر من 10 ميجابايت.',
+  'This task is no longer in the brief.': 'لم تعد هذه المهمة في الموجز. حدّث الصفحة.',
   'Test not found.': 'لم يتم العثور على الاختبار.',
   'No property could be calculated.': 'لا يوجد عقار مكتمل البيانات يمكن حسابه.',
   'Demo rates can only be used with demo data.': 'النسب التجريبية تُستخدم مع البيانات التجريبية فقط. ارفع نسب البنك.',

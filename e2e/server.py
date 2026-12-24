@@ -123,6 +123,16 @@ class ControlledColumnModel:
 
     async def generate(self, request):
         data = json.loads(request.messages[-1].content)
+        if "tasks" in data:
+            arabic = "Arabic" in request.messages[0].content
+            text = (
+                "ابدأ بالمهمة الأولى، فهي الأهم اليوم." if arabic
+                else "Start with the first task. <img src=x onerror=alert(1)>"
+            )
+            return AIResponse(
+                content=json.dumps({"headline": text, "reasons": {}}),
+                provider=self.provider_name, model="acceptance-model-1",
+            )
         if "columns" in data:
             answer = {"columns": [
                 {"index": column["index"], "field": "city", "confident": False}
