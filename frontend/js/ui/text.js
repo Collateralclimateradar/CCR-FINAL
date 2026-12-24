@@ -191,7 +191,7 @@ export const importIssueLabel = (issue) => {
 
 const BRIEF_TASKS = {
   loans_not_covered: ['قروض لا يغطيها العقار بعد الصدمة المناخية', 'Loans not covered after the climate shock',
-    'هذه نتيجة آخر اختبار في ميزان. ابدأ بالقروض الأكبر.', 'From the latest Mizan test. Start with the largest loans.'],
+    'هذه نتيجة آخر اختبار في ميزان. راجع القروض الأكبر أولًا.', 'From the latest Mizan test. Review the largest loans first.'],
   loan_above_value: ['قروض أكبر من قيمة العقار', 'Loans above the property value',
     'المبلغ المخصص أكبر من آخر تقييم مسجل.', 'The allocated amount is larger than the latest recorded valuation.'],
   record_errors: ['سجلات متعارضة بين القروض والضمانات', 'Conflicts between loans and collateral',
@@ -215,6 +215,31 @@ export const briefTaskText = ({ code, count }) => {
   const name = L(ar, en);
   return { name, title: code === 'stress_test_due' ? name : `${name}: ${num(count)}`, reason: L(reasonAr, reasonEn) };
 };
+
+const GUIDANCE = {
+  collaterals: {
+    above_value: ['القروض أكبر من قيمة العقار. راجع التغطية أولًا.', 'The loans are larger than the property value. Review the cover first.'],
+    add_location: ['أضف الإحداثيات حتى يمكن فحصه مناخيًا.', 'Add coordinates so that it can be screened.'],
+    check_location: ['راجع الموقع: الإحداثيات لا تطابق الإمارة المكتوبة.', 'Check the location: the coordinates do not match the written emirate.'],
+    screen: ['افحصه مناخيًا: لا توجد نتيجة حديثة وكاملة.', 'Screen it: there is no current and complete result.'],
+    add_valuation: ['أضف تقييمًا للعقار.', 'Add a valuation.'],
+    renew_valuation: ['حدّث التقييم: مضى عليه أكثر من سنة.', 'Renew the valuation: it is more than a year old.'],
+    high_hazard: ['خطر مناخي مرتفع في المنطقة. راجع التأمين وإجراءات الحماية.', 'A high climate hazard in the area. Review insurance and protection.'],
+  },
+  loans: {
+    record_conflict: ['صحّح تعارضًا بين القرض والضمان.', 'Correct a conflict between the loan and its collateral.'],
+    defaulted: ['القرض متعثر. راجع ضماناته.', 'The loan is in default. Review its collateral.'],
+    no_collateral: ['اربط ضمانًا: لا يوجد عقار مرتبط بالقرض.', 'Link collateral: no property secures this loan.'],
+    past_maturity: ['تجاوز تاريخ الاستحقاق ولا يزال قائمًا.', 'The loan is past its maturity date and still open.'],
+    matures_soon: ['يستحق خلال 90 يومًا. راجع الضمان قبل التجديد.', 'It matures within 90 days. Review the collateral before a renewal.'],
+    above_value: ['القروض على أحد العقارات أكبر من قيمته.', 'The loans on one of the properties are larger than its value.'],
+    property_not_screened: ['عقار مرتبط يحتاج إلى فحص مناخي.', 'A linked property needs climate screening.'],
+    property_location: ['موقع عقار مرتبط يحتاج إلى مراجعة.', 'The location of a linked property needs a check.'],
+    property_valuation: ['عقار مرتبط يحتاج إلى تقييم حديث.', 'A linked property needs a current valuation.'],
+    high_hazard: ['عقار مرتبط في منطقة خطرها المناخي مرتفع.', 'A linked property is in an area with a high climate hazard.'],
+  },
+};
+export const guidanceStep = (kind, step) => L(...GUIDANCE[kind][step]);
 
 export const mizanHazardLabel = (hazard) => lookup('', hazard, {
   storm_surge: ['فيضان البحر (العاصفة البحرية)', 'Storm surge'],

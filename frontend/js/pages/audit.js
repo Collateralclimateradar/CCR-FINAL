@@ -6,6 +6,7 @@ import en from '../i18n/en.js';
 import {
   button, card, code, emptyState, facts, loadInto, page, pageHeader, pager, region, table,
 } from '../ui/components.js';
+import { auditWeekCard } from '../ui/guidance.js';
 import { openDialog } from '../ui/dialog.js';
 import { L, actionLabel, dateTime, entityLabel } from '../ui/text.js';
 
@@ -76,6 +77,7 @@ export function auditPage(ctx) {
 
   return page(
     pageHeader(L('سجل التدقيق', 'Audit log'), L('كل تغيير على سجلات مؤسستك. لا يمكن تعديل هذا السجل أو حذفه.', 'Every change to your institution’s records. This log cannot be edited or deleted.')),
+    auditWeekCard(ctx),
     card(L('الأحداث', 'Events'), [
       h('div', { class: 'toolbar filters no-print' }, action, dateInput('from', L('من', 'From')), dateInput('to', L('إلى', 'To'))),
       results,
