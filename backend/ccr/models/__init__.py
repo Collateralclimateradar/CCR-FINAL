@@ -16,6 +16,7 @@ from ccr.models.climate_screening_run import (
 from ccr.models.loan import Loan
 from ccr.models.loan_collateral import LoanCollateral
 from ccr.models.login_throttle import LoginThrottle
+from ccr.models.mizan_test import MizanTest
 from ccr.models.organization import Organization
 from ccr.models.user import User, UserRole
 from ccr.models.valuation import Valuation
@@ -31,6 +32,7 @@ __all__ = [
     "Loan",
     "LoanCollateral",
     "LoginThrottle",
+    "MizanTest",
     "Organization",
     "User",
     "UserRole",
