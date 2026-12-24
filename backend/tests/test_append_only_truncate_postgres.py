@@ -21,6 +21,7 @@ APPEND_ONLY_MESSAGES = {
     "climate_location_hazard_results": (
         "Climate screening records are append-only"
     ),
+    "mizan_tests": "Mizan tests are append-only",
 }
 POSTGRES_RAISE_EXCEPTION = "P0001"
 
@@ -91,6 +92,23 @@ def _seed(engine):
             "'00000000-0000-0000-0000-000000000001', 'seed', 'organization', "
             "'00000000-0000-0000-0000-000000000001', now())"
         ))
+        c.execute(text(
+            "INSERT INTO users (id, organization_id, email, full_name, role, "
+            "is_active, created_at, updated_at) VALUES "
+            "('00000000-0000-0000-0000-000000000006', "
+            "'00000000-0000-0000-0000-000000000001', 'a@example.com', 'A', "
+            "'analyst', true, now(), now())"
+        ))
+        c.execute(text(
+            "INSERT INTO mizan_tests (id, organization_id, "
+            "created_by_user_id, name, hazard, is_synthetic, "
+            "uses_demo_rates, method_version, input_sha256, result_sha256, "
+            "summary, rates, items, created_at) VALUES "
+            "('00000000-0000-0000-0000-000000000007', "
+            "'00000000-0000-0000-0000-000000000001', "
+            "'00000000-0000-0000-0000-000000000006', 'T', 'storm_surge', "
+            "true, true, 'm', 'i', 'r', '{}', '[]', '[]', now())"
+        ))
 
 
 @pytest.mark.parametrize("table", list(APPEND_ONLY_MESSAGES))
@@ -113,3 +131,12 @@ def test_truncate_is_rejected(migrated_engine, table):
             text(f"SELECT count(*) FROM {table}")  # noqa: S608 - fixed names
         ).scalar_one()
     assert remaining == 1
+
+
+@pytest.mark.parametrize("statement", [
+    "UPDATE mizan_tests SET name = 'x'", "DELETE FROM mizan_tests",
+])
+def test_a_saved_mizan_test_cannot_be_changed(migrated_engine, statement):
+    with pytest.raises(DBAPIError, match="Mizan tests are append-only"):
+        with migrated_engine.begin() as connection:
+            connection.execute(text(statement))
