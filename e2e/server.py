@@ -141,6 +141,14 @@ class ControlledColumnModel:
                 ),
                 provider=self.provider_name, model="acceptance-model-1",
             )
+        if "steps" in data or "problems" in data or "people" in data:
+            arabic = "Arabic" in request.messages[0].content
+            text = "ابدأ بالخطوة الأولى." if arabic else "Begin at the top. <img src=x onerror=alert(1)>"
+            if "people" in data:
+                text = f"{text} {data['people'][0]['person']}"
+            return AIResponse(
+                content=text, provider=self.provider_name, model="acceptance-model-1",
+            )
         if "tasks" in data:
             arabic = "Arabic" in request.messages[0].content
             text = (

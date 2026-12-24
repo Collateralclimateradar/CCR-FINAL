@@ -124,6 +124,7 @@ export default {
   'audit.action.coverage_plan.memo_updated': 'تعديل مذكرة خطة التغطية',
   'audit.action.coverage_plan.ai_memo_written': 'مذكرة كتبها Climate Guard AI',
   'audit.action.coverage_plan.approved': 'اعتماد خطة تغطية',
+  'audit.action.guidance.ai_written': 'شرح من Climate Guard AI',
   'audit.action.daily_brief.ai_written': 'ملخص اليوم من Climate Guard AI',
   'audit.action.organization.climate_screening_policy_updated': 'تغيير سياسة الفحص',
   'audit.action.organization.created': 'إنشاء بنك',

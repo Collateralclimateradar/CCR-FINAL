@@ -108,6 +108,15 @@ export const planApi = {
     post(`${plans(orgId, testId, planId)}/approve`, { memo }),
 };
 
+const guidance = (orgId, path) => `${org(orgId)}/guidance/${path}`;
+
+export const guidanceApi = {
+  get: (orgId, kind, recordId) => request(guidance(orgId, `${kind}/${id(recordId, 'Record')}`)),
+  auditWeek: (orgId) => request(guidance(orgId, 'audit-week')),
+  explain: (orgId, path, language, json) =>
+    post(guidance(orgId, path), json, { query: { language }, timeoutMs: AI_TIMEOUT_MS }),
+};
+
 export const briefApi = {
   get: (orgId, language) =>
     request(`${org(orgId)}/daily-brief`, { query: { language }, timeoutMs: BATCH_TIMEOUT_MS }),

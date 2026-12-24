@@ -123,6 +123,7 @@ export default {
   'audit.action.coverage_plan.memo_updated': 'Coverage memo edited',
   'audit.action.coverage_plan.ai_memo_written': 'Coverage memo written by AI',
   'audit.action.coverage_plan.approved': 'Coverage plan approved',
+  'audit.action.guidance.ai_written': 'Explanation written by AI',
   'audit.action.daily_brief.ai_written': 'Daily summary written by AI',
   'audit.action.organization.climate_screening_policy_updated': 'Screening policy changed',
   'audit.action.organization.created': 'Bank created',

@@ -26,6 +26,7 @@ from ccr.api.v1.collateral_climate_exposure import (
 from ccr.api.v1.collaterals import router as collaterals_router
 from ccr.api.v1.coverage_plans import router as coverage_plans_router
 from ccr.api.v1.daily_brief import router as daily_brief_router
+from ccr.api.v1.guidance import router as guidance_router
 from ccr.api.v1.health import router as health_router
 from ccr.api.v1.loan_collateral_allocations import (
     router as loan_collateral_allocations_router,
@@ -54,6 +55,7 @@ api_router.include_router(loan_collateral_allocations_router)
 api_router.include_router(collateral_climate_exposure_router)
 api_router.include_router(coverage_plans_router)
 api_router.include_router(daily_brief_router)
+api_router.include_router(guidance_router)
 api_router.include_router(mizan_tests_router)
 api_router.include_router(users_router)
 

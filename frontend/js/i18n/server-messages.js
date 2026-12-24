@@ -51,6 +51,7 @@ export const serverMessagesAr = {
   'The goal is larger than the uncovered amount.': 'الهدف أكبر من المبلغ غير المغطى.',
   'The AI has written this memo five times already.': 'كتب الذكاء الاصطناعي هذه المذكرة 5 مرات، وهو الحد الأقصى. عدّلها يدويًا.',
   'The AI text did not match the plan, so it was not used.': 'نص الذكاء الاصطناعي لم يطابق أرقام الخطة، لذلك لم يُستخدم. بقيت المذكرة كما هي.',
+  'The AI text did not match the records, so it was not used.': 'نص الذكاء الاصطناعي لم يطابق السجلات، لذلك لم يُستخدم. حاول مرة أخرى.',
   'The AI service did not answer. Try again.': 'لم تستجب خدمة الذكاء الاصطناعي. حاول مرة أخرى.',
   'The content of this test does not match its fingerprint.': 'محتوى هذا الاختبار لا يطابق بصمته، لذلك لا يمكن إعداد خطة منه.',
   'Test not found.': 'لم يتم العثور على الاختبار.',

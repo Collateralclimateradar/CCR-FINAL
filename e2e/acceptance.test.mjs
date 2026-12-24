@@ -444,6 +444,34 @@ step('a written goal becomes a checked plan with a memo that can be approved onc
   await page.getByText('Reviewed.').waitFor();
 });
 
+step('every record says what it needs next, and the AI explains it on request', async () => {
+  const explained = page.locator('.brief__lead', { hasText: 'Begin at the top. <img src=x' });
+  await go('collaterals', 'Collateral');
+  await page.getByRole('link', { name: 'COL-001' }).first().click();
+  await page.getByRole('heading', { name: 'Next steps' }).waitFor();
+  await page.getByRole('button', { name: 'Explain with Climate Guard AI' }).click();
+  await explained.waitFor();
+  assert.equal(await explained.locator('img').count(), 0);
+
+  await go('audit', 'Audit log');
+  await page.getByRole('heading', { name: 'The last 7 days' }).waitFor();
+  await page.getByRole('button', { name: 'Summarize the week with Climate Guard AI' }).click();
+  await explained.waitFor();
+  assert.doesNotMatch(await explained.innerText(), /PERSON_/);
+
+  await go('loans', 'Loans');
+  await page.getByRole('link', { name: 'LN-001' }).first().click();
+  await page.getByRole('heading', { name: 'Next steps' }).waitFor();
+
+  await go('collaterals/import', 'Import collateral');
+  await page.setInputFiles('input[type=file]', {
+    name: 'problems.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('external_ref,property_type,region,latitude,longitude,is_synthetic\nBAD-1,villa,Dubai,999,55.2,true\nBAD-2,villa,Dubai,,,true\n'),
+  });
+  await page.getByRole('button', { name: 'How do I fix these problems?' }).click();
+  await explained.waitFor();
+});
+
 step('the daily brief says what to do, and a task can be put aside and brought back', async () => {
   await go('overview', 'Overview');
   const brief = page.locator('.brief');

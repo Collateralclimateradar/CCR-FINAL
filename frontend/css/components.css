@@ -634,6 +634,15 @@ a.btn {
   }
 }
 
+/* ---------- Next steps ---------- */
+
+.steps {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+}
+
 /* ---------- Coverage plan ---------- */
 
 .stat-strip.stat-strip--three {
