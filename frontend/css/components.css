@@ -544,6 +544,10 @@ a.btn {
   gap: var(--sp-3);
 }
 
+.fingerprint {
+  overflow-wrap: anywhere;
+}
+
 .disclosure summary {
   padding-block: var(--sp-2);
   cursor: pointer;

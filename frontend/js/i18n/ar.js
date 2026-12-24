@@ -99,6 +99,7 @@ export default {
   'nav.loans': 'القروض',
   'nav.screening': 'الفحص المناخي',
   'nav.exposure': 'التعرّض المناخي',
+  'nav.mizan': 'ميزان',
   'nav.audit': 'سجل التدقيق',
   'nav.users': 'المستخدمون',
   'nav.banks': 'البنوك',
@@ -117,6 +118,7 @@ export default {
   'audit.action.climate_screening_run.cancelled': 'إلغاء فحص المحفظة',
   'audit.action.climate_screening_run.retried': 'إعادة فحص المحفظة',
   'audit.action.exposure_report.exported': 'تصدير تقرير التعرّض',
+  'audit.action.mizan_test.created': 'اختبار ميزان محفوظ',
   'audit.action.organization.climate_screening_policy_updated': 'تغيير سياسة الفحص',
   'audit.action.organization.created': 'إنشاء بنك',
   'audit.action.organization.updated': 'تغيير حالة بنك',
@@ -129,6 +131,7 @@ export default {
   'audit.entity.loan_collateral': 'تخصيص',
   'audit.entity.climate_screening_run': 'فحص المحفظة',
   'audit.entity.exposure_report': 'تقرير التعرّض',
+  'audit.entity.mizan_test': 'اختبار ميزان',
   'audit.entity.organization': 'بنك',
   'audit.entity.user': 'مستخدم',
 

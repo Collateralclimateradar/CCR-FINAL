@@ -52,6 +52,38 @@ export const exposureApi = {
     }),
 };
 
+const mizan = (orgId, testId) => `${org(orgId)}/mizan-tests/${id(testId, 'Test ID')}`;
+
+function mizanForm({ portfolio, rates, hazard, isSynthetic, name }) {
+  const form = new FormData();
+  form.append('portfolio', portfolio);
+  if (rates) form.append('rates', rates);
+  form.append('hazard', hazard);
+  form.append('is_synthetic', String(isSynthetic));
+  if (name) form.append('name', name);
+  return form;
+}
+
+export const mizanApi = {
+  demoFile: (orgId, name) =>
+    request(`${org(orgId)}/mizan-tests/demo-files/${id(name, 'File name')}`, { as: 'file' }),
+  preview: (orgId, test) =>
+    request(`${org(orgId)}/mizan-tests/preview`, {
+      method: 'POST', form: mizanForm(test), timeoutMs: BATCH_TIMEOUT_MS,
+    }),
+  create: (orgId, test) =>
+    request(`${org(orgId)}/mizan-tests`, {
+      method: 'POST', form: mizanForm(test), timeoutMs: BATCH_TIMEOUT_MS,
+    }),
+  list: (orgId, { limit, offset }) =>
+    request(`${org(orgId)}/mizan-tests`, { query: { limit, offset }, as: 'page' }),
+  get: (orgId, testId) => request(mizan(orgId, testId)),
+  items: (orgId, testId, { view, limit, offset }) =>
+    request(`${mizan(orgId, testId)}/items`, { query: { view, limit, offset }, as: 'page' }),
+  download: (orgId, testId) =>
+    request(`${mizan(orgId, testId)}/export`, { as: 'file', timeoutMs: BATCH_TIMEOUT_MS }),
+};
+
 export const auditApi = {
   list: (orgId, { limit = 50, offset = 0, action, entityType, from, to } = {}) =>
     request(`${org(orgId)}/audit-logs`, {
