@@ -1,6 +1,7 @@
 """The coverage plan: fewest loans, exact amounts, no invented number."""
 
 import itertools
+from datetime import datetime, timezone
 import json
 import random
 import uuid
@@ -14,7 +15,7 @@ from ccr.ai.dependencies import get_optional_ai_provider
 from ccr.ai.services.coverage_plan import read_goal
 from ccr.ai.services.facts import UnsupportedTextError, require_known_numbers
 from ccr.main import app
-from ccr.models import CoveragePlan
+from ccr.models import AuditLog, CoveragePlan
 from ccr.services.coverage_plan import (
     CoveragePlanError,
     make_plan,
@@ -360,3 +361,20 @@ def test_the_brief_leads_to_the_newest_plan(api_env, demo):
     assert details()["plan_id"] == ""
     plan = demo.call("POST", "/coverage-plans", HALF).json()
     assert details()["plan_id"] == plan["id"]
+
+
+def test_the_daily_ai_budget_blocks_a_goal_read_without_calling_the_model(
+    api_env, demo, use_model, monkeypatch
+):
+    from ccr.services import ai_budget
+
+    monkeypatch.setattr(ai_budget, "AI_DAILY_BUDGET", 1)
+    api_env.add(AuditLog(
+        organization_id=demo.bank, actor_user_id=None,
+        action="guidance.ai_written", entity_type="organization",
+        entity_id=str(demo.bank), created_at=datetime.now(timezone.utc),
+    ))
+    model = use_model(lambda facts: '{"understood": true, "kind": "reduce_pct", "value": 50}')
+    response = demo.call("POST", "/coverage-goal", {"text": "half of it"})
+    assert response.status_code == 429
+    assert model.requests == []

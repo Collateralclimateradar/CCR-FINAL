@@ -21,6 +21,7 @@ from ccr.api.auth_deps import EDITOR_ROLES, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import DailyBrief, Organization, User
+from ccr.services.ai_budget import enforce_ai_budget
 from ccr.services.audit import record_audit_event
 from ccr.services.daily_brief import (
     BriefTaskNotFoundError,
@@ -119,6 +120,7 @@ async def write_daily_brief_narrative(
     if not current.can_write_narrative:
         return current
 
+    enforce_ai_budget(db, org.id)
     brief = get_brief(db, org)
     facts = brief_facts(brief)
 

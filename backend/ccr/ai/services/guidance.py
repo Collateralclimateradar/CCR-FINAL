@@ -1,9 +1,11 @@
 """Climate Guard AI explains steps that CCR has already found."""
 
 import json
+import re
 import string
 
 from ccr.ai.providers.base import AIMessage, AIProvider, AIRequest
+from ccr.models.user import PLATFORM_NAME
 from ccr.ai.services.facts import UnsupportedTextError, require_known_numbers
 
 MAX_TEXT = 1800
@@ -78,3 +80,22 @@ def hide_names(week: dict) -> tuple[dict, dict[str, str]]:
             "person": alias, "count": person["count"], "actions": person["actions"],
         })
     return {"count": week["count"], "days": 7, "people": lines}, people
+
+
+_ALIAS = re.compile(r"PERSON_[A-Z]")
+
+
+def put_names_back(text: str, people: dict[str, str], language: str) -> str:
+    """Replace every alias with its own name in one pass.
+
+    A single pass matters: a name may itself look like another alias, and a
+    second pass would turn it into the wrong person.
+    """
+
+    def name_of(match):
+        name = people.get(match.group(), match.group())
+        if name == PLATFORM_NAME and language == "ar":
+            return "مسؤول منصة CCR"
+        return name
+
+    return _ALIAS.sub(name_of, text)
