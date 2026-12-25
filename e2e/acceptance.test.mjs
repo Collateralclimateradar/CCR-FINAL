@@ -661,6 +661,28 @@ step('language and theme change without losing the page', async () => {
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
 });
 
+step('a map that is closed as soon as it opens leaves no error behind', async () => {
+  const errors = [];
+  const listen = (error) => errors.push(error.message);
+  page.on('pageerror', listen);
+  const left = await page.evaluate(async () => {
+    const { mountCollateralMap } = await import('/js/maps/satellite-map.js');
+    const frame = () => new Promise((resolve) => { requestAnimationFrame(resolve); });
+    const box = document.createElement('div');
+    box.style.height = '300px';
+    document.body.append(box);
+    const items = [1, 2, 3].map((n) => ({ external_reference: `MAP-${n}`, latitude: 25 + n / 10, longitude: 55 + n / 10, hazards: [] }));
+    mountCollateralMap(box, items, 'en')();
+    for (let i = 0; i < 5; i += 1) await frame();
+    const panes = box.querySelectorAll('.leaflet-pane').length;
+    box.remove();
+    return panes;
+  });
+  page.off('pageerror', listen);
+  assert.deepEqual(errors, []);
+  assert.equal(left, 0);
+});
+
 step('the map keeps every location in view when the screen turns', async () => {
   const view = await open();
   await signIn(view, accounts.admin);

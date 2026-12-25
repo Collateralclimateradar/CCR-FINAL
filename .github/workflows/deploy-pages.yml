@@ -8,6 +8,7 @@ on:
     paths:
       - "frontend/**"
       - ".github/workflows/deploy-pages.yml"
+      - ".github/scripts/wait-for-artifact.sh"
   workflow_dispatch:
 
 permissions:
@@ -28,6 +29,10 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    env:
+      # A second try must not meet the upload of the first.
+      ARTIFACT: github-pages-${{ github.run_attempt }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -38,8 +43,16 @@ jobs:
       - name: Upload frontend artifact
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.ARTIFACT }}
           path: frontend
+
+      - name: Wait until GitHub lists the artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/wait-for-artifact.sh "$ARTIFACT"
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.ARTIFACT }}
