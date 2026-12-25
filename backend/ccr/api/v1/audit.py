@@ -188,7 +188,7 @@ def list_audit_logs(
 
     stmt = (
         stmt.outerjoin(User, User.id == AuditLog.actor_user_id)
-        .add_columns(User.full_name)
+        .add_columns(User.shown_name)
         .order_by(
             AuditLog.created_at.desc(),
             AuditLog.id.desc(),

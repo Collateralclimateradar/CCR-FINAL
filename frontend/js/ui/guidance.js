@@ -6,7 +6,7 @@ import { h } from '../core/dom.js';
 import { getLanguage } from '../i18n/index.js';
 import { renderAnalysis } from './analysis.js';
 import { busyButton, card, loadInto, region } from './components.js';
-import { L, actionLabel, guidanceStep, num } from './text.js';
+import { L, actionLabel, guidanceStep, num, personName } from './text.js';
 
 /** A button that is replaced by the explanation. */
 export function explainButton(label, ask) {
@@ -53,7 +53,7 @@ export function auditWeekCard(ctx) {
   loadInto(target, () => guidanceApi.auditWeek(ctx.orgId), ({ count, people, can_explain: canExplain }) =>
     card(L('آخر 7 أيام', 'The last 7 days'), h('div', { class: 'stack' },
       count ? h('ul', { class: 'steps' }, ...people.slice(0, 5).map((person) => h('li', {},
-        h('strong', {}, h('bdi', {}, person.name || L('حساب محذوف أو النظام', 'Removed account or system'))),
+        h('strong', {}, h('bdi', {}, personName(person.name) || L('حساب محذوف أو النظام', 'Removed account or system'))),
         `: ${Object.entries(person.actions).slice(0, 4).map(([action, times]) => `\u2068${actionLabel(action)}\u2069 (${num(times)})`).join(L('، ', ', '))}`))) : h('p', {}, L('لا توجد تغييرات.', 'No changes.')),
       canExplain && ctx.can.edit
         ? explainButton(L('لخّص الأسبوع بالذكاء الاصطناعي', 'Summarize the week with Climate Guard AI'), (language) => guidanceApi.explain(ctx.orgId, 'audit-week', language))

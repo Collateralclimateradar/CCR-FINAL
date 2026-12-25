@@ -576,6 +576,10 @@ step('a licensed key adds satellite imagery, and streets stay available', async 
 
 step('the audit log shows who changed what', async () => {
   await go('audit', 'Audit log');
+  // The bank sees that CCR created it, but not who works at CCR.
+  await page.getByLabel('Action').selectOption('organization.created');
+  await page.getByRole('cell', { name: 'CCR platform administrator' }).waitFor();
+  assert.equal(await page.getByText('Platform Operator').count(), 0);
   await page.getByLabel('Action').selectOption('collateral.updated');
   await page.getByRole('button', { name: 'View details' }).first().click();
   await dialog().getByText('Deira').waitFor();
@@ -655,6 +659,28 @@ step('language and theme change without losing the page', async () => {
   await page.reload();
   await page.getByRole('heading', { level: 1, name: 'التعرّض المناخي' }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+});
+
+step('a map that is closed as soon as it opens leaves no error behind', async () => {
+  const errors = [];
+  const listen = (error) => errors.push(error.message);
+  page.on('pageerror', listen);
+  const left = await page.evaluate(async () => {
+    const { mountCollateralMap } = await import('/js/maps/satellite-map.js');
+    const frame = () => new Promise((resolve) => { requestAnimationFrame(resolve); });
+    const box = document.createElement('div');
+    box.style.height = '300px';
+    document.body.append(box);
+    const items = [1, 2, 3].map((n) => ({ external_reference: `MAP-${n}`, latitude: 25 + n / 10, longitude: 55 + n / 10, hazards: [] }));
+    mountCollateralMap(box, items, 'en')();
+    for (let i = 0; i < 5; i += 1) await frame();
+    const panes = box.querySelectorAll('.leaflet-pane').length;
+    box.remove();
+    return panes;
+  });
+  page.off('pageerror', listen);
+  assert.deepEqual(errors, []);
+  assert.equal(left, 0);
 });
 
 step('the map keeps every location in view when the screen turns', async () => {

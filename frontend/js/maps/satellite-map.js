@@ -219,6 +219,8 @@ export function mountCollateralMap(container, items = [], language = 'en') {
 
   return () => {
     observer.disconnect();
-    map.remove();
+    // Leaflet can still have a drawing planned for the next frame. It fails
+    // when the map is already gone, so let it run first.
+    requestAnimationFrame(() => map.remove());
   };
 }
