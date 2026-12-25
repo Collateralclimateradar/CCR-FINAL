@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from ccr.api.v1 import api_router, dev_router
@@ -12,6 +13,7 @@ from ccr.core.config import Settings, get_settings
 from ccr.core.logging import configure_logging
 from ccr.core.security import MIN_SECRET_LENGTH
 from ccr.db.session import dispose_engine
+from ccr.services.ai_budget import AIBudgetExceeded
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +90,18 @@ def create_app() -> FastAPI:
         openapi_url=None if is_production else "/openapi.json",
         lifespan=lifespan,
     )
+
+    @app.exception_handler(AIBudgetExceeded)
+    async def _ai_budget_exceeded(request: Request, exc: AIBudgetExceeded):
+        return JSONResponse(
+            status_code=429,
+            content={
+                "detail": (
+                    "The AI has reached today's limit for this bank. "
+                    "It will be available again tomorrow."
+                )
+            },
+        )
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
