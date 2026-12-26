@@ -25,6 +25,7 @@ from ccr.api.deps import get_authorized_organization_or_404
 from ccr.api.v1.collaterals import _read_import_upload
 from ccr.db.session import get_db
 from ccr.models import MizanTest, Organization, User
+from ccr.schemas.text import CLEANED
 from ccr.services.mizan_demo import demo_file
 from ccr.services.mizan_files import MizanFileError
 from ccr.services.mizan_tests import (
@@ -43,7 +44,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 Hazard = Literal["storm_surge", "rainfall_flood"]
 TestName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120), CLEANED
 ]
 
 

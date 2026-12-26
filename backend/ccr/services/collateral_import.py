@@ -17,6 +17,7 @@ from ccr.schemas.collateral_import import (
     CollateralImportRowPreview,
     ImportIssue,
 )
+from ccr.schemas.text import without_hidden_characters
 from ccr.services.coordinate_plausibility import find_coordinate_warning
 from ccr.services.spreadsheet_reader import (
     SpreadsheetError,
@@ -136,7 +137,7 @@ def validate_collateral_csv(
         raise CSVImportError("The CSV file exceeds the 10 MB limit.")
 
     try:
-        decoded = content.decode("utf-8-sig")
+        decoded = without_hidden_characters(content.decode("utf-8-sig"))
     except UnicodeDecodeError as exc:
         raise CSVImportError(
             "The CSV file must use UTF-8 encoding."

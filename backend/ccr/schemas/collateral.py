@@ -14,28 +14,34 @@ from pydantic import (
     model_validator,
 )
 
+from ccr.schemas.text import CLEANED
+
 
 Ref = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    CLEANED,
 ]
 
 PropertyType = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
+    CLEANED,
 ]
 
 Place = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    CLEANED,
 ]
 
 OwnerReference = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    CLEANED,
 ]
 
-Description = Annotated[str, StringConstraints(max_length=5000)]
+Description = Annotated[str, StringConstraints(max_length=5000), CLEANED]
 
 
 class CollateralCreate(BaseModel):

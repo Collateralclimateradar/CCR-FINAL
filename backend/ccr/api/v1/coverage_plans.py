@@ -27,7 +27,8 @@ from ccr.api.deps import get_authorized_organization_or_404
 from ccr.api.v1.mizan_tests import _get as get_test
 from ccr.db.session import get_db
 from ccr.models import CoveragePlan, MizanTest, Organization, User
-from ccr.services.ai_budget import enforce_ai_budget
+from ccr.schemas.text import CLEANED
+from ccr.services.ai_budget import reserve_ai_call
 from ccr.services.audit import record_audit_event
 from ccr.services.coverage_plan import (
     CoveragePlanError,
@@ -44,9 +45,11 @@ router = APIRouter(
 )
 
 Language = Literal["ar", "en"]
-Name = Annotated[str, StringConstraints(max_length=120)]
+Name = Annotated[str, StringConstraints(max_length=120), CLEANED]
 Memo = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_MEMO)
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_MEMO),
+    CLEANED,
 ]
 MAX_AI_CALLS = 5
 
@@ -70,7 +73,9 @@ class Goal(BaseModel):
 
 class GoalText(BaseModel):
     text: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)
+        str,
+        StringConstraints(strip_whitespace=True, min_length=3, max_length=500),
+        CLEANED,
     ]
 
 
@@ -93,7 +98,7 @@ class LoanReview(BaseModel):
         "accept_risk", "repay_or_collateral",
     ] | None = None
     note: Annotated[
-        str, StringConstraints(strip_whitespace=True, max_length=500)
+        str, StringConstraints(strip_whitespace=True, max_length=500), CLEANED
     ] | None = None
 
     @model_validator(mode="after")
@@ -217,14 +222,7 @@ async def read_coverage_goal(
     require_demo_data(user, test.is_synthetic)
     if provider is None:
         raise HTTPException(status_code=503, detail="AI analysis is not configured.")
-    enforce_ai_budget(db, org.id)
-    # Recorded so the call counts against the bank's daily AI budget.
-    record_audit_event(
-        db, organization_id=org.id, actor_user_id=user.id,
-        action="coverage_plan.goal_read", entity_type="mizan_test",
-        entity_id=test.id,
-    )
-    db.commit()
+    reserve_ai_call(db, org.id, user.id, "coverage_goal")
     groups = test.summary["groups"]
     try:
         goal = await understand_goal(
@@ -336,7 +334,6 @@ async def write_coverage_memo(
     require_demo_data(user, test.is_synthetic)
     if provider is None:
         raise HTTPException(status_code=503, detail="AI analysis is not configured.")
-    enforce_ai_budget(db, org.id)
     plan = _plan(db, test, plan_id, to_change=True)
     if plan.ai_calls >= MAX_AI_CALLS:
         raise HTTPException(
@@ -348,7 +345,7 @@ async def write_coverage_memo(
     )
     # Counted before the call, so that nobody can repeat it freely.
     plan.ai_calls += 1
-    db.commit()
+    reserve_ai_call(db, org.id, user.id, "coverage_memo")
 
     try:
         memo, model = await write_memo(provider, facts, language)

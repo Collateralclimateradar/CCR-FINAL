@@ -1,12 +1,17 @@
 
 """Application entry point."""
 import logging
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+
+from sqlalchemy.exc import DataError
 
 from ccr.api.v1 import api_router, dev_router
 from ccr.core.config import Settings, get_settings
@@ -16,6 +21,10 @@ from ccr.db.session import dispose_engine
 from ccr.services.ai_budget import AIBudgetExceeded
 
 logger = logging.getLogger(__name__)
+
+# How long one thread may keep Python to itself. With the default of 0.005,
+# reading a large Excel file held up all other requests for up to a second.
+THREAD_SWITCH_SECONDS = 0.0005
 
 
 def dev_routes_enabled(settings: Settings) -> bool:
@@ -62,6 +71,7 @@ def find_configuration_problems(settings: Settings) -> list[str]:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    sys.setswitchinterval(THREAD_SWITCH_SECONDS)
     logger.info(
         "Starting %s v%s (%s)",
         settings.app_name,
@@ -103,9 +113,44 @@ def create_app() -> FastAPI:
             },
         )
 
+    @app.exception_handler(DataError)
+    async def _unusable_value(request: Request, exc: DataError):
+        # For example a hidden character in a search, or a number too large.
+        # The database message may repeat the value, so it is not logged.
+        logger.warning(
+            "Refused by the database: %s %s (%s)",
+            request.method, request.url.path, type(exc.orig).__name__,
+        )
+        return JSONResponse(
+            status_code=422,
+            content={"detail": "A value in this request cannot be used."},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _invalid_request(request: Request, exc: RequestValidationError):
+        # The value itself is left out: it may be a file that JSON cannot hold.
+        errors = [
+            {key: value for key, value in error.items() if key != "input"}
+            for error in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422, content={"detail": jsonable_encoder(errors)}
+        )
+
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception:
+            # Answered here, inside CORS. Without its headers, a browser would
+            # report a lost connection instead of a server error.
+            logger.exception(
+                "Unexpected error: %s %s", request.method, request.url.path
+            )
+            response = JSONResponse(
+                status_code=500,
+                content={"detail": "Something went wrong. Try again."},
+            )
         headers = response.headers
         headers.setdefault("X-Content-Type-Options", "nosniff")
         headers.setdefault("X-Frame-Options", "DENY")

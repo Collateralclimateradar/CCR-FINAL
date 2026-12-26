@@ -18,6 +18,13 @@ import { getState, setState } from '../core/store.js';
 
 const MAX_TIMEOUT = 2147483647;
 
+// A server that slept needs up to a minute to answer again.
+const RETRY_DELAY_MS = 4000;
+
+// The server did not judge the session, so the session may still be good.
+// While the server starts, browsers can report a lost connection.
+const TEMPORARY = new Set(['network', 'timeout', 'unavailable', 'server', 'rateLimited']);
+
 let expiryTimer = null;
 let authOperationId = 0;
 
@@ -259,7 +266,27 @@ export async function adoptToken(result, operationId = ++authOperationId) {
 
 // ---------- Restore existing session ----------
 
-export async function restoreSession() {
+async function loadUser(isCurrent, onWaiting) {
+  for (;;) {
+    try {
+      return await authApi.me();
+    } catch (error) {
+      if (!isCurrent() || !TEMPORARY.has(error?.kind)) throw error;
+    }
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, RETRY_DELAY_MS);
+      onWaiting(resolve);
+    });
+
+    // The user signed out, or the session ran out, during the pause.
+    if (!isCurrent()) return null;
+  }
+}
+
+// onWaiting(retry) is called each time the server gives no answer. The session
+// is kept and tried again after a pause, or at once when retry() is called.
+export async function restoreSession({ onWaiting = () => {} } = {}) {
   const operationId = ++authOperationId;
   const session = readStored();
 
@@ -276,7 +303,7 @@ export async function restoreSession() {
   scheduleExpiry();
 
   try {
-    const user = await authApi.me();
+    const user = await loadUser(() => operationId === authOperationId, onWaiting);
 
     if (operationId !== authOperationId) {
       return false;
@@ -303,16 +330,10 @@ export async function restoreSession() {
       return false;
     }
 
-    const notice =
-      error?.kind === 'network' ||
-      error?.kind === 'timeout'
-        ? 'network'
-        : 'expired';
-
     dropSession();
 
     setState({
-      authNotice: notice,
+      authNotice: 'expired',
     });
 
     return false;

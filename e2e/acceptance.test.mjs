@@ -649,6 +649,39 @@ step('deactivating a user ends the open session', async () => {
   await dialogClosed();
 });
 
+step('a server that is still starting does not end the session', async () => {
+  const user = await open();
+  await signIn(user, accounts.admin);
+  await user.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+
+  // The server answers 502 twice, then works again. The page waits for it.
+  let refused = 0;
+  await user.route('**/auth/me', (route) => (refused < 2
+    ? (refused += 1, route.fulfill({ status: 502, headers: { 'access-control-allow-origin': '*' }, body: 'starting' }))
+    : route.continue()));
+  await user.reload();
+  await user.getByText('not answering yet').waitFor();
+  await user.getByRole('heading', { level: 1, name: 'Overview' }).waitFor({ timeout: 15000 });
+  assert.equal(refused, 2);
+
+  // A lost connection looks the same, and does not end the session either.
+  await user.unroute('**/auth/me');
+  await user.route('**/auth/me', (route) => route.abort());
+  await user.reload();
+  await user.getByText('not answering yet').waitFor();
+  await user.unroute('**/auth/me');
+  await user.getByRole('button', { name: 'Try now' }).click();
+  await user.getByRole('heading', { level: 1, name: 'Overview' }).waitFor({ timeout: 3000 });
+
+  // Somebody who does not want to wait can sign out.
+  await user.route('**/auth/me', (route) => route.abort());
+  await user.reload();
+  await user.getByRole('button', { name: 'Sign out' }).click();
+  await user.waitForSelector('input[name=email]');
+  assert.equal(await user.evaluate(() => sessionStorage.length), 0);
+  await user.context().close();
+});
+
 step('language and theme change without losing the page', async () => {
   await go('exposure', 'Climate exposure');
   await page.locator('.topbar .prefs button').first().click();

@@ -14,6 +14,8 @@ from pydantic import (
     field_validator,
 )
 
+from ccr.schemas.text import CLEANED
+
 
 Source = Annotated[
     str,
@@ -22,6 +24,7 @@ Source = Annotated[
         min_length=1,
         max_length=100,
     ),
+    CLEANED,
 ]
 
 ValuationAmount = Annotated[

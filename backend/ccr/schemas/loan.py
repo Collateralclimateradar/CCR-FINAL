@@ -14,12 +14,15 @@ from pydantic import (
     model_validator,
 )
 
+from ccr.schemas.text import CLEANED
+
 
 LoanStatus = Literal["active", "closed", "defaulted", "paid_off"]
 
 Ref = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    CLEANED,
 ]
 
 PositiveAmount = Annotated[

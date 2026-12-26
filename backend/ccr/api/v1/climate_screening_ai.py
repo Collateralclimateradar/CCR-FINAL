@@ -20,6 +20,7 @@ from ccr.api.auth_deps import EDITOR_ROLES, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import Organization, User
+from ccr.services.ai_budget import AIBudgetExceeded, CountedAIProvider
 from ccr.services.audit import record_audit_event
 
 
@@ -69,7 +70,9 @@ async def analyze_climate_screening_with_ai(
     try:
         result = await analyze_saved_climate_screening(
             db,
-            provider,
+            CountedAIProvider(
+                provider, db, org.id, user.id, "climate_screening"
+            ),
             organization_id=org.id,
             collateral_id=collateral_id,
             screening_id=screening_id,
@@ -85,6 +88,8 @@ async def analyze_climate_screening_with_ai(
             status_code=422,
             detail="The climate screening has no saved findings.",
         ) from exc
+    except AIBudgetExceeded:
+        raise
     except Exception as exc:
         logger.exception("Climate screening AI analysis failed.")
         raise HTTPException(

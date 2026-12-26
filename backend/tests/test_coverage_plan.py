@@ -275,7 +275,8 @@ def test_each_loan_is_reviewed_until_the_plan_is_approved(api_env, demo, use_mod
     log = api_env.client.get(
         org_url(demo.bank, "/audit-logs"), headers=api_env.headers(demo.bank)
     ).json()
-    assert log[2]["action"] == "coverage_plan.loan_reviewed"
+    # After it: the AI was asked, the memo was written, the plan was approved.
+    assert log[3]["action"] == "coverage_plan.loan_reviewed"
     assert "Secret" not in str(log)
 
 
@@ -371,7 +372,7 @@ def test_the_daily_ai_budget_blocks_a_goal_read_without_calling_the_model(
     monkeypatch.setattr(ai_budget, "AI_DAILY_BUDGET", 1)
     api_env.add(AuditLog(
         organization_id=demo.bank, actor_user_id=None,
-        action="guidance.ai_written", entity_type="organization",
+        action=ai_budget.AI_CALL_ACTION, entity_type="organization",
         entity_id=str(demo.bank), created_at=datetime.now(timezone.utc),
     ))
     model = use_model(lambda facts: '{"understood": true, "kind": "reduce_pct", "value": 50}')
