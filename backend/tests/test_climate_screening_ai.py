@@ -384,3 +384,21 @@ def test_analysis_returns_502_when_provider_fails(ai_client):
         ).all()
 
         assert events == []
+
+
+def test_an_analysis_counts_in_the_daily_ai_budget(ai_client, monkeypatch):
+    from ccr.services import ai_budget
+
+    monkeypatch.setattr(ai_budget, "AI_DAILY_BUDGET", 2)
+    organization_id, headers, *ids = setup_saved_screening(ai_client)
+    url = analysis_url(organization_id, *ids)
+    provider = ai_client.test_provider
+
+    codes = [ai_client.post(url, headers=headers).status_code]
+    provider.should_fail = True
+    codes.append(ai_client.post(url, headers=headers).status_code)
+    provider.should_fail = False
+    codes.append(ai_client.post(url, headers=headers).status_code)
+
+    assert codes == [200, 502, 429]
+    assert len(provider.requests) == 2

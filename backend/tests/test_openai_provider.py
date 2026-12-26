@@ -87,6 +87,19 @@ class TestOpenAIProvider:
 
         client.responses.create.assert_awaited_once()
 
+    def test_reasoning_is_off_because_temperature_needs_it(self):
+        client = make_client(make_response())
+        provider = OpenAIProvider(settings=make_settings(), client=client)
+
+        asyncio.run(provider.generate(AIRequest(
+            messages=(AIMessage(role="user", content="Explain."),),
+            temperature=0.0,
+        )))
+
+        sent = client.responses.create.call_args.kwargs
+        assert sent["temperature"] == 0.0
+        assert sent["reasoning"] == {"effort": "none"}
+
     def test_generate_uses_request_model_when_provided(self):
         client = make_client(make_response())
 

@@ -16,6 +16,7 @@ from ccr.schemas.collateral_import import (
     ImportMapping,
     MappedField,
 )
+from ccr.schemas.text import without_hidden_characters
 from ccr.services.collateral_import import (
     MAX_CSV_BYTES,
     MAX_CSV_ROWS,
@@ -213,7 +214,7 @@ def read_table(
         raise CSVImportError("The file does not have this sheet.")
 
     try:
-        text = content.decode("utf-8-sig")
+        text = without_hidden_characters(content.decode("utf-8-sig"))
     except UnicodeDecodeError as exc:
         raise CSVImportError(
             "The CSV file must use UTF-8 encoding. "

@@ -13,7 +13,7 @@ from ccr.ai.dependencies import get_optional_ai_provider
 from ccr.ai.providers.base import AIProvider
 from ccr.ai.services.facts import UnsupportedTextError
 from ccr.ai.services.guidance import explain, hide_names, put_names_back
-from ccr.services.ai_budget import enforce_ai_budget
+from ccr.services.ai_budget import reserve_ai_call
 from ccr.api.auth_deps import EDITOR_ROLES, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.api.v1.audit import READ_ROLES as AUDIT_ROLES
@@ -82,7 +82,7 @@ async def _explain(
 ) -> str:
     if provider is None:
         raise HTTPException(status_code=503, detail="AI analysis is not configured.")
-    enforce_ai_budget(db, org.id)
+    reserve_ai_call(db, org.id, user.id, "guidance")
     try:
         text, model = await explain(provider, topic, facts, language, names)
     except UnsupportedTextError as exc:

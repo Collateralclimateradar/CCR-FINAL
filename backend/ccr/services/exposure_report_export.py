@@ -8,6 +8,7 @@ from decimal import Decimal
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 
+from ccr.schemas.text import without_hidden_characters
 from ccr.services.climate_concentration import hazard_levels_of
 from ccr.services.collateral_climate_exposure import (
     CollateralClimateExposureReport,
@@ -104,6 +105,7 @@ def export_report_xlsx(report: CollateralClimateExposureReport) -> bytes:
     def cell(value: object) -> WriteOnlyCell:
         if isinstance(value, datetime):
             value = value.isoformat()
+        value = without_hidden_characters(value)
         result = WriteOnlyCell(sheet, value=value)
         if isinstance(value, str):
             # Keep text as text, even when it looks like a formula.

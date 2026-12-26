@@ -6,7 +6,6 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ccr.api.auth_deps import EDITOR_ROLES, require_demo_data, require_roles

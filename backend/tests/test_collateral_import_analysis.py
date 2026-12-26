@@ -1,5 +1,6 @@
 """Imports of bank files whose columns do not follow the CCR template."""
 
+import asyncio
 import io
 import json
 from decimal import Decimal
@@ -13,6 +14,7 @@ from ccr.ai.dependencies import get_optional_ai_provider
 from ccr.ai.providers.base import AIResponse
 from ccr.main import app
 from ccr.models import AuditLog, Collateral
+from ccr.services import ai_budget, collateral_column_mapping, collateral_import
 
 ARABIC = (
     "رقم العقار,نوع العقار,الإمارة,المدينة,خط العرض,خط الطول,اسم المالك\n"
@@ -499,3 +501,59 @@ def test_a_collateral_type_column_of_property_types_is_the_property_type(bank):
 
 def test_files_with_one_table_report_no_sheets(bank):
     assert bank.analyze(ARABIC)["sheets"] == []
+
+
+UNKNOWN = "رقم العقار,نوع العقار,Town or area\nP-1,فيلا,دبي\n"
+
+
+def ai_uses(bank):
+    with Session(bank.env.engine) as db:
+        return ai_budget.ai_calls_today(db, bank.id)
+
+
+def test_matching_columns_counts_in_the_daily_ai_budget(bank, monkeypatch):
+    monkeypatch.setattr(ai_budget, "AI_DAILY_BUDGET", 2)
+    bank.use(Model({"columns": []}, RuntimeError("no answer")))
+    bank.analyze(UNKNOWN)
+    assert ai_uses(bank) == 1
+    # A call that failed was still a call.
+    assert bank.analyze(UNKNOWN)["ai"] == "unavailable"
+    assert ai_uses(bank) == 2
+    # The file can still be imported by hand once the budget is used.
+    unused = bank.use(Model())
+    assert bank.analyze(UNKNOWN)["ai"] == "unavailable"
+    assert unused.sent == []
+
+
+def test_a_file_that_needs_no_ai_is_not_counted(bank):
+    bank.use(Model())
+    bank.analyze("رقم العقار,نوع العقار\nP-1,فيلا\n", {
+        "header_row": 1, "is_synthetic": False, "property_types": {},
+        "columns": [{"index": 0, "field": "external_ref"},
+                    {"index": 1, "field": "property_type"}],
+    })
+    assert ai_uses(bank) == 0
+
+
+@pytest.mark.parametrize("path", ["import/preview", "import", "import/analyze"])
+def test_a_large_file_does_not_hold_up_other_users(bank, monkeypatch, path):
+    """The rows must be checked outside the thread that answers everybody."""
+
+    on_event_loop = []
+    real = collateral_import.validate_collateral_csv
+
+    def spy(*args, **kwargs):
+        try:
+            asyncio.get_running_loop()
+            on_event_loop.append(True)
+        except RuntimeError:
+            on_event_loop.append(False)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(collateral_import, "validate_collateral_csv", spy)
+    monkeypatch.setattr(collateral_column_mapping, "validate_collateral_csv", spy)
+    response = bank.post(
+        path, "external_ref,property_type,is_synthetic\nP-1,villa,false\n"
+    )
+    assert response.status_code == 200
+    assert on_event_loop == [False]

@@ -47,6 +47,9 @@ class OpenAIProvider:
                 }
                 for message in request.messages
             ],
+            # The model accepts a temperature only when it does not reason.
+            # Reasoning would also use up the short output limits of CCR.
+            reasoning={"effort": "none"},
             temperature=request.temperature,
             max_output_tokens=request.max_output_tokens,
         )

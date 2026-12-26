@@ -4,6 +4,8 @@ import asyncio
 import logging
 from dataclasses import dataclass
 
+from fastapi.concurrency import run_in_threadpool
+
 from ccr.ai.providers.base import AIProvider, AIResponse
 from ccr.ai.services.import_columns import (
     FIELD_MEANINGS,
@@ -100,7 +102,10 @@ async def analyze_import(
     missing = missing_fields(mapping)
     validation = None
     if not set(missing) - {"is_synthetic"}:
-        validation = validate_mapped_table(table, mapping, provisional=True)
+        # Checking thousands of rows takes seconds.
+        validation = await run_in_threadpool(
+            validate_mapped_table, table, mapping, provisional=True
+        )
         if not by_person and _mostly_exchanged(validation):
             review |= {
                 index for index, field in fields.items()

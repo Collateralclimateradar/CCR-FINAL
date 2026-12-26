@@ -16,7 +16,10 @@ def ensure_not_stale(record, expected_updated_at: datetime | None) -> None:
     """
     if expected_updated_at is None:
         return
-    if as_utc(record.updated_at) != as_utc(expected_updated_at):
+    if expected_updated_at.tzinfo is None:
+        expected_updated_at = as_utc(expected_updated_at)
+    # Compared as it is: a time near year 1 cannot be converted to UTC.
+    if as_utc(record.updated_at) != expected_updated_at:
         raise StaleRecordError(
             "This record was changed by someone else. Reload it and try again."
         )

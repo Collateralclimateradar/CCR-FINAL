@@ -44,6 +44,7 @@ from ccr.schemas.collateral_import import (
     ImportMapping,
 )
 from ccr.schemas.valuation import ValuationCreate, ValuationRead
+from ccr.services.ai_budget import CountedAIProvider
 from ccr.services.audit import record_audit_event
 from ccr.services.concurrency import StaleRecordError, ensure_not_stale
 from ccr.services.collateral_column_mapping import (
@@ -52,6 +53,7 @@ from ccr.services.collateral_column_mapping import (
 )
 from ccr.services.collateral_import import (
     CSVImportError,
+    CSVValidationResult,
     flag_existing_references,
     validate_collateral_upload,
 )
@@ -110,6 +112,16 @@ async def _read_import_upload(file: UploadFile) -> tuple[str, bytes]:
     return filename.strip(), content
 
 
+def _flag_existing(
+    db: Session, organization_id: uuid.UUID, result: CSVValidationResult
+) -> CollateralImportPreview:
+    references = [record["external_ref"] for record in result.valid_records]
+    return flag_existing_references(
+        result.preview,
+        find_existing_references(db, organization_id, references),
+    )
+
+
 @router.post(
     "/import/preview",
     response_model=CollateralImportPreview,
@@ -127,15 +139,10 @@ async def preview_collateral_import(
 
     try:
         filename, content = await _read_import_upload(file)
-        result = validate_collateral_upload(filename, content)
-        return flag_existing_references(
-            result.preview,
-            find_existing_references(
-                db,
-                org.id,
-                [record["external_ref"] for record in result.valid_records],
-            ),
+        result = await run_in_threadpool(
+            validate_collateral_upload, filename, content
         )
+        return await run_in_threadpool(_flag_existing, db, org.id, result)
 
     except CSVImportError as exc:
         raise HTTPException(
@@ -182,6 +189,10 @@ async def analyze_collateral_import(
         if mapping is not None:
             sheet = mapping.sheet
         table = await run_in_threadpool(read_table, filename, content, sheet)
+        if provider is not None:
+            provider = CountedAIProvider(
+                provider, db, org.id, user.id, "import_columns"
+            )
         analysis = await analyze_import(table, provider, mapping)
     except CSVImportError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -190,13 +201,8 @@ async def analyze_collateral_import(
 
     preview = None
     if analysis.validation is not None:
-        preview = flag_existing_references(
-            analysis.validation.preview,
-            find_existing_references(
-                db,
-                org.id,
-                [r["external_ref"] for r in analysis.validation.valid_records],
-            ),
+        preview = await run_in_threadpool(
+            _flag_existing, db, org.id, analysis.validation
         )
 
     if analysis.ai_calls:
@@ -254,7 +260,9 @@ async def execute_collateral_csv_import(
         filename, content = await _read_import_upload(file)
         column_names = None
         if mapping is None:
-            validation_result = validate_collateral_upload(filename, content)
+            validation_result = await run_in_threadpool(
+                validate_collateral_upload, filename, content
+            )
         else:
             table = await run_in_threadpool(
                 read_table, filename, content, mapping.sheet
@@ -272,7 +280,8 @@ async def execute_collateral_csv_import(
             user,
             *(r["is_synthetic"] for r in validation_result.valid_records),
         )
-        report = execute_collateral_import(
+        report = await run_in_threadpool(
+            execute_collateral_import,
             db=db,
             organization_id=org.id,
             validation_result=validation_result,

@@ -36,6 +36,8 @@ def get_engine() -> Engine:
             url,
             pool_pre_ping=True,
             connect_args=connect_args,
+            # Errors go to the server log, which must not hold bank records.
+            hide_parameters=True,
         )
 
     return _engine

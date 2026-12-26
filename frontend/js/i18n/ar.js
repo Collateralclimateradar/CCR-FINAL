@@ -35,9 +35,12 @@ export default {
   'login.submitting': 'جارٍ تسجيل الدخول…',
   'login.invalidCredentials': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
   'login.expired': 'انتهت جلستك. يرجى تسجيل الدخول مجددًا.',
-  'login.network': 'تعذّر الوصول إلى المنصة. يرجى تسجيل الدخول مجددًا عند عودة الاتصال.',
   'login.authorizedOnly': 'مخصّصة للمستخدمين المصرّح لهم في المؤسسة فقط.',
   'login.brandNote': 'ذكاء المخاطر المناخية للضمانات العقارية في دولة الإمارات العربية المتحدة.',
+
+  'waiting.title': 'المنصة لا تستجيب بعد',
+  'waiting.text': 'قد تكون قيد التشغيل، ويستغرق ذلك حتى دقيقة. ما زلت مسجّل الدخول، وتعيد CCR المحاولة تلقائيًا.',
+  'waiting.retry': 'حاول الآن',
 
   'error.network': 'تعذّر الوصول إلى الخادم. تحقق من الاتصال وأعد المحاولة.',
   'error.timeout': 'استغرق الطلب وقتًا أطول من المعتاد. أعد المحاولة.',
@@ -125,6 +128,7 @@ export default {
   'audit.action.coverage_plan.ai_memo_written': 'مذكرة كتبها Climate Guard AI',
   'audit.action.coverage_plan.loan_reviewed': 'مراجعة قرض في خطة التغطية',
   'audit.action.coverage_plan.approved': 'اعتماد خطة تغطية',
+  'audit.action.ai.requested': 'طلب مُرسل إلى Climate Guard AI',
   'audit.action.guidance.ai_written': 'شرح من Climate Guard AI',
   'audit.action.daily_brief.ai_written': 'ملخص اليوم من Climate Guard AI',
   'audit.action.organization.climate_screening_policy_updated': 'تغيير سياسة الفحص',

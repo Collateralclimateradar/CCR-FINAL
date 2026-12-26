@@ -4,10 +4,10 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -17,6 +17,7 @@ from ccr.api.deps import get_authorized_organization_or_404
 from ccr.db.session import get_db
 from ccr.models import Organization, User, UserRole
 from ccr.models.climate_risk_assessment import ClimateRiskAssessment
+from ccr.schemas.text import CLEANED
 from ccr.services.audit import record_audit_event
 from ccr.services.climate_risk_assessment_service import (
     CollateralNotFoundError,
@@ -45,12 +46,16 @@ class ClimateAssessmentCreate(BaseModel):
         decimal_places=2,
     )
     assessment_date: date
-    source: str | None = Field(default=None, max_length=255)
-    model_version: str = Field(
-        default="1.0",
-        min_length=1,
-        max_length=50,
-    )
+    source: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=255),
+        CLEANED,
+    ] | None = None
+    model_version: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=50),
+        CLEANED,
+    ] = "1.0"
 
 
 class ClimateAssessmentRead(BaseModel):

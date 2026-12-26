@@ -34,9 +34,12 @@ export default {
   'login.submitting': 'Signing in…',
   'login.invalidCredentials': 'Incorrect email or password.',
   'login.expired': 'Your session has ended. Please sign in again.',
-  'login.network': 'The platform could not be reached. Please sign in again when the connection is restored.',
   'login.authorizedOnly': 'For authorized users of the institution only.',
   'login.brandNote': 'Climate risk intelligence for real estate collateral in the United Arab Emirates.',
+
+  'waiting.title': 'The platform is not answering yet',
+  'waiting.text': 'It may be starting, which can take up to a minute. You are still signed in, and CCR keeps trying by itself.',
+  'waiting.retry': 'Try now',
 
   'error.network': 'The server could not be reached. Check your connection and try again.',
   'error.timeout': 'The request took too long. Please try again.',
@@ -124,6 +127,7 @@ export default {
   'audit.action.coverage_plan.ai_memo_written': 'Coverage memo written by AI',
   'audit.action.coverage_plan.loan_reviewed': 'Loan in a coverage plan reviewed',
   'audit.action.coverage_plan.approved': 'Coverage plan approved',
+  'audit.action.ai.requested': 'Request sent to Climate Guard AI',
   'audit.action.guidance.ai_written': 'Explanation written by AI',
   'audit.action.daily_brief.ai_written': 'Daily summary written by AI',
   'audit.action.organization.climate_screening_policy_updated': 'Screening policy changed',

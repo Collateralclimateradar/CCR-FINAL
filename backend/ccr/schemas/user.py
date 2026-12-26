@@ -12,10 +12,12 @@ from pydantic import (
 )
 
 from ccr.schemas.auth import Email
+from ccr.schemas.text import CLEANED
 
 Name = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    CLEANED,
 ]
 
 # Platform administrators are never created through a bank.

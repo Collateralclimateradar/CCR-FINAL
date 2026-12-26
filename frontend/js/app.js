@@ -156,7 +156,7 @@ function loginScreen() {
   return authScreen({
     title: t('login.title'),
     subtitle: t('login.subtitle'),
-    message: reason ? t(reason === 'expired' ? 'login.expired' : 'login.network') : null,
+    message: reason ? t('login.expired') : null,
     fields: [
       { name: 'email', type: 'email', label: t('login.email'), autocomplete: 'username', maxlength: 320 },
       { name: 'password', type: 'password', label: t('login.password'), autocomplete: 'current-password', maxlength: 256 },
@@ -348,11 +348,29 @@ function render() {
 
 // ---------- Start ----------
 
+// The server gives no answer yet. Nothing is lost, and CCR keeps trying.
+const waitingScreen = (retry) =>
+  h('div', { class: 'boot', role: 'status' },
+    brandMark(),
+    h('span', { class: 'spinner', 'aria-hidden': 'true' }),
+    h('strong', {}, t('waiting.title')),
+    h('p', {}, t('waiting.text')),
+    h('div', { class: 'toolbar' },
+      button(t('waiting.retry'), retry),
+      button(t('common.signOut'), () => { signOut(); retry(); })));
+
 async function initialize() {
   applyPreferences();
   root.replaceChildren(h('div', { class: 'boot', role: 'status' }, brandMark(), t('common.loading')));
 
-  await restoreSession();
+  let retry = null;
+  await restoreSession({
+    onWaiting: (next) => {
+      const first = !retry;
+      retry = next;
+      if (first) root.replaceChildren(waitingScreen(() => retry()));
+    },
+  });
   render();
 
   let shownUser = getState().user;
