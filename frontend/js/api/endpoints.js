@@ -27,6 +27,7 @@ export const authApi = {
   login: (email, password) =>
     post('/auth/login', { email, password }, { auth: false }),
   me: () => request('/auth/me'),
+  signOut: () => request('/auth/logout', { method: 'POST' }),
   changePassword: (currentPassword, newPassword) =>
     post('/auth/change-password', {
       current_password: currentPassword,

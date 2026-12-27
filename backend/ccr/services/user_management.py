@@ -1,5 +1,6 @@
 """Create, change and secure user accounts, with an audit event for each."""
 
+import re
 import secrets
 import uuid
 
@@ -13,6 +14,16 @@ from ccr.services.audit import record_audit_event
 
 MIN_PASSWORD_LENGTH = 12
 MIN_DISTINCT_CHARACTERS = 5
+MIN_UNGUESSABLE_CHARACTERS = 6
+
+# What people add to a password without making it harder to guess.
+COMMON_PARTS = (
+    "password", "passw0rd", "p@ssw0rd", "p@ssword", "welcome", "qwerty",
+    "letmein", "changeme", "admin", "climate", "radar", "collateral", "ccr",
+    "bank", "emirates", "dubai", "abudhabi", "sharjah", "uae",
+    "123456789", "12345678", "1234567", "123456", "12345", "1234", "123",
+    *(str(year) for year in range(2015, 2036)),
+)
 
 
 class UserManagementError(Exception):
@@ -239,6 +250,29 @@ def reset_password(
     return user, temporary_password
 
 
+def check_new_password(user: User, password: str) -> None:
+    """Raise WeakPasswordError for a password that others could guess."""
+
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise WeakPasswordError(
+            f"Use at least {MIN_PASSWORD_LENGTH} characters."
+        )
+    if len(set(password)) < MIN_DISTINCT_CHARACTERS:
+        raise WeakPasswordError("The password repeats too few characters.")
+    if password.strip().lower() == user.email.lower():
+        raise WeakPasswordError("The password cannot be your email address.")
+
+    own_words = re.split(
+        r"\W+", f"{user.email.split('@')[0]} {user.full_name}".lower()
+    )
+    rest = password.lower()
+    for word in (*COMMON_PARTS, *(w for w in own_words if len(w) >= 3)):
+        rest = rest.replace(word, "")
+    # What is left is what somebody would have to guess.
+    if len(re.sub(r"[\W_]", "", rest)) < MIN_UNGUESSABLE_CHARACTERS:
+        raise WeakPasswordError("The password is too easy to guess.")
+
+
 def change_own_password(
     db: Session,
     *,
@@ -251,14 +285,7 @@ def change_own_password(
     if not verify_password(user.password_hash, current_password):
         raise WrongPasswordError("The current password is incorrect.")
 
-    if len(new_password) < MIN_PASSWORD_LENGTH:
-        raise WeakPasswordError(
-            f"Use at least {MIN_PASSWORD_LENGTH} characters."
-        )
-    if len(set(new_password)) < MIN_DISTINCT_CHARACTERS:
-        raise WeakPasswordError("The password repeats too few characters.")
-    if new_password.strip().lower() == user.email.lower():
-        raise WeakPasswordError("The password cannot be your email address.")
+    check_new_password(user, new_password)
     if new_password == current_password:
         raise WeakPasswordError("Choose a password you are not using now.")
 

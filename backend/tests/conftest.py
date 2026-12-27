@@ -15,6 +15,9 @@ from sqlalchemy.pool import StaticPool
 
 from ccr.db.session import get_db
 from ccr.main import app
+from tests.support import require_test_database
+
+require_test_database(os.environ["DATABASE_URL"])
 
 
 class BrokenSession:

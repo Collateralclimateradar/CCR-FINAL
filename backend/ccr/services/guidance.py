@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ccr.models import AuditLog, Loan, LoanCollateral, Organization, User
+from ccr.services.ai_budget import AI_CALL_ACTION
 from ccr.services.climate_screening_policy import (
     get_climate_screening_max_age_days,
 )
@@ -150,6 +151,12 @@ def loan_guidance(
     }
 
 
+# Recorded for security and cost. They change nothing in the records.
+NOT_WORK = (
+    "user.signed_in", "user.signed_out", "user.sign_in_failed", AI_CALL_ACTION,
+)
+
+
 def audit_week(
     db: Session, organization_id: uuid.UUID, now: datetime | None = None
 ) -> dict:
@@ -162,6 +169,7 @@ def audit_week(
         .where(
             AuditLog.organization_id == organization_id,
             AuditLog.created_at >= now - WEEK,
+            AuditLog.action.not_in(NOT_WORK),
         )
         .group_by(User.id, AuditLog.actor_user_id, AuditLog.action)
     ).all()

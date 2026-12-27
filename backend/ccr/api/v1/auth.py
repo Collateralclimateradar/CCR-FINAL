@@ -3,8 +3,10 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from ccr.api.auth_deps import get_signed_in_user
 from ccr.core.config import get_settings
@@ -21,6 +23,7 @@ from ccr.schemas.auth import (
     LoginRequest,
     TokenResponse,
 )
+from ccr.services.audit import record_audit_event
 from ccr.services.login_throttle import (
     TooManyAttemptsError,
     clear_attempts,
@@ -51,6 +54,23 @@ def _count_attempt(db: Session, email: str) -> None:
             detail="Too many attempts. Try again later.",
             headers={"Retry-After": str(exc.retry_after_seconds)},
         ) from exc
+
+
+def _record(db: Session, user: User, action: str) -> None:
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action=action,
+        entity_type="user",
+        entity_id=user.id,
+    )
+
+
+def _record_failed_sign_in(db: Session, user: User) -> None:
+    # The limit on attempts also limits this.
+    _record(db, user, "user.sign_in_failed")
+    db.commit()
 
 
 def _issue_token(user: User) -> TokenResponse:
@@ -88,6 +108,16 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         payload.password,
     )
 
+    if user is not None and not password_ok:
+        # The bank should see it. Recording it before the answer would take
+        # longer than for an unknown address, and show that this one exists.
+        refused = _bad_login()
+        return JSONResponse(
+            status_code=refused.status_code,
+            content={"detail": refused.detail},
+            background=BackgroundTask(_record_failed_sign_in, db, user),
+        )
+
     if user is None or not password_ok or not user.is_active:
         raise _bad_login()
 
@@ -97,8 +127,21 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
     token = _issue_token(user)
     clear_attempts(db, payload.email)
+    _record(db, user, "user.signed_in")
     db.commit()
     return token
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    user: User = Depends(get_signed_in_user),
+    db: Session = Depends(get_db),
+):
+    """End every session of the caller, so that no copied token still works."""
+
+    user.token_version = User.token_version + 1
+    _record(db, user, "user.signed_out")
+    db.commit()
 
 
 @router.get("/me", response_model=CurrentUser)

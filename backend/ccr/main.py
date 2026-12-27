@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import DataError
 
 from ccr.api.v1 import api_router, dev_router
+from ccr.core.body_limit import BodyLimitMiddleware
 from ccr.core.config import Settings, get_settings
 from ccr.core.logging import configure_logging
 from ccr.core.security import MIN_SECRET_LENGTH
@@ -136,6 +137,9 @@ def create_app() -> FastAPI:
         return JSONResponse(
             status_code=422, content={"detail": jsonable_encoder(errors)}
         )
+
+    # Added first, so that its answers get the headers below and CORS.
+    app.add_middleware(BodyLimitMiddleware)
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
