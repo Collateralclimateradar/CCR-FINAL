@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -14,6 +15,27 @@ from ccr.core.config import get_settings
 from ccr.core.security import create_access_token, hash_password
 from ccr.db.base import Base
 from ccr.models import Collateral, Loan, LoanCollateral, Organization, User
+
+TEST_DATABASES = ("ci_db",)
+
+
+def require_test_database(url: str) -> None:
+    """Stop unless this is a database that the tests may empty."""
+
+    parts = make_url(url)
+    if parts.get_backend_name() == "sqlite":
+        return
+    name = parts.database or ""
+    if (
+        parts.host not in ("localhost", "127.0.0.1")
+        or parts.query
+        or not (name in TEST_DATABASES or name.endswith("_e2e"))
+    ):
+        raise RuntimeError(
+            "The tests delete everything in their database. DATABASE_URL must "
+            "be a local test database: ci_db, or a name that ends in _e2e."
+        )
+
 
 PASSWORD = "Test-Password-2026!"
 _PASSWORD_HASH = hash_password(PASSWORD)

@@ -6,6 +6,8 @@ export const serverMessagesAr = {
   'The current password is incorrect.': 'كلمة المرور الحالية غير صحيحة.',
   'Use at least 12 characters.': 'استخدم 12 حرفًا على الأقل.',
   'The password repeats too few characters.': 'كلمة المرور تكرر أحرفًا قليلة جدًا.',
+  'The password is too easy to guess.': 'كلمة المرور سهلة التخمين. ابتعد عن الكلمات الشائعة واسمك والسنوات.',
+  'The request is too large.': 'الطلب أكبر من المسموح.',
   'The password cannot be your email address.': 'لا يمكن أن تكون كلمة المرور بريدك الإلكتروني.',
   'Choose a password you are not using now.': 'اختر كلمة مرور لا تستخدمها حاليًا.',
   'This email address cannot be used.': 'لا يمكن استخدام هذا البريد الإلكتروني.',

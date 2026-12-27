@@ -175,7 +175,12 @@ export function endSession(reason = null) {
   });
 }
 
-export const signOut = () => endSession(null);
+export function signOut() {
+  // The token is read before the session is forgotten here. Without an answer,
+  // it still stops working at the end of its short life.
+  if (getState().session) authApi.signOut().catch(() => {});
+  endSession(null);
+}
 
 // ---------- Sign in ----------
 

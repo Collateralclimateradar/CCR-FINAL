@@ -649,9 +649,37 @@ step('deactivating a user ends the open session', async () => {
   await dialogClosed();
 });
 
+step('signing out ends the session on the server too', async () => {
+  const user = await open();
+  await signIn(user, accounts.analyst);
+  await user.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+  const { token } = await user.evaluate(() => JSON.parse(Object.values(sessionStorage)[0]));
+  const ended = user.waitForResponse((response) => response.url().endsWith('/auth/logout') && response.request().method() === 'POST');
+  await user.click('.account summary');
+  await user.getByRole('button', { name: 'Sign out' }).click();
+  await user.waitForSelector('input[name=email]');
+  assert.equal((await ended).status(), 204);
+  assert.equal(await user.getByText('Your session has ended').count(), 0);
+  const answer = await fetch('http://localhost:8700/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(answer.status, 401);
+  await user.context().close();
+});
+
+step('the web app does not open inside another website', async () => {
+  const user = await open();
+  await user.route('**/trap', (route) => route.fulfill({ contentType: 'text/html', body: '<iframe src="/"></iframe>' }));
+  await user.goto(`${WEB}/trap`);
+  const frame = user.frameLocator('iframe');
+  await frame.getByText('cannot be opened inside another page').waitFor();
+  assert.equal(await frame.locator('input').count(), 0);
+  await user.context().close();
+});
+
+// It signs out at the end, which ends every session of the account. So it uses
+// another account than the main page.
 step('a server that is still starting does not end the session', async () => {
   const user = await open();
-  await signIn(user, accounts.admin);
+  await signIn(user, accounts.analyst);
   await user.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
 
   // The server answers 502 twice, then works again. The page waits for it.

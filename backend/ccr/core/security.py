@@ -5,6 +5,7 @@
   organization are always read from the database, so changes take effect
   immediately. A token stops working once the user's version increases.
 """
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -28,19 +29,24 @@ class InvalidTokenError(Exception):
 
 
 _hasher = PasswordHasher()
+# Hashing one password needs 64 MB. Without a limit, a flood of sign-ins would
+# use up the memory of the server. The others wait for their turn.
+_hashing = threading.BoundedSemaphore(2)
 # Used to spend the same time when the email is unknown (hides which emails exist).
 _DUMMY_HASH = _hasher.hash("dummy-password-used-only-for-timing")
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hashing:
+        return _hasher.hash(password)
 
 
 def verify_password(stored_hash: str | None, password: str) -> bool:
     """True only if the password matches. Never raises for bad input."""
     hash_to_check = stored_hash or _DUMMY_HASH
     try:
-        matches = _hasher.verify(hash_to_check, password)
+        with _hashing:
+            matches = _hasher.verify(hash_to_check, password)
     except (VerificationError, InvalidHashError):
         return False
     return bool(matches) and stored_hash is not None

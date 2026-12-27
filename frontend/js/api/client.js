@@ -38,7 +38,7 @@ function kindFromStatus(status) {
   if (status === 404) return 'notFound';
   if (status === 408) return 'timeout';
   if (status === 409) return 'conflict';
-  if (status === 422) return 'validation';
+  if (status === 413 || status === 422) return 'validation';
   if (status === 429) return 'rateLimited';
 
   if ([502, 503, 504].includes(status)) {
@@ -157,9 +157,9 @@ export async function request(path, {
   };
 
   let body;
+  let token = null;
 
   if (auth) {
-    let token;
 
     try {
       token = hooks.getToken();
@@ -256,7 +256,8 @@ export async function request(path, {
       detail: extractDetail(data),
     });
 
-    if (kind === 'unauthorized' && auth) {
+    // A late answer for an earlier session must not end the current one.
+    if (kind === 'unauthorized' && auth && hooks.getToken() === token) {
       try {
         hooks.onUnauthorized();
       } catch {

@@ -361,6 +361,16 @@ const waitingScreen = (retry) =>
 
 async function initialize() {
   applyPreferences();
+
+  // Another website could show CCR in a frame and trick people into clicking.
+  if (window.top !== window.self) {
+    root.replaceChildren(emptyState(
+      L('افتح CCR في نافذة مستقلة', 'Open CCR in its own window'),
+      L('حمايةً لحسابك، لا يمكن فتح CCR داخل صفحة أخرى.', 'To protect your account, CCR cannot be opened inside another page.'),
+    ));
+    return;
+  }
+
   root.replaceChildren(h('div', { class: 'boot', role: 'status' }, brandMark(), t('common.loading')));
 
   let retry = null;

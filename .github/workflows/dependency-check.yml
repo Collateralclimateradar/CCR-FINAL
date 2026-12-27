@@ -1,0 +1,30 @@
+name: Dependency security check
+
+# Looks for published vulnerabilities in the packages of the backend. New ones
+# are found in old packages, so it also runs every week.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  pull_request:
+    branches: [ccr-saas-developmenT]
+    paths:
+      - "backend/requirements*.txt"
+      - ".github/workflows/dependency-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check the backend packages
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r backend/requirements.txt

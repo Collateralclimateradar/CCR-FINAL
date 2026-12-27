@@ -21,6 +21,7 @@ from ccr.schemas.auth import (
     LoginRequest,
     TokenResponse,
 )
+from ccr.services.audit import record_audit_event
 from ccr.services.login_throttle import (
     TooManyAttemptsError,
     clear_attempts,
@@ -51,6 +52,17 @@ def _count_attempt(db: Session, email: str) -> None:
             detail="Too many attempts. Try again later.",
             headers={"Retry-After": str(exc.retry_after_seconds)},
         ) from exc
+
+
+def _record(db: Session, user: User, action: str) -> None:
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=user.id,
+        action=action,
+        entity_type="user",
+        entity_id=user.id,
+    )
 
 
 def _issue_token(user: User) -> TokenResponse:
@@ -88,6 +100,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         payload.password,
     )
 
+    if user is not None and not password_ok:
+        # The bank should see it. The limit on attempts also limits this.
+        _record(db, user, "user.sign_in_failed")
+        db.commit()
+
     if user is None or not password_ok or not user.is_active:
         raise _bad_login()
 
@@ -97,8 +114,21 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
     token = _issue_token(user)
     clear_attempts(db, payload.email)
+    _record(db, user, "user.signed_in")
     db.commit()
     return token
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    user: User = Depends(get_signed_in_user),
+    db: Session = Depends(get_db),
+):
+    """End every session of the caller, so that no copied token still works."""
+
+    user.token_version = User.token_version + 1
+    _record(db, user, "user.signed_out")
+    db.commit()
 
 
 @router.get("/me", response_model=CurrentUser)
