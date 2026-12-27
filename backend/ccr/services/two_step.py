@@ -43,8 +43,14 @@ def _now() -> float:
     return time.time()
 
 
+def is_switched_on() -> bool:
+    """The decision of the owner. A missing key is a fault, not a decision."""
+
+    return get_settings().two_step_sign_in
+
+
 def is_configured() -> bool:
-    return len(get_settings().mfa_encryption_key) >= MIN_KEY_LENGTH
+    return is_switched_on() and len(get_settings().mfa_encryption_key) >= MIN_KEY_LENGTH
 
 
 def setup_required(user: User, organization: Organization) -> bool:

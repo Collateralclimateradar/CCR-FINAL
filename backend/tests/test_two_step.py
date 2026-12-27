@@ -417,3 +417,42 @@ def test_a_new_password_keeps_the_second_step(api_env, clock):
     ).json()["temporary_password"]
     answer = _login(api_env, "a@example.com", password=temporary)
     assert answer.json() == {"detail": CODE_NEEDED}
+
+
+# ---------- Switching the feature off ----------
+
+def test_the_owner_can_switch_it_off_and_on_again(api_env, clock, monkeypatch):
+    """Nobody is locked out, and the phones still work afterwards."""
+
+    bank = api_env.bank()
+    user = api_env.user(bank, email="a@example.com")
+    secret, _, _ = _enrol(api_env, clock, user)
+    newcomer = api_env.headers(bank)
+
+    monkeypatch.setattr(get_settings(), "two_step_sign_in", False)
+    assert _login(api_env, "a@example.com").status_code == 200
+    # Also without the key, and for administrators who never set it up.
+    monkeypatch.setattr(get_settings(), "mfa_encryption_key", "")
+    assert _login(api_env, "a@example.com").status_code == 200
+    assert api_env.client.get(
+        org_url(bank, "/loans"), headers=newcomer
+    ).status_code == 200
+    me = api_env.client.get(f"{AUTH}/me", headers=newcomer).json()
+    assert (me["mfa_available"], me["mfa_setup_required"]) == (False, False)
+
+    monkeypatch.setattr(get_settings(), "mfa_encryption_key", "k" * 40)
+    monkeypatch.setattr(get_settings(), "two_step_sign_in", True)
+    assert _login(api_env, "a@example.com").json() == {"detail": CODE_NEEDED}
+    assert _login(api_env, "a@example.com", _code(secret, clock)).status_code == 200
+
+
+def test_it_is_on_unless_switched_off():
+    from ccr.core.config import Settings
+
+    def setting(**values):
+        return Settings(
+            _env_file=None, database_url="sqlite://", **values
+        ).two_step_sign_in
+
+    assert setting() is True
+    assert setting(two_step_sign_in="off") is False

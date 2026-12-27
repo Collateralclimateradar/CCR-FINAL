@@ -63,7 +63,11 @@ def find_configuration_problems(settings: Settings) -> list[str]:
             f"JWT_SECRET has fewer than {MIN_SECRET_LENGTH} characters, "
             "so nobody can sign in."
         )
-    if len(settings.mfa_encryption_key) < MIN_KEY_LENGTH:
+    if not settings.two_step_sign_in:
+        problems.append(
+            "TWO_STEP_SIGN_IN is off, so a password alone opens every account."
+        )
+    elif len(settings.mfa_encryption_key) < MIN_KEY_LENGTH:
         problems.append(
             f"MFA_ENCRYPTION_KEY has fewer than {MIN_KEY_LENGTH} characters, "
             "so two-step sign-in is off."

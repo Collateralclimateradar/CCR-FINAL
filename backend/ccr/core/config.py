@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # it, nobody can turn two-step sign-in on. If it changes, everybody who
     # uses two-step sign-in must set it up again, so keep a copy.
     mfa_encryption_key: str = Field(default="", repr=False)
+    # "off" stops asking for codes, and everybody signs in with the password
+    # alone. The phones are kept for when it is switched on again.
+    two_step_sign_in: bool = True
 
     # Database configuration.
     database_url: str

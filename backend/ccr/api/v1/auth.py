@@ -147,7 +147,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     if organization is None or not organization.is_active:
         raise _bad_login()
 
-    if user.mfa_enabled:
+    if user.mfa_enabled and two_step.is_switched_on():
         # The count of attempts goes on, so that codes cannot be guessed.
         if payload.code is None:
             raise HTTPException(status_code=401, detail=CODE_NEEDED)
