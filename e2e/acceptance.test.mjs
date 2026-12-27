@@ -687,6 +687,21 @@ function phoneCode(secret, steps = 0) {
   return String(number % 1e6).padStart(6, '0');
 }
 
+step('a page that was open when two-step sign-in became required asks for it', async () => {
+  const other = await open();
+  await signIn(other, accounts.other);
+  await other.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+  await fetch(`${WEB}/test/two-step/on`, { method: 'POST' });
+  try {
+    await other.goto(`${WEB}/#/loans`);
+    await other.getByRole('heading', { name: 'Two-step sign-in' }).waitFor({ timeout: 5000 });
+    assert.equal(await other.locator('.nav').count(), 0);
+  } finally {
+    await fetch(`${WEB}/test/two-step/off`, { method: 'POST' });
+  }
+  await other.context().close();
+});
+
 step('an administrator signs in with a code from the phone', async () => {
   await fetch(`${WEB}/test/two-step/on`, { method: 'POST' });
   try {
