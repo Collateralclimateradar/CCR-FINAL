@@ -5,10 +5,13 @@ import time
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ccr.api.v1 import auth
 from ccr.core import security
+from ccr.main import app
 from ccr.models import AuditLog, User
 from ccr.services import user_management
 from ccr.services.login_throttle import MAX_FAILURES
@@ -149,6 +152,40 @@ def test_a_blocked_account_is_recorded_once_for_each_attempt_allowed(api_env):
         _sign_in(api_env, "a@example.com", "wrong")
     # Blocked attempts add nothing, so nobody can flood the log.
     assert _actions(api_env, bank) == ["user.sign_in_failed"] * MAX_FAILURES
+
+
+def test_a_failed_sign_in_is_recorded_after_the_answer(api_env, monkeypatch):
+    """Extra work before the answer would show that the address is known."""
+
+    api_env.user(api_env.bank(), email="a@example.com")
+    order = []
+    record = auth.record_audit_event
+
+    def spy(*args, **values):
+        order.append("recorded")
+        record(*args, **values)
+
+    async def watched(scope, receive, send):
+        async def watched_send(message):
+            await send(message)
+            if message["type"] == "http.response.body":
+                if not message.get("more_body"):
+                    order.append("answered")
+
+        await app(scope, receive, watched_send)
+
+    monkeypatch.setattr(auth, "record_audit_event", spy)
+    client = TestClient(watched)
+    known, unknown = (
+        client.post(
+            "/api/v1/auth/login", json={"email": email, "password": "wrong"}
+        )
+        for email in ("a@example.com", "nobody@example.com")
+    )
+    assert order == ["answered", "recorded", "answered"]
+    assert known.status_code == unknown.status_code == 401
+    assert known.content == unknown.content
+    assert known.headers == unknown.headers
 
 
 def test_the_weekly_summary_is_about_work_and_not_sign_ins(api_env):

@@ -3,8 +3,10 @@
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from ccr.api.auth_deps import get_signed_in_user
 from ccr.core.config import get_settings
@@ -65,6 +67,12 @@ def _record(db: Session, user: User, action: str) -> None:
     )
 
 
+def _record_failed_sign_in(db: Session, user: User) -> None:
+    # The limit on attempts also limits this.
+    _record(db, user, "user.sign_in_failed")
+    db.commit()
+
+
 def _issue_token(user: User) -> TokenResponse:
     settings = get_settings()
 
@@ -101,9 +109,14 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     )
 
     if user is not None and not password_ok:
-        # The bank should see it. The limit on attempts also limits this.
-        _record(db, user, "user.sign_in_failed")
-        db.commit()
+        # The bank should see it. Recording it before the answer would take
+        # longer than for an unknown address, and show that this one exists.
+        refused = _bad_login()
+        return JSONResponse(
+            status_code=refused.status_code,
+            content={"detail": refused.detail},
+            background=BackgroundTask(_record_failed_sign_in, db, user),
+        )
 
     if user is None or not password_ok or not user.is_active:
         raise _bad_login()
