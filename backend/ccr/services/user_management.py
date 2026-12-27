@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from ccr.core.security import hash_password, verify_password
 from ccr.models import Organization, User, UserRole
+from ccr.services import two_step
 from ccr.services.audit import record_audit_event
 
 MIN_PASSWORD_LENGTH = 12
@@ -248,6 +249,30 @@ def reset_password(
     db.commit()
     db.refresh(user)
     return user, temporary_password
+
+
+def reset_two_step(
+    db: Session,
+    *,
+    organization_id: uuid.UUID,
+    user_id: uuid.UUID,
+    actor: User,
+) -> User:
+    """Forget the lost phone of a colleague and end their sessions."""
+
+    user = _lock_managed_user(
+        db,
+        organization_id=organization_id,
+        user_id=user_id,
+        actor_user_id=actor.id,
+    )
+    if user.id == actor.id:
+        db.rollback()
+        raise UserConflictError("Use your account page for your own phone.")
+    two_step.reset(db, user, actor)
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 def check_new_password(user: User, password: str) -> None:

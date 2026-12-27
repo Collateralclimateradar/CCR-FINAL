@@ -3,12 +3,12 @@
 import { platformApi } from '../api/endpoints.js';
 import { h } from '../core/dom.js';
 import {
-  badge, button, card, loadInto, page, pageHeader, region, table,
+  badge, button, card, loadInto, notify, page, pageHeader, region, table,
 } from '../ui/components.js';
 import { confirmDialog, formDialog, showTemporaryPassword } from '../ui/dialog.js';
 import { L, day, num } from '../ui/text.js';
 
-export function banksPage() {
+export function banksPage(ctx) {
   const results = region();
   const email = L('بريد المدير الإلكتروني', 'Administrator email');
   const name = L('اسم المدير', 'Administrator name');
@@ -44,6 +44,17 @@ export function banksPage() {
     },
   });
 
+  const resetAdmin = (bank) => formDialog({
+    title: L(`هاتف مفقود لمدير في ${bank.name}`, `Lost phone of an administrator of ${bank.name}`),
+    intro: L('تأكد أولًا من هوية الشخص عبر قناة تعرفها. ستنتهي جلساته ويُعدّ هاتفًا جديدًا عند الدخول. كلمة المرور لا تتغير، ويظهر الإجراء في سجل تدقيق البنك.', 'First confirm who is asking, through a channel you already know. They are signed out and set up a new phone at the next sign-in. The password stays the same, and the bank sees this in its audit log.'),
+    submitLabel: L('إلغاء ربط الهاتف', 'Forget the phone'),
+    fields: [{ name: 'email', label: email, type: 'email', required: true, maxlength: 320, wide: true }],
+    onSubmit: async (values) => {
+      await platformApi.resetAdminTwoStep(bank.id, values);
+      notify(L('أُلغي ربط الهاتف.', 'The phone was forgotten.'), 'success');
+    },
+  });
+
   const setActive = (bank) => confirmDialog({
     title: bank.is_active ? L(`إيقاف ${bank.name}؟`, `Suspend ${bank.name}?`) : L(`إعادة تفعيل ${bank.name}؟`, `Reactivate ${bank.name}?`),
     message: bank.is_active
@@ -69,6 +80,7 @@ export function banksPage() {
       label: L('إجراءات', 'Actions'), actions: true,
       cell: (bank) => (bank.is_internal ? '—' : h('div', { class: 'toolbar' },
         button(L('إضافة مدير', 'Add administrator'), () => addAdmin(bank)),
+        ctx.user.mfa_available ? button(L('هاتف مفقود', 'Lost phone'), () => resetAdmin(bank)) : null,
         button(bank.is_active ? L('إيقاف', 'Suspend') : L('إعادة التفعيل', 'Reactivate'), () => setActive(bank)))),
     },
   ], banks, L('البنوك', 'Banks'), { wide: true }));

@@ -1,7 +1,7 @@
 
 """Organization = one bank (or financial institution). Each has its own data."""
 
-from sqlalchemy import Boolean, CheckConstraint, Integer, String
+from sqlalchemy import Boolean, CheckConstraint, Integer, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ccr.db.base import Base
@@ -28,6 +28,14 @@ class Organization(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
+        nullable=False,
+    )
+
+    # Administrators always need two-step sign-in. This adds everybody else.
+    require_two_step: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
         nullable=False,
     )
 

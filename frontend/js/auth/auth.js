@@ -184,7 +184,7 @@ export function signOut() {
 
 // ---------- Sign in ----------
 
-export async function signIn(email, password) {
+export async function signIn(email, password, code) {
   const operationId = ++authOperationId;
 
   // Remove any previous credentials before starting a new login.
@@ -197,7 +197,7 @@ export async function signIn(email, password) {
   let result;
 
   try {
-    result = await authApi.login(email, password);
+    result = await authApi.login(email, password, code);
   } catch (error) {
     if (operationId === authOperationId) {
       dropSession();

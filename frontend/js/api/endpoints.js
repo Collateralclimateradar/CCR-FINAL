@@ -24,8 +24,8 @@ const post = (path, json, options) =>
 const patch = (path, json) => request(path, { method: 'PATCH', json });
 
 export const authApi = {
-  login: (email, password) =>
-    post('/auth/login', { email, password }, { auth: false }),
+  login: (email, password, code) =>
+    post('/auth/login', { email, password, ...(code ? { code } : {}) }, { auth: false }),
   me: () => request('/auth/me'),
   signOut: () => request('/auth/logout', { method: 'POST' }),
   changePassword: (currentPassword, newPassword) =>
@@ -33,6 +33,10 @@ export const authApi = {
       current_password: currentPassword,
       new_password: newPassword,
     }),
+  setUpTwoStep: (password) => post('/auth/two-step/setup', { current_password: password }),
+  enableTwoStep: (code) => post('/auth/two-step/enable', { code }),
+  disableTwoStep: (password, code) =>
+    post('/auth/two-step/disable', { current_password: password, code }),
 };
 
 export const exposureApi = {
@@ -231,6 +235,11 @@ export const userApi = {
     patch(`${org(orgId)}/users/${id(userId, 'User ID')}`, changes),
   resetPassword: (orgId, userId) =>
     post(`${org(orgId)}/users/${id(userId, 'User ID')}/reset-password`),
+  resetTwoStep: (orgId, userId) =>
+    post(`${org(orgId)}/users/${id(userId, 'User ID')}/reset-two-step`),
+  policy: (orgId) => request(`${org(orgId)}/sign-in-policy`),
+  setPolicy: (orgId, requireTwoStep) =>
+    patch(`${org(orgId)}/sign-in-policy`, { require_two_step: requireTwoStep }),
 };
 
 export const platformApi = {
@@ -240,4 +249,6 @@ export const platformApi = {
     patch(`/platform-admin/organizations/${id(bankId, 'Organization ID')}`, { is_active: isActive }),
   addAdmin: (bankId, payload) =>
     post(`/platform-admin/organizations/${id(bankId, 'Organization ID')}/admins`, payload),
+  resetAdminTwoStep: (bankId, payload) =>
+    post(`/platform-admin/organizations/${id(bankId, 'Organization ID')}/admins/reset-two-step`, payload),
 };

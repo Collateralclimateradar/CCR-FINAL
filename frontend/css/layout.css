@@ -556,6 +556,37 @@
   min-height: 47px;
 }
 
+.two-step {
+  margin-bottom: 24px;
+}
+
+.two-step p {
+  margin: 0 0 10px;
+}
+
+/* White in both themes, because phones cannot read an inverted code. */
+.two-step__qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.two-step .code {
+  overflow-wrap: anywhere;
+}
+
+.two-step__codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 20px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
 /* =========================================================
    BOOT STATE
    ========================================================= */

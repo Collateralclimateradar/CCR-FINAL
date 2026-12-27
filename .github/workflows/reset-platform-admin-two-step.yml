@@ -1,0 +1,58 @@
+
+name: Reset Platform Administrator Two-Step Sign-in
+
+# For a platform administrator who lost their phone and recovery codes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type RESET_TWO_STEP to forget the lost phone"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ccr-platform-admin-two-step
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    name: Reset two-step sign-in
+    if: github.ref == 'refs/heads/ccr-saas-developmenT'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require explicit confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRMATION" != "RESET_TWO_STEP" ]; then
+            echo "Reset cancelled: confirmation did not match."
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+
+      - name: Reset two-step sign-in
+        env:
+          DATABASE_URL: ${{ secrets.CCR_PRODUCTION_DATABASE_URL }}
+          CCR_PLATFORM_ADMIN_EMAIL: ${{ secrets.CCR_PLATFORM_ADMIN_EMAIL }}
+          PYTHONPATH: .
+        run: python scripts/reset_platform_admin_two_step.py

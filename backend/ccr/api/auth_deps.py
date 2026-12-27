@@ -18,6 +18,7 @@ from ccr.core.security import (
 )
 from ccr.db.session import get_db
 from ccr.models import Organization, User, UserRole
+from ccr.services.two_step import setup_required
 
 logger = logging.getLogger(__name__)
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -71,13 +72,28 @@ def get_signed_in_user(
     return user
 
 
-def get_current_user(user: User = Depends(get_signed_in_user)) -> User:
+def get_settled_user(user: User = Depends(get_signed_in_user)) -> User:
     """Return the caller, once any temporary password has been replaced."""
 
     if user.must_change_password:
         raise HTTPException(
             status_code=403,
             detail="Password change required.",
+        )
+
+    return user
+
+
+def get_current_user(
+    user: User = Depends(get_settled_user),
+    db: Session = Depends(get_db),
+) -> User:
+    """Return the caller, once two-step sign-in is on where it is required."""
+
+    if setup_required(user, db.get(Organization, user.organization_id)):
+        raise HTTPException(
+            status_code=403,
+            detail="Two-step sign-in setup required.",
         )
 
     return user

@@ -42,6 +42,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 from ccr.ai.dependencies import get_ai_provider, get_optional_ai_provider  # noqa: E402
 from ccr.ai.providers.base import AIResponse  # noqa: E402
 from ccr.api.v1.climate_location_screening import get_climate_data_provider  # noqa: E402
+from ccr.core.config import get_settings  # noqa: E402
 from ccr.core.security import hash_password  # noqa: E402
 from ccr.main import app  # noqa: E402
 from ccr.models import Organization, User  # noqa: E402
@@ -224,6 +225,11 @@ class WebApp(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path in ("/test/climate-source/on", "/test/climate-source/off"):
             source.available = self.path.endswith("/on")
+            self.send_response(204)
+        elif self.path in ("/test/two-step/on", "/test/two-step/off"):
+            # Off at first, so that the other steps sign in with a password.
+            on = self.path.endswith("/on")
+            get_settings().mfa_encryption_key = "acceptance-key-" * 3 if on else ""
             self.send_response(204)
         else:
             self.send_response(404)

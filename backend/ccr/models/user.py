@@ -6,10 +6,14 @@ A user with no hash cannot log in.
 
 import enum
 import uuid
+from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
+    DateTime,
     ForeignKey,
     Integer,
     String,
@@ -93,6 +97,22 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default=false(),
         nullable=False,
     )
+
+    # Two-step sign-in. The secret is encrypted. It counts only once
+    # mfa_enabled_at is set.
+    mfa_secret: Mapped[str | None] = mapped_column(String(255))
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+    # The last code that was used, so that no code works twice.
+    mfa_last_step: Mapped[int | None] = mapped_column(BigInteger)
+    mfa_recovery_hashes: Mapped[list[str] | None] = mapped_column(
+        JSON(none_as_null=True)
+    )
+
+    @property
+    def mfa_enabled(self) -> bool:
+        return self.mfa_enabled_at is not None
 
     @hybrid_property
     def shown_name(self) -> str:

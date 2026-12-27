@@ -20,6 +20,7 @@ from ccr.core.logging import configure_logging
 from ccr.core.security import MIN_SECRET_LENGTH
 from ccr.db.session import dispose_engine
 from ccr.services.ai_budget import AIBudgetExceeded
+from ccr.services.two_step import MIN_KEY_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,15 @@ def find_configuration_problems(settings: Settings) -> list[str]:
         problems.append(
             f"JWT_SECRET has fewer than {MIN_SECRET_LENGTH} characters, "
             "so nobody can sign in."
+        )
+    if not settings.two_step_sign_in:
+        problems.append(
+            "TWO_STEP_SIGN_IN is off, so a password alone opens every account."
+        )
+    elif len(settings.mfa_encryption_key) < MIN_KEY_LENGTH:
+        problems.append(
+            f"MFA_ENCRYPTION_KEY has fewer than {MIN_KEY_LENGTH} characters, "
+            "so two-step sign-in is off."
         )
     if not get_cors_origins(settings):
         problems.append(

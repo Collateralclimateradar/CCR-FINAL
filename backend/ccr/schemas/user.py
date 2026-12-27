@@ -56,6 +56,7 @@ class UserRead(BaseModel):
     role: str
     is_active: bool
     must_change_password: bool
+    mfa_enabled: bool
     created_at: datetime
 
 
@@ -71,6 +72,12 @@ class AdminCreate(BaseModel):
 
     email: Email
     full_name: Name
+
+
+class AdminEmail(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Email
 
 
 class BankCreate(BaseModel):
