@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
-from ccr.api.auth_deps import get_signed_in_user
+from ccr.api.auth_deps import get_settled_user, get_signed_in_user
 from ccr.core.config import get_settings
 from ccr.core.security import (
     AuthNotConfiguredError,
@@ -22,7 +22,13 @@ from ccr.schemas.auth import (
     CurrentUser,
     LoginRequest,
     TokenResponse,
+    TwoStepDisableRequest,
+    TwoStepEnabled,
+    TwoStepEnableRequest,
+    TwoStepSetup,
+    TwoStepSetupRequest,
 )
+from ccr.services import two_step
 from ccr.services.audit import record_audit_event
 from ccr.services.login_throttle import (
     TooManyAttemptsError,
@@ -36,6 +42,9 @@ from ccr.services.user_management import (
 )
 
 logger = logging.getLogger(__name__)
+
+CODE_NEEDED = "Enter the code from your authenticator app."
+WRONG_CODE = "The code is incorrect or was already used."
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -65,6 +74,19 @@ def _record(db: Session, user: User, action: str) -> None:
         entity_type="user",
         entity_id=user.id,
     )
+
+
+def _use_code(db: Session, user: User, code: str) -> bool:
+    try:
+        return two_step.use_code(db, user, code)
+    except two_step.TwoStepNotConfiguredError as exc:
+        logger.error("The key of two-step sign-in is missing or has changed.")
+        db.rollback()
+        raise _two_step_unavailable() from exc
+
+
+def _two_step_unavailable() -> HTTPException:
+    return HTTPException(status_code=503, detail=two_step.NOT_CONFIGURED)
 
 
 def _record_failed_sign_in(db: Session, user: User) -> None:
@@ -125,6 +147,15 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     if organization is None or not organization.is_active:
         raise _bad_login()
 
+    if user.mfa_enabled:
+        # The count of attempts goes on, so that codes cannot be guessed.
+        if payload.code is None:
+            raise HTTPException(status_code=401, detail=CODE_NEEDED)
+        if not _use_code(db, user, payload.code):
+            _record(db, user, "user.code_failed")
+            db.commit()
+            raise HTTPException(status_code=401, detail=WRONG_CODE)
+
     token = _issue_token(user)
     clear_attempts(db, payload.email)
     _record(db, user, "user.signed_in")
@@ -149,13 +180,19 @@ def read_me(
     user: User = Depends(get_signed_in_user),
     db: Session = Depends(get_db),
 ):
+    organization = db.get(Organization, user.organization_id)
     return {
-        **{
-            field: getattr(user, field)
-            for field in CurrentUser.model_fields
-            if field != "organization_name"
-        },
-        "organization_name": db.get(Organization, user.organization_id).name,
+        "id": user.id,
+        "organization_id": user.organization_id,
+        "email": user.email,
+        "full_name": user.full_name,
+        "role": user.role,
+        "organization_name": organization.name,
+        "must_change_password": user.must_change_password,
+        "mfa_available": two_step.is_configured(),
+        "mfa_enabled": user.mfa_enabled,
+        "mfa_setup_required": two_step.setup_required(user, organization),
+        "recovery_codes_left": len(user.mfa_recovery_hashes or []),
     }
 
 
@@ -189,3 +226,81 @@ def change_password(
     db.commit()
     db.refresh(user)
     return _issue_token(user)
+
+
+def _check_password(db: Session, user: User, password: str) -> None:
+    _count_attempt(db, user.email)
+    if not verify_password(user.password_hash, password):
+        # Not 401: the session itself is still valid.
+        raise HTTPException(
+            status_code=400, detail="The current password is incorrect."
+        )
+
+
+@router.post("/two-step/setup", response_model=TwoStepSetup)
+def set_up_two_step(
+    payload: TwoStepSetupRequest,
+    user: User = Depends(get_settled_user),
+    db: Session = Depends(get_db),
+):
+    """Give the caller a secret for their authenticator app."""
+
+    if not two_step.is_configured():
+        raise _two_step_unavailable()
+    _check_password(db, user, payload.current_password)
+    db.refresh(user, with_for_update=True)
+    if user.mfa_enabled:
+        db.rollback()
+        raise HTTPException(
+            status_code=409, detail="Two-step sign-in is already on."
+        )
+
+    setup = two_step.begin_setup(db, user)
+    clear_attempts(db, user.email)
+    db.commit()
+    return setup
+
+
+@router.post("/two-step/enable", response_model=TwoStepEnabled)
+def enable_two_step(
+    payload: TwoStepEnableRequest,
+    user: User = Depends(get_settled_user),
+    db: Session = Depends(get_db),
+):
+    """Turn it on, once a code proves that the app is ready."""
+
+    if user.mfa_enabled:
+        raise HTTPException(
+            status_code=409, detail="Two-step sign-in is already on."
+        )
+    if not _use_code(db, user, payload.code):
+        db.rollback()
+        raise HTTPException(status_code=400, detail=WRONG_CODE)
+
+    codes = two_step.enable(db, user)
+    db.commit()
+    db.refresh(user)
+    token = _issue_token(user)
+    return {**token.model_dump(), "recovery_codes": codes}
+
+
+@router.post("/two-step/disable", status_code=204)
+def disable_two_step(
+    payload: TwoStepDisableRequest,
+    user: User = Depends(get_settled_user),
+    db: Session = Depends(get_db),
+):
+    """Turn it off, for example to move to a new phone."""
+
+    if not user.mfa_enabled:
+        raise HTTPException(status_code=409, detail="Two-step sign-in is off.")
+    _check_password(db, user, payload.current_password)
+    if not _use_code(db, user, payload.code):
+        _record(db, user, "user.code_failed")
+        db.commit()
+        raise HTTPException(status_code=400, detail=WRONG_CODE)
+
+    two_step.clear(user)
+    _record(db, user, "user.two_step_disabled")
+    clear_attempts(db, user.email)
+    db.commit()

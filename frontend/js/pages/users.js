@@ -71,6 +71,33 @@ export function usersPage(ctx) {
     },
   });
 
+  const resetTwoStep = (user) => confirmDialog({
+    title: L('إلغاء ربط الهاتف؟', 'Forget this phone?'),
+    message: L(`استخدمه إذا فقد ${user.full_name} هاتفه وأكواد الاسترداد. تأكد من هويته أولًا. ستنتهي جلساته، ولا تتغير كلمة المرور.`, `Use this if ${user.full_name} lost their phone and recovery codes. Confirm who is asking first. They are signed out, and the password stays the same.`),
+    confirmLabel: L('إلغاء ربط الهاتف', 'Forget the phone'),
+    danger: true,
+    onConfirm: async () => { await userApi.resetTwoStep(ctx.orgId, user.id); refresh(); },
+  });
+
+  const policy = region();
+  if (ctx.user.mfa_available) {
+    const refreshPolicy = loadInto(policy, () => userApi.policy(ctx.orgId), ({ require_two_step: required }) => h('div', { class: 'two-step' },
+      h('p', {}, required
+        ? L('مطلوب من جميع المستخدمين.', 'Required for all users.')
+        : L('مطلوب من المديرين فقط. ويمكن لأي مستخدم تفعيله لحسابه.', 'Required for administrators only. Any user can turn it on for their own account.')),
+      button(required ? L('اشتراطه على المديرين فقط', 'Require it for administrators only') : L('اشتراطه على الجميع', 'Require it for everyone'), () => confirmDialog({
+        title: L('تغيير سياسة الدخول؟', 'Change the sign-in policy?'),
+        message: required
+          ? L('لن يُطلب التحقق بخطوتين من المحللين والمشاهدين الجدد. من فعّله يبقى عنده.', 'Analysts and viewers no longer have to set it up. It stays on for those who have it.')
+          : L('من لم يفعّله لن يصل إلى بيانات المؤسسة حتى يُعدّ هاتفه.', 'Users who have not set it up cannot reach the data until they do.'),
+        confirmLabel: L('تغيير السياسة', 'Change policy'),
+        onConfirm: async () => {
+          await userApi.setPolicy(ctx.orgId, !required);
+          refreshPolicy();
+        },
+      }))));
+  }
+
   const refresh = loadInto(results, () => userApi.list(ctx.orgId), (users) => table([
     { label: L('الاسم', 'Name'), cell: (user) => user.full_name },
     { label: t('login.email'), cell: (user) => code(user.email) },
@@ -82,6 +109,10 @@ export function usersPage(ctx) {
         return user.must_change_password ? badge(L('لم يغيّر كلمة المرور المؤقتة', 'Temporary password'), 'warning') : badge(L('نشط', 'Active'), 'success');
       },
     },
+    ctx.user.mfa_available ? {
+      label: L('التحقق بخطوتين', 'Two-step sign-in'),
+      cell: (user) => (user.mfa_enabled ? badge(L('مفعّل', 'On'), 'success') : badge(L('غير مفعّل', 'Off'))),
+    } : null,
     { label: L('أُضيف', 'Added'), cell: (user) => day(user.created_at) },
     {
       label: L('إجراءات', 'Actions'), actions: true,
@@ -89,15 +120,17 @@ export function usersPage(ctx) {
         button(L('تعديل', 'Edit'), () => edit(user)),
         user.id === ctx.user.id ? null : [
           user.is_active ? button(L('إعادة تعيين كلمة المرور', 'Reset password'), () => reset(user)) : null,
+          user.mfa_enabled ? button(L('هاتف مفقود', 'Lost phone'), () => resetTwoStep(user)) : null,
           button(user.is_active ? L('تعطيل', 'Deactivate') : L('تفعيل', 'Activate'), () => setActive(user, !user.is_active)),
         ]),
     },
-  ], users, L('المستخدمون', 'Users'), { wide: true }));
+  ].filter(Boolean), users, L('المستخدمون', 'Users'), { wide: true }));
 
   return page(
     pageHeader(L('المستخدمون', 'Users'), L('من يمكنه الدخول إلى بيانات مؤسستك وما الذي يمكنه فعله.', 'Who can access your institution’s data, and what they can do.'), [
       button(L('إضافة مستخدم', 'Add user'), add, { variant: 'primary' }),
     ]),
     card(L('حسابات المؤسسة', 'Accounts'), results),
+    ctx.user.mfa_available ? card(L('التحقق بخطوتين', 'Two-step sign-in'), policy) : null,
   );
 }

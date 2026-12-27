@@ -13,6 +13,7 @@ import { getState, setLang, setState, setTheme, subscribe } from './core/store.j
 import { currentRoute, startRouter } from './core/router.js';
 import { setLanguage, t } from './i18n/index.js';
 import { adoptToken, restoreSession, signIn, signOut } from './auth/auth.js';
+import { CODE_NEEDED, createTwoStep } from './auth/two-step.js';
 import { authApi } from './api/endpoints.js';
 import { button, emptyState, linkButton, notify } from './ui/components.js';
 import { icon } from './ui/icons.js';
@@ -112,7 +113,7 @@ const brandMark = () =>
 
 // ---------- Signed-out screens ----------
 
-function authScreen({ title, subtitle, fields, submitLabel, busyLabel, onSubmit, message, footer }) {
+function authScreen({ title, subtitle, fields, submitLabel, busyLabel, onSubmit, message, content, footer }) {
   const controls = fields.map((spec) => [spec.name, createControl({ ...spec, required: true })]);
   const failure = h('div', { class: 'form-error', role: 'alert', hidden: !message }, message || '');
   const submit = h('button', { type: 'submit', class: 'btn btn--primary btn--block' }, submitLabel);
@@ -146,6 +147,7 @@ function authScreen({ title, subtitle, fields, submitLabel, busyLabel, onSubmit,
         h('h1', {}, title),
         h('p', { class: 'auth__sub' }, subtitle),
         failure,
+        content,
         ...controls.map(([, control]) => control.element),
         submit,
         footer)));
@@ -167,6 +169,10 @@ function loginScreen() {
       try {
         await signIn(email, password);
       } catch (error) {
+        if (error?.detail === CODE_NEEDED) {
+          root.replaceChildren(twoStep.codeScreen({ email, password }));
+          return;
+        }
         if (error?.kind === 'unauthorized') error.userMessage = t('login.invalidCredentials');
         throw error;
       }
@@ -207,6 +213,7 @@ function passwordScreen({ forced }) {
 // ---------- Shell ----------
 
 let changingPassword = false;
+const twoStep = createTwoStep({ authScreen, redraw: () => render() });
 let leaveCallbacks = [];
 let activeSection = null;
 
@@ -267,6 +274,7 @@ function shell(user, can) {
     h('div', { class: 'account__menu' },
       h('p', {}, h('strong', {}, user.full_name), h('br'), h('span', { class: 'code' }, user.email), h('br'), roleLabel(user.role)),
       button(L('تغيير كلمة المرور', 'Change password'), () => { changingPassword = true; render(); }),
+      user.mfa_available ? button(L('التحقق بخطوتين', 'Two-step sign-in'), twoStep.open) : null,
       button(t('common.signOut'), signOut)));
 
   container.addEventListener('keydown', (event) => {
@@ -300,7 +308,8 @@ function shell(user, can) {
 
 function renderPage({ focus = false } = {}) {
   const { user } = getState();
-  if (!user || user.must_change_password || changingPassword) return;
+  // Another screen is shown in place of the pages.
+  if (!user || !root.querySelector('.app-shell')) return;
 
   leavePage();
   closeAllDialogs();
@@ -334,7 +343,10 @@ function render() {
   closeAllDialogs();
 
   const { user } = getState();
-  if (!user) {
+  const step = twoStep.screen(user);
+  if (step) {
+    root.replaceChildren(step);
+  } else if (!user) {
     changingPassword = false;
     document.title = t('app.name');
     root.replaceChildren(loginScreen());

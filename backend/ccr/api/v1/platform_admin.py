@@ -16,12 +16,14 @@ from ccr.db.session import get_db
 from ccr.models import Organization, User, UserRole
 from ccr.schemas.user import (
     AdminCreate,
+    AdminEmail,
     BankCreate,
     BankOnboarded,
     BankRead,
     BankUpdate,
     UserWithTemporaryPassword,
 )
+from ccr.services import two_step
 from ccr.services.audit import record_audit_event
 from ccr.services.user_management import UserManagementError, add_user
 
@@ -222,3 +224,35 @@ def add_bank_admin(
     db.commit()
     db.refresh(admin)
     return {"user": admin, "temporary_password": temporary_password}
+
+
+@router.post(
+    "/organizations/{organization_id}/admins/reset-two-step",
+    status_code=204,
+)
+def reset_bank_admin_two_step(
+    organization_id: uuid.UUID,
+    payload: AdminEmail,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_platform_admin),
+):
+    """For a bank administrator who lost their phone and recovery codes."""
+
+    bank = _get_bank_or_404(db, organization_id)
+    admin = db.scalars(
+        select(User)
+        .where(
+            User.organization_id == bank.id,
+            func.lower(User.email) == payload.email.lower(),
+            User.role == UserRole.ADMIN.value,
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).first()
+    if admin is None:
+        raise HTTPException(
+            status_code=404,
+            detail="This bank has no administrator with this email address.",
+        )
+    two_step.reset(db, admin, user)
+    db.commit()

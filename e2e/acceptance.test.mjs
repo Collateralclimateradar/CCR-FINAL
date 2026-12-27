@@ -7,6 +7,7 @@
 // save an image of every page, size, language and theme.
 
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { after, before, describe, test } from 'node:test';
@@ -673,6 +674,101 @@ step('the web app does not open inside another website', async () => {
   await frame.getByText('cannot be opened inside another page').waitFor();
   assert.equal(await frame.locator('input').count(), 0);
   await user.context().close();
+});
+
+/** The code that an authenticator app shows, by the same public standard. */
+function phoneCode(secret, steps = 0) {
+  const bits = [...secret].map((letter) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const time = Buffer.alloc(8);
+  time.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + steps));
+  const digest = createHmac('sha1', key).update(time).digest();
+  const number = digest.readUInt32BE(digest[19] & 15) & 0x7fffffff;
+  return String(number % 1e6).padStart(6, '0');
+}
+
+step('an administrator signs in with a code from the phone', async () => {
+  await fetch(`${WEB}/test/two-step/on`, { method: 'POST' });
+  try {
+    const other = await open({ viewport: { width: 820, height: 1180 } });
+    const shot = async (name) => { if (SHOTS) await other.screenshot({ path: `${SHOTS}/two-step-${name}.png`, fullPage: true }); };
+    const submit = () => other.click('button[type=submit]');
+    await signIn(other, accounts.other);
+    await other.getByRole('heading', { name: 'Two-step sign-in' }).waitFor();
+    assert.equal(await other.locator('.nav').count(), 0);
+    await shot('password');
+    await other.fill('input[name=password]', accounts.other.password);
+    await submit();
+
+    const secret = await other.getByTestId('two-step-secret').textContent();
+    // The picture must really load under the content security policy.
+    assert.equal(await other.locator('.two-step__qr').evaluate((image) => image.decode().then(() => image.naturalWidth > 0)), true);
+    await shot('phone');
+    await other.fill('input[name=code]', '000000x');
+    await submit();
+    await other.getByRole('alert').filter({ hasText: 'incorrect' }).waitFor();
+    await other.fill('input[name=code]', phoneCode(secret));
+    await submit();
+    await other.getByTestId('recovery-codes').waitFor();
+    const codes = await other.getByTestId('recovery-codes').locator('li').allTextContents();
+    assert.equal(codes.length, 10);
+    await shot('recovery');
+    await other.getByRole('button', { name: 'I saved them' }).click();
+    await other.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+
+    const leave = async () => {
+      await other.click('.account summary');
+      await other.getByRole('button', { name: 'Sign out' }).click();
+      await other.waitForSelector('input[name=email]');
+    };
+    // The password alone does not open the account. A used code does not either.
+    const withCode = async (code) => {
+      await signIn(other, accounts.other);
+      await other.getByRole('heading', { name: 'Verification code' }).waitFor();
+      await other.fill('input[name=code]', code);
+      await submit();
+    };
+    await leave();
+    await withCode(phoneCode(secret, -1));
+    await other.getByRole('alert').filter({ hasText: 'already used' }).waitFor();
+    await shot('code');
+    await other.fill('input[name=code]', phoneCode(secret, 1));
+    await submit();
+    await other.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+
+    await other.goto(`${WEB}/#/users`);
+    await other.getByText('Required for administrators only').waitFor();
+    await other.getByRole('button', { name: 'Require it for everyone' }).click();
+    await other.locator('dialog[open]').getByRole('button', { name: 'Change policy' }).click();
+    await other.getByText('Required for all users.').waitFor();
+    await shot('users');
+
+    // A lost phone: a recovery code opens the account, and a new phone is set up.
+    await leave();
+    await withCode(codes[0]);
+    await other.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+    await other.click('.account summary');
+    await other.getByRole('button', { name: 'Two-step sign-in' }).click();
+    await other.getByText('Recovery codes left: 9').waitFor();
+    await shot('manage');
+    await other.fill('input[name=password]', accounts.other.password);
+    await other.fill('input[name=code]', codes[1]);
+    await submit();
+    await other.getByRole('button', { name: 'Continue' }).waitFor();
+    await other.context().close();
+
+    const arabic = await open({ lang: 'ar', theme: 'dark', viewport: { width: 390, height: 844 } });
+    await signIn(arabic, accounts.other);
+    await arabic.getByRole('heading', { name: 'التحقق بخطوتين' }).waitFor();
+    await arabic.fill('input[name=password]', accounts.other.password);
+    await arabic.getByRole('button', { name: 'متابعة' }).click();
+    await arabic.getByTestId('two-step-secret').waitFor();
+    assert.equal(await arabic.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    if (SHOTS) await arabic.screenshot({ path: `${SHOTS}/two-step-ar.png`, fullPage: true });
+    await arabic.context().close();
+  } finally {
+    await fetch(`${WEB}/test/two-step/off`, { method: 'POST' });
+  }
 });
 
 // It signs out at the end, which ends every session of the account. So it uses

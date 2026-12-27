@@ -153,7 +153,8 @@ def loan_guidance(
 
 # Recorded for security and cost. They change nothing in the records.
 NOT_WORK = (
-    "user.signed_in", "user.signed_out", "user.sign_in_failed", AI_CALL_ACTION,
+    "user.signed_in", "user.signed_out", "user.sign_in_failed",
+    "user.code_failed", AI_CALL_ACTION,
 )
 
 

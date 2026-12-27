@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(default="", repr=False)
     jwt_expire_minutes: int = Field(default=30, ge=1, le=1440)
 
+    # Protects the secrets of two-step sign-in. At least 32 characters. Without
+    # it, nobody can turn two-step sign-in on. If it changes, everybody who
+    # uses two-step sign-in must set it up again, so keep a copy.
+    mfa_encryption_key: str = Field(default="", repr=False)
+
     # Database configuration.
     database_url: str
 

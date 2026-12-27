@@ -35,6 +35,7 @@ from ccr.api.v1.loans import router as loans_router
 from ccr.api.v1.mizan_tests import router as mizan_tests_router
 from ccr.api.v1.organizations import router as organizations_router
 from ccr.api.v1.platform_admin import router as platform_admin_router
+from ccr.api.v1.users import policy_router as sign_in_policy_router
 from ccr.api.v1.users import router as users_router
 
 
@@ -58,6 +59,7 @@ api_router.include_router(daily_brief_router)
 api_router.include_router(guidance_router)
 api_router.include_router(mizan_tests_router)
 api_router.include_router(users_router)
+api_router.include_router(sign_in_policy_router)
 
 # Internal CCR platform administration.
 api_router.include_router(platform_admin_router)

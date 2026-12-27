@@ -99,7 +99,10 @@ def test_production_without_a_jwt_secret_is_reported():
     assert any("CORS" in p for p in problems(
         environment="production", jwt_secret="x" * 32, cors_allowed_origins=""))
     assert problems(
-        environment="production", jwt_secret="x" * 32, cors_allowed_origins="https://x") == []
+        environment="production", jwt_secret="x" * 32, cors_allowed_origins="https://x",
+        mfa_encryption_key="x" * 32) == []
+    assert any("MFA_ENCRYPTION_KEY" in p for p in problems(
+        environment="production", mfa_encryption_key="short"))
 
 
 def test_bootstrap_script_expects_the_current_migration_head():
