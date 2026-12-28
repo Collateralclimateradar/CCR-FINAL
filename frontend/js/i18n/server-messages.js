@@ -10,6 +10,8 @@ export const serverMessagesAr = {
   'Two-step sign-in setup required.': 'مؤسستك تشترط التحقق بخطوتين. حدّث الصفحة لإعداده.',
   'Two-step sign-in is not configured.': 'لم يتم إعداد التحقق بخطوتين على الخادم.',
   'Two-step sign-in is already on.': 'التحقق بخطوتين مفعّل بالفعل.',
+  'This bank has no administrator with this email address who still has a temporary password.': 'لا يوجد في هذا البنك مدير بهذا البريد ما زالت كلمة مروره مؤقتة.',
+  'Choose a shorter period for this file.': 'اختر فترة أقصر لهذا الملف.',
   'Two-step sign-in is off.': 'التحقق بخطوتين غير مفعّل.',
   'This bank has no administrator with this email address.': 'لا يوجد في هذا البنك مدير بهذا البريد.',
   'The password is too easy to guess.': 'كلمة المرور سهلة التخمين. ابتعد عن الكلمات الشائعة واسمك والسنوات.',

@@ -35,7 +35,7 @@ import uvicorn  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from openpyxl import Workbook  # noqa: E402
-from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy import create_engine, text, update  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
@@ -225,6 +225,15 @@ class WebApp(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path in ("/test/climate-source/on", "/test/climate-source/off"):
             source.available = self.path.endswith("/on")
+            self.send_response(204)
+        elif self.path == "/test/expire-temporary-passwords":
+            with Session(create_engine(os.environ["DATABASE_URL"])) as db:
+                db.execute(
+                    update(User)
+                    .where(User.must_change_password)
+                    .values(temporary_password_expires_at=User.created_at)
+                )
+                db.commit()
             self.send_response(204)
         elif self.path in ("/test/two-step/on", "/test/two-step/off"):
             # Off at first, so that the other steps sign in with a password.

@@ -98,6 +98,11 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         nullable=False,
     )
 
+    # After this, an administrator must issue a new temporary password.
+    temporary_password_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
+
     # Two-step sign-in. The secret is encrypted. It counts only once
     # mfa_enabled_at is set.
     mfa_secret: Mapped[str | None] = mapped_column(String(255))

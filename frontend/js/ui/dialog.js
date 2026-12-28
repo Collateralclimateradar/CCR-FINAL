@@ -178,8 +178,8 @@ export function showTemporaryPassword({ user, temporary_password: password }) {
     title: L('كلمة المرور المؤقتة', 'Temporary password'),
     content: h('div', {},
       h('p', {}, L(
-        'سلّمها إلى المستخدم عبر قناة آمنة. لن تظهر مرة أخرى، وسيُطلب منه تغييرها عند أول دخول.',
-        'Give it to the user through a secure channel. It will not be shown again, and they must change it when they first sign in.',
+        'سلّمها إلى المستخدم عبر قناة آمنة. تنتهي بعد 3 أيام ولن تظهر مرة أخرى، وسيُطلب منه تغييرها عند أول دخول.',
+        'Give it to the user through a secure channel. It works for 3 days and will not be shown again. They must change it when they first sign in.',
       )),
       h('dl', { class: 'facts' },
         h('div', { class: 'facts__item' }, h('dt', {}, t('login.email')), h('dd', {}, h('span', { class: 'code' }, user.email))),

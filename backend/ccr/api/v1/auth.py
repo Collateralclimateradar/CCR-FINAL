@@ -39,11 +39,16 @@ from ccr.services.user_management import (
     WeakPasswordError,
     WrongPasswordError,
     change_own_password,
+    temporary_password_expired,
 )
 
 logger = logging.getLogger(__name__)
 
 CODE_NEEDED = "Enter the code from your authenticator app."
+PASSWORD_EXPIRED = (
+    "This temporary password has expired. "
+    "Ask your administrator for a new one."
+)
 WRONG_CODE = "The code is incorrect or was already used."
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -146,6 +151,9 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     organization = db.get(Organization, user.organization_id)
     if organization is None or not organization.is_active:
         raise _bad_login()
+
+    if temporary_password_expired(user):
+        raise HTTPException(status_code=401, detail=PASSWORD_EXPIRED)
 
     if user.mfa_enabled and two_step.is_switched_on():
         # The count of attempts goes on, so that codes cannot be guessed.

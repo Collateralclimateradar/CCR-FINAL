@@ -143,6 +143,10 @@ export const auditApi = {
       query: { limit, offset, action, entity_type: entityType, created_from: from, created_to: to },
       as: 'page',
     }),
+  download: (orgId, { action, from, to } = {}) =>
+    request(`${org(orgId)}/audit-logs/export`, {
+      query: { action, created_from: from, created_to: to }, as: 'file', timeoutMs: BATCH_TIMEOUT_MS,
+    }),
 };
 
 function uploadForm(file, { mapping, sheet } = {}) {
@@ -249,6 +253,8 @@ export const platformApi = {
     patch(`/platform-admin/organizations/${id(bankId, 'Organization ID')}`, { is_active: isActive }),
   addAdmin: (bankId, payload) =>
     post(`/platform-admin/organizations/${id(bankId, 'Organization ID')}/admins`, payload),
+  renewAdminPassword: (bankId, payload) =>
+    post(`/platform-admin/organizations/${id(bankId, 'Organization ID')}/admins/renew-temporary-password`, payload),
   resetAdminTwoStep: (bankId, payload) =>
     post(`/platform-admin/organizations/${id(bankId, 'Organization ID')}/admins/reset-two-step`, payload),
 };

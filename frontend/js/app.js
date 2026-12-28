@@ -173,7 +173,9 @@ function loginScreen() {
           root.replaceChildren(twoStep.codeScreen({ email, password }));
           return;
         }
-        if (error?.kind === 'unauthorized') error.userMessage = t('login.invalidCredentials');
+        if (error?.detail === PASSWORD_EXPIRED) {
+          error.userMessage = L('انتهت صلاحية كلمة المرور المؤقتة. اطلب واحدة جديدة من المدير.', PASSWORD_EXPIRED);
+        } else if (error?.kind === 'unauthorized') error.userMessage = t('login.invalidCredentials');
         throw error;
       }
     },
@@ -212,6 +214,7 @@ function passwordScreen({ forced }) {
 
 // ---------- Shell ----------
 
+const PASSWORD_EXPIRED = 'This temporary password has expired. Ask your administrator for a new one.';
 let changingPassword = false;
 const twoStep = createTwoStep({ authScreen, redraw: () => render() });
 let leaveCallbacks = [];

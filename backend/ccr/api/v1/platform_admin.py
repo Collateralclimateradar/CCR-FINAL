@@ -25,8 +25,11 @@ from ccr.schemas.user import (
 )
 from ccr.services import two_step
 from ccr.services.audit import record_audit_event
-from ccr.services.user_management import UserManagementError, add_user
-
+from ccr.services.user_management import (
+    UserManagementError,
+    add_user,
+    renew_first_password,
+)
 router = APIRouter(
     prefix="/platform-admin",
     tags=["platform-admin"],
@@ -256,3 +259,36 @@ def reset_bank_admin_two_step(
         )
     two_step.reset(db, admin, user)
     db.commit()
+
+
+@router.post(
+    "/organizations/{organization_id}/admins/renew-temporary-password",
+    response_model=UserWithTemporaryPassword,
+)
+def renew_bank_admin_password(
+    organization_id: uuid.UUID,
+    payload: AdminEmail,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_platform_admin),
+):
+    """For a bank administrator whose first password has expired."""
+
+    bank = _get_bank_or_404(db, organization_id)
+    renewed = renew_first_password(
+        db,
+        organization_id=bank.id,
+        email=payload.email,
+        actor_user_id=user.id,
+    )
+    if renewed is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "This bank has no administrator with this email address "
+                "who still has a temporary password."
+            ),
+        )
+    admin, temporary_password = renewed
+    db.commit()
+    db.refresh(admin)
+    return {"user": admin, "temporary_password": temporary_password}

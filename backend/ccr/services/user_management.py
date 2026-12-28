@@ -3,6 +3,7 @@
 import re
 import secrets
 import uuid
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +13,9 @@ from ccr.core.security import hash_password, verify_password
 from ccr.models import Organization, User, UserRole
 from ccr.services import two_step
 from ccr.services.audit import record_audit_event
+from ccr.services.timestamps import as_utc
+
+TEMPORARY_PASSWORD_LIFE = timedelta(days=3)
 
 MIN_PASSWORD_LENGTH = 12
 MIN_DISTINCT_CHARACTERS = 5
@@ -56,8 +60,71 @@ def _snapshot(user: User) -> dict:
     }
 
 
-def _temporary_password() -> str:
-    return secrets.token_urlsafe(15)
+def _set_temporary_password(user: User) -> str:
+    password = secrets.token_urlsafe(15)
+    user.password_hash = hash_password(password)
+    user.must_change_password = True
+    user.temporary_password_expires_at = (
+        datetime.now(timezone.utc) + TEMPORARY_PASSWORD_LIFE
+    )
+    return password
+
+
+def temporary_password_expired(user: User) -> bool:
+    expires_at = user.temporary_password_expires_at
+    return (
+        user.must_change_password
+        and expires_at is not None
+        and as_utc(expires_at) <= datetime.now(timezone.utc)
+    )
+
+
+def _replace_password(
+    db: Session, user: User, actor_user_id: uuid.UUID
+) -> str:
+    """Issue a temporary password and end the sessions of the user."""
+
+    temporary_password = _set_temporary_password(user)
+    user.token_version += 1
+    record_audit_event(
+        db,
+        organization_id=user.organization_id,
+        actor_user_id=actor_user_id,
+        action="user.password_reset",
+        entity_type="user",
+        entity_id=user.id,
+    )
+    return temporary_password
+
+
+def renew_first_password(
+    db: Session,
+    *,
+    organization_id: uuid.UUID,
+    email: str,
+    actor_user_id: uuid.UUID,
+) -> tuple[User, str] | None:
+    """For a bank administrator who has not chosen a password yet.
+
+    Accounts with their own password are left alone, so that CCR cannot take
+    over the account of a bank. The caller commits.
+    """
+
+    user = db.scalars(
+        select(User)
+        .where(
+            User.organization_id == organization_id,
+            func.lower(User.email) == email.lower(),
+            User.role == UserRole.ADMIN.value,
+            User.is_active,
+            User.must_change_password,
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).first()
+    if user is None:
+        return None
+    return user, _replace_password(db, user, actor_user_id)
 
 
 def list_users(db: Session, organization_id: uuid.UUID) -> list[User]:
@@ -89,15 +156,13 @@ def add_user(
     if db.scalar(select(User.id).where(func.lower(User.email) == email)):
         raise UserConflictError("This email address cannot be used.")
 
-    temporary_password = _temporary_password()
     user = User(
         organization_id=organization_id,
         email=email,
         full_name=full_name,
         role=role,
-        password_hash=hash_password(temporary_password),
-        must_change_password=True,
     )
+    temporary_password = _set_temporary_password(user)
     db.add(user)
 
     try:
@@ -233,19 +298,7 @@ def reset_password(
         db.rollback()
         raise UserConflictError("Use change password for your own account.")
 
-    temporary_password = _temporary_password()
-    user.password_hash = hash_password(temporary_password)
-    user.must_change_password = True
-    user.token_version += 1
-
-    record_audit_event(
-        db,
-        organization_id=organization_id,
-        actor_user_id=actor_user_id,
-        action="user.password_reset",
-        entity_type="user",
-        entity_id=user.id,
-    )
+    temporary_password = _replace_password(db, user, actor_user_id)
     db.commit()
     db.refresh(user)
     return user, temporary_password
@@ -316,6 +369,7 @@ def change_own_password(
 
     user.password_hash = hash_password(new_password)
     user.must_change_password = False
+    user.temporary_password_expires_at = None
     user.token_version += 1
 
     record_audit_event(

@@ -129,6 +129,20 @@ step('a platform administrator onboards a bank', async () => {
     await page.getByRole('button', { name: 'Add bank' }).click();
     await fillDialog({ name, admin_full_name: `${name} Administrator`, admin_email: `${key}@ccr-e2e.com` });
     await submitDialog();
+    if (key === 'other') {
+      // The first password was not used in time, so CCR issues a new one.
+      const expired = await dialog().getByTestId('temporary-password').textContent();
+      await page.keyboard.press('Escape');
+      await fetch(`${WEB}/test/expire-temporary-passwords`, { method: 'POST' });
+      const late = await open();
+      await signIn(late, { email: 'other@ccr-e2e.com', password: expired });
+      await late.getByRole('alert').filter({ hasText: 'has expired' }).waitFor();
+      await late.context().close();
+      await page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: 'New password' }).click();
+      await fillDialog({ email: 'other@ccr-e2e.com' });
+      await submitDialog();
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/banks-renewed.png`, fullPage: true });
+    }
     accounts[key] = await activate(`${key}@ccr-e2e.com`);
   }
   await page.getByRole('cell', { name: 'Falcon Bank' }).waitFor();
@@ -585,6 +599,18 @@ step('the audit log shows who changed what', async () => {
   await page.getByRole('button', { name: 'View details' }).first().click();
   await dialog().getByText('Deira').waitFor();
   await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('button', { name: 'Download CSV' }).count(), 0);
+  await signOut();
+
+  await signIn(page, accounts.admin);
+  await page.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+  await go('audit', 'Audit log');
+  await page.getByLabel('Action').selectOption('collateral.updated');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).click()]);
+  const lines = readFileSync(await file.path(), 'utf8').trim().split('\r\n');
+  assert.equal(file.suggestedFilename(), 'ccr-audit-log.csv');
+  assert.ok(lines.length > 1 && lines.slice(1).every((line) => line.includes('collateral.updated')));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/audit-download.png`, fullPage: true });
   await signOut();
 });
 
