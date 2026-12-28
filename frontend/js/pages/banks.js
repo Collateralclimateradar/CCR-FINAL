@@ -44,6 +44,17 @@ export function banksPage(ctx) {
     },
   });
 
+  const renewPassword = (bank) => formDialog({
+    title: L(`كلمة مرور مؤقتة جديدة لمدير في ${bank.name}`, `New temporary password for an administrator of ${bank.name}`),
+    intro: L('لمدير لم يختر كلمة مروره بعد وانتهت المؤقتة. لا يعمل مع مدير لديه كلمة مرور خاصة به.', 'For an administrator whose temporary password expired before they chose their own. It does not work for an administrator who already has their own password.'),
+    submitLabel: L('إصدار كلمة مرور', 'Issue password'),
+    fields: [{ name: 'email', label: email, type: 'email', required: true, maxlength: 320, wide: true }],
+    onSubmit: async (values) => {
+      const admin = await platformApi.renewAdminPassword(bank.id, values);
+      setTimeout(() => showTemporaryPassword(admin));
+    },
+  });
+
   const resetAdmin = (bank) => formDialog({
     title: L(`هاتف مفقود لمدير في ${bank.name}`, `Lost phone of an administrator of ${bank.name}`),
     intro: L('تأكد أولًا من هوية الشخص عبر قناة تعرفها. ستنتهي جلساته ويُعدّ هاتفًا جديدًا عند الدخول. كلمة المرور لا تتغير، ويظهر الإجراء في سجل تدقيق البنك.', 'First confirm who is asking, through a channel you already know. They are signed out and set up a new phone at the next sign-in. The password stays the same, and the bank sees this in its audit log.'),
@@ -80,6 +91,7 @@ export function banksPage(ctx) {
       label: L('إجراءات', 'Actions'), actions: true,
       cell: (bank) => (bank.is_internal ? '—' : h('div', { class: 'toolbar' },
         button(L('إضافة مدير', 'Add administrator'), () => addAdmin(bank)),
+        button(L('كلمة مرور جديدة', 'New password'), () => renewPassword(bank)),
         ctx.user.mfa_available ? button(L('هاتف مفقود', 'Lost phone'), () => resetAdmin(bank)) : null,
         button(bank.is_active ? L('إيقاف', 'Suspend') : L('إعادة التفعيل', 'Reactivate'), () => setActive(bank)))),
     },

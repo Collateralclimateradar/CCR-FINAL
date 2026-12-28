@@ -26,7 +26,7 @@ Only the climate data source and the AI model are replaced. `SCREENSHOTS=<folder
 ## Deploy
 
 1. Run the **Apply Render Database Migrations** workflow.
-2. Deploy the backend. In production, set `ENVIRONMENT=production`, `JWT_SECRET` and `CORS_ALLOWED_ORIGINS`.
+2. Deploy the backend. In production, set `ENVIRONMENT=production`, `JWT_SECRET`, `MFA_ENCRYPTION_KEY` and `CORS_ALLOWED_ORIGINS`.
 3. Deploy the frontend. The new pages need the new API, so keep this order.
 
 The API address is in `frontend/index.html`, in both `ccr-api-base` and the content security policy. Change both together, also for local development.
@@ -35,7 +35,9 @@ The API address is in `frontend/index.html`, in both `ccr-api-base` and the cont
 
 - **Climate data:** check live results for all seven emirates. The tests use a controlled source.
 - **Satellite imagery:** set a licensed ArcGIS key in `frontend/index.html`, restricted to the CCR website. Without it, the map shows streets and says so.
-- **Operations:** set up backups, monitoring and an independent security test.
+- **Hosting:** agree with each bank and its compliance team where the data is kept before any real record is loaded. Central Bank of the UAE rules on outsourcing cover this.
+- **Database:** use a paid plan with automatic backups. Keep backup files in private storage, not in this public repository.
+- **Operations:** set up monitoring and an independent security test.
 
 Hazard levels describe an administrative area. They are not an engineering assessment of a property or an estimate of financial loss.
 

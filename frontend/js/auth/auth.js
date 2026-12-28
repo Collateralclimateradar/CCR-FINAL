@@ -33,6 +33,11 @@ let authOperationId = 0;
 setAuthHooks({
   getToken: () => getState().session?.token ?? null,
   onUnauthorized: () => endSession('expired'),
+  // Two-step sign-in became required while the page was open.
+  onSetupRequired: () => {
+    const { user } = getState();
+    if (user && !user.mfa_setup_required) setState({ user: { ...user, mfa_setup_required: true } });
+  },
 });
 
 // ---------- Session storage ----------

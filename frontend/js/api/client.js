@@ -16,9 +16,13 @@ export class ApiError extends Error {
   }
 }
 
+// The server refuses everything else until the user has set up their phone.
+const SETUP_REQUIRED = 'Two-step sign-in setup required.';
+
 let hooks = {
   getToken: () => null,
   onUnauthorized: () => {},
+  onSetupRequired: () => {},
 };
 
 export function setAuthHooks(next = {}) {
@@ -28,6 +32,10 @@ export function setAuthHooks(next = {}) {
 
   if (typeof next.onUnauthorized === 'function') {
     hooks.onUnauthorized = next.onUnauthorized;
+  }
+
+  if (typeof next.onSetupRequired === 'function') {
+    hooks.onSetupRequired = next.onSetupRequired;
   }
 }
 
@@ -264,6 +272,10 @@ export async function request(path, {
         // Authentication callback errors must not hide
         // the original HTTP authentication error.
       }
+    }
+
+    if (error.detail === SETUP_REQUIRED && auth && hooks.getToken() === token) {
+      hooks.onSetupRequired();
     }
 
     throw error;

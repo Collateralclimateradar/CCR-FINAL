@@ -129,6 +129,20 @@ step('a platform administrator onboards a bank', async () => {
     await page.getByRole('button', { name: 'Add bank' }).click();
     await fillDialog({ name, admin_full_name: `${name} Administrator`, admin_email: `${key}@ccr-e2e.com` });
     await submitDialog();
+    if (key === 'other') {
+      // The first password was not used in time, so CCR issues a new one.
+      const expired = await dialog().getByTestId('temporary-password').textContent();
+      await page.keyboard.press('Escape');
+      await fetch(`${WEB}/test/expire-temporary-passwords`, { method: 'POST' });
+      const late = await open();
+      await signIn(late, { email: 'other@ccr-e2e.com', password: expired });
+      await late.getByRole('alert').filter({ hasText: 'has expired' }).waitFor();
+      await late.context().close();
+      await page.getByRole('row').filter({ hasText: name }).getByRole('button', { name: 'New password' }).click();
+      await fillDialog({ email: 'other@ccr-e2e.com' });
+      await submitDialog();
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/banks-renewed.png`, fullPage: true });
+    }
     accounts[key] = await activate(`${key}@ccr-e2e.com`);
   }
   await page.getByRole('cell', { name: 'Falcon Bank' }).waitFor();
@@ -585,6 +599,18 @@ step('the audit log shows who changed what', async () => {
   await page.getByRole('button', { name: 'View details' }).first().click();
   await dialog().getByText('Deira').waitFor();
   await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('button', { name: 'Download CSV' }).count(), 0);
+  await signOut();
+
+  await signIn(page, accounts.admin);
+  await page.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+  await go('audit', 'Audit log');
+  await page.getByLabel('Action').selectOption('collateral.updated');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).click()]);
+  const lines = readFileSync(await file.path(), 'utf8').trim().split('\r\n');
+  assert.equal(file.suggestedFilename(), 'ccr-audit-log.csv');
+  assert.ok(lines.length > 1 && lines.slice(1).every((line) => line.includes('collateral.updated')));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/audit-download.png`, fullPage: true });
   await signOut();
 });
 
@@ -686,6 +712,21 @@ function phoneCode(secret, steps = 0) {
   const number = digest.readUInt32BE(digest[19] & 15) & 0x7fffffff;
   return String(number % 1e6).padStart(6, '0');
 }
+
+step('a page that was open when two-step sign-in became required asks for it', async () => {
+  const other = await open();
+  await signIn(other, accounts.other);
+  await other.getByRole('heading', { level: 1, name: 'Overview' }).waitFor();
+  await fetch(`${WEB}/test/two-step/on`, { method: 'POST' });
+  try {
+    await other.goto(`${WEB}/#/loans`);
+    await other.getByRole('heading', { name: 'Two-step sign-in' }).waitFor({ timeout: 5000 });
+    assert.equal(await other.locator('.nav').count(), 0);
+  } finally {
+    await fetch(`${WEB}/test/two-step/off`, { method: 'POST' });
+  }
+  await other.context().close();
+});
 
 step('an administrator signs in with a code from the phone', async () => {
   await fetch(`${WEB}/test/two-step/on`, { method: 'POST' });

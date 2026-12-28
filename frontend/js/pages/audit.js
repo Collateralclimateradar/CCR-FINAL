@@ -4,7 +4,7 @@ import { auditApi } from '../api/endpoints.js';
 import { h } from '../core/dom.js';
 import en from '../i18n/en.js';
 import {
-  button, card, code, emptyState, facts, loadInto, page, pageHeader, pager, region, table,
+  busyButton, button, card, code, emptyState, facts, loadInto, page, pageHeader, pager, region, saveFile, table,
 } from '../ui/components.js';
 import { auditWeekCard } from '../ui/guidance.js';
 import { openDialog } from '../ui/dialog.js';
@@ -53,9 +53,9 @@ export function auditPage(ctx) {
     return start.toISOString();
   };
 
+  const chosen = () => ({ action: filters.action, from: midnight(filters.from), to: midnight(filters.to, 1) });
   const refresh = loadInto(results, () => auditApi.list(ctx.orgId, {
-    limit: LIMIT, offset: filters.offset, action: filters.action,
-    from: midnight(filters.from), to: midnight(filters.to, 1),
+    limit: LIMIT, offset: filters.offset, ...chosen(),
   }), ({ items, total }) => (items.length ? [
     table([
       { label: L('الوقت', 'Time'), cell: (event) => dateTime(event.created_at) },
@@ -81,6 +81,10 @@ export function auditPage(ctx) {
     card(L('الأحداث', 'Events'), [
       h('div', { class: 'toolbar filters no-print' }, action, dateInput('from', L('من', 'From')), dateInput('to', L('إلى', 'To'))),
       results,
-    ]),
+    ], ctx.role === 'admin' ? {
+      actions: [busyButton(L('تنزيل CSV', 'Download CSV'), async () => {
+        saveFile(await auditApi.download(ctx.orgId, chosen()));
+      })],
+    } : {}),
   );
 }

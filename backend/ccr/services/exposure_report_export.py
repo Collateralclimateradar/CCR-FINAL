@@ -74,7 +74,7 @@ def build_export_rows(
     return header or ["external_reference"], rows
 
 
-def _csv_value(value: object) -> object:
+def csv_value(value: object) -> object:
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -91,7 +91,7 @@ def export_report_csv(report: CollateralClimateExposureReport) -> bytes:
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(header)
-    writer.writerows([_csv_value(value) for value in row] for row in rows)
+    writer.writerows([csv_value(value) for value in row] for row in rows)
     # The byte order mark makes Excel read Arabic text correctly.
     return output.getvalue().encode("utf-8-sig")
 
