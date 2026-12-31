@@ -17,7 +17,7 @@ from ccr.api.v1 import api_router, dev_router
 from ccr.core.body_limit import BodyLimitMiddleware
 from ccr.core.config import Settings, get_settings
 from ccr.core.logging import configure_logging
-from ccr.core.security import MIN_SECRET_LENGTH
+from ccr.core.security import MIN_SECRET_LENGTH, ServerBusyError
 from ccr.db.session import dispose_engine
 from ccr.services.ai_budget import AIBudgetExceeded
 from ccr.services.two_step import MIN_KEY_LENGTH
@@ -122,6 +122,16 @@ def create_app() -> FastAPI:
                     "It will be available again tomorrow."
                 )
             },
+        )
+
+    @app.exception_handler(ServerBusyError)
+    async def _server_busy(request: Request, exc: ServerBusyError):
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "The server is busy. Try again in a few seconds."
+            },
+            headers={"Retry-After": "5"},
         )
 
     @app.exception_handler(DataError)

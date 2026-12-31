@@ -15,6 +15,7 @@ export const serverMessagesAr = {
   'Two-step sign-in is off.': 'التحقق بخطوتين غير مفعّل.',
   'This bank has no administrator with this email address.': 'لا يوجد في هذا البنك مدير بهذا البريد.',
   'The password is too easy to guess.': 'كلمة المرور سهلة التخمين. ابتعد عن الكلمات الشائعة واسمك والسنوات.',
+  'The server is busy. Try again in a few seconds.': 'الخادم مشغول الآن. حاول بعد ثوانٍ.',
   'The request is too large.': 'الطلب أكبر من المسموح.',
   'The password cannot be your email address.': 'لا يمكن أن تكون كلمة المرور بريدك الإلكتروني.',
   'Choose a password you are not using now.': 'اختر كلمة مرور لا تستخدمها حاليًا.',
