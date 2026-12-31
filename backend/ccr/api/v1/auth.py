@@ -1,8 +1,9 @@
 
 """Login routes. These are NOT development-only: they are always available."""
 import logging
+from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -12,6 +13,7 @@ from ccr.api.auth_deps import get_settled_user, get_signed_in_user
 from ccr.core.config import get_settings
 from ccr.core.security import (
     AuthNotConfiguredError,
+    ServerBusyError,
     create_access_token,
     verify_password,
 )
@@ -32,8 +34,12 @@ from ccr.services import two_step
 from ccr.services.audit import record_audit_event
 from ccr.services.login_throttle import (
     TooManyAttemptsError,
+    accept_sign_in,
     clear_attempts,
+    network_address,
     register_attempt,
+    register_sign_in,
+    take_back_sign_in,
 )
 from ccr.services.user_management import (
     WeakPasswordError,
@@ -58,9 +64,9 @@ def _bad_login() -> HTTPException:
     return HTTPException(status_code=401, detail="Invalid email or password.")
 
 
-def _count_attempt(db: Session, email: str) -> None:
+def _count(register: Callable[..., None], db: Session, *values) -> None:
     try:
-        register_attempt(db, email)
+        register(db, *values)
     except TooManyAttemptsError as exc:
         logger.warning("Password attempts are blocked for one account.")
         raise HTTPException(
@@ -68,6 +74,11 @@ def _count_attempt(db: Session, email: str) -> None:
             detail="Too many attempts. Try again later.",
             headers={"Retry-After": str(exc.retry_after_seconds)},
         ) from exc
+
+
+def _client_address(request: Request) -> str | None:
+    header = get_settings().client_address_header
+    return network_address(request.headers.get(header)) if header else None
 
 
 def _record(db: Session, user: User, action: str) -> None:
@@ -123,17 +134,24 @@ def _issue_token(user: User) -> TokenResponse:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    _count_attempt(db, payload.email)
+def login(
+    payload: LoginRequest, request: Request, db: Session = Depends(get_db)
+):
+    address = _client_address(request)
+    _count(register_sign_in, db, payload.email, address)
 
     stmt = select(User).where(func.lower(User.email) == payload.email.lower())
     user = db.scalars(stmt).first()
 
     # Always verify a hash, including when the user does not exist.
-    password_ok = verify_password(
-        user.password_hash if user else None,
-        payload.password,
-    )
+    try:
+        password_ok = verify_password(
+            user.password_hash if user else None,
+            payload.password,
+        )
+    except ServerBusyError:
+        take_back_sign_in(db, payload.email, address)
+        raise
 
     if user is not None and not password_ok:
         # The bank should see it. Recording it before the answer would take
@@ -156,16 +174,17 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail=PASSWORD_EXPIRED)
 
     if user.mfa_enabled and two_step.is_switched_on():
-        # The count of attempts goes on, so that codes cannot be guessed.
         if payload.code is None:
             raise HTTPException(status_code=401, detail=CODE_NEEDED)
+        # Codes are short, so this limit holds for all addresses together.
+        _count(register_attempt, db, "code", user.email)
         if not _use_code(db, user, payload.code):
             _record(db, user, "user.code_failed")
             db.commit()
             raise HTTPException(status_code=401, detail=WRONG_CODE)
 
     token = _issue_token(user)
-    clear_attempts(db, payload.email)
+    accept_sign_in(db, payload.email, address)
     _record(db, user, "user.signed_in")
     db.commit()
     return token
@@ -212,7 +231,7 @@ def change_password(
 ):
     """Change the caller's password and return a token for the new session."""
 
-    _count_attempt(db, user.email)
+    _count(register_attempt, db, "own", user.email)
 
     try:
         change_own_password(
@@ -226,18 +245,18 @@ def change_password(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except WeakPasswordError as exc:
         # The current password was right, so this was not a guess.
-        clear_attempts(db, user.email)
+        clear_attempts(db, "own", user.email)
         db.commit()
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    clear_attempts(db, user.email)
+    clear_attempts(db, "own", user.email)
     db.commit()
     db.refresh(user)
     return _issue_token(user)
 
 
 def _check_password(db: Session, user: User, password: str) -> None:
-    _count_attempt(db, user.email)
+    _count(register_attempt, db, "own", user.email)
     if not verify_password(user.password_hash, password):
         # Not 401: the session itself is still valid.
         raise HTTPException(
@@ -264,7 +283,7 @@ def set_up_two_step(
         )
 
     setup = two_step.begin_setup(db, user)
-    clear_attempts(db, user.email)
+    clear_attempts(db, "own", user.email)
     db.commit()
     return setup
 
@@ -310,5 +329,5 @@ def disable_two_step(
 
     two_step.clear(user)
     _record(db, user, "user.two_step_disabled")
-    clear_attempts(db, user.email)
+    clear_attempts(db, "own", user.email)
     db.commit()

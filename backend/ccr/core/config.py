@@ -1,6 +1,7 @@
 
 """Application settings, read from environment variables (or a .env file)."""
 
+import os
 from functools import lru_cache
 
 from pydantic import Field
@@ -36,6 +37,15 @@ class Settings(BaseSettings):
     # "off" stops asking for codes, and everybody signs in with the password
     # alone. The phones are kept for when it is switched on again.
     two_step_sign_in: bool = True
+
+    # The header in which the proxy in front of the server states the address
+    # of the visitor. Set it only if that proxy replaces what visitors send.
+    # Cloudflare stands in front of every Render service and does so.
+    client_address_header: str = Field(
+        default_factory=lambda: (
+            "cf-connecting-ip" if os.environ.get("RENDER") == "true" else ""
+        )
+    )
 
     # Database configuration.
     database_url: str

@@ -7,6 +7,8 @@
 """
 import threading
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -24,6 +26,10 @@ class AuthNotConfiguredError(RuntimeError):
     """JWT_SECRET is missing or too short, so login must stay disabled."""
 
 
+class ServerBusyError(RuntimeError):
+    """Too many passwords wait to be checked."""
+
+
 class InvalidTokenError(Exception):
     """The token is missing a field, expired, forged, or malformed."""
 
@@ -32,20 +38,35 @@ _hasher = PasswordHasher()
 # Hashing one password needs 64 MB. Without a limit, a flood of sign-ins would
 # use up the memory of the server. The others wait for their turn.
 _hashing = threading.BoundedSemaphore(2)
+# Each one that waits also holds a thread and a database connection. When these
+# places are taken, more sign-ins are refused, so that signed-in users can work.
+_places = threading.BoundedSemaphore(8)
 # Used to spend the same time when the email is unknown (hides which emails exist).
 _DUMMY_HASH = _hasher.hash("dummy-password-used-only-for-timing")
 
 
+@contextmanager
+def _turn() -> Iterator[None]:
+    places = _places
+    if not places.acquire(blocking=False):
+        raise ServerBusyError()
+    try:
+        with _hashing:
+            yield
+    finally:
+        places.release()
+
+
 def hash_password(password: str) -> str:
-    with _hashing:
+    with _turn():
         return _hasher.hash(password)
 
 
 def verify_password(stored_hash: str | None, password: str) -> bool:
-    """True only if the password matches. Never raises for bad input."""
+    """True only if the password matches. Bad input never raises."""
     hash_to_check = stored_hash or _DUMMY_HASH
     try:
-        with _hashing:
+        with _turn():
             matches = _hasher.verify(hash_to_check, password)
     except (VerificationError, InvalidHashError):
         return False
