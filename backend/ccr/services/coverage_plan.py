@@ -23,6 +23,9 @@ class UncoveredLoan:
     # The bank's loan reference, or None when the file has none.
     loan_reference: str | None
     amount: Decimal = ZERO
+    # The whole loan, and all the property that secures it after the shock.
+    loan_balance: Decimal = ZERO
+    value_after: Decimal = ZERO
     properties: list[str] = field(default_factory=list)
     property_types: list[str] = field(default_factory=list)
     emirates: list[str] = field(default_factory=list)
@@ -41,6 +44,8 @@ def uncovered_loans(test: MizanTest) -> list[UncoveredLoan]:
         key = f"loan:{name}" if name else f"row:{item['row_number']}"
         loan = loans.setdefault(key, UncoveredLoan(key, name or None))
         loan.amount += Decimal(item["result"]["uncovered_after"])
+        loan.loan_balance = Decimal(item["loan_balance"])
+        loan.value_after += Decimal(item["result"]["value_after"])
         loan.shock_pct = max(loan.shock_pct, Decimal(item["shock_pct"]))
         loan.properties.append(item["reference"])
         for values, value in (

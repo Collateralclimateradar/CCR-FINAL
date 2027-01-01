@@ -16,9 +16,10 @@ from sqlalchemy.orm import Session
 
 from ccr.models import MizanTest
 from ccr.services.audit import record_audit_event
+from ccr.services.coverage_plan import uncovered_loans
 from ccr.services.mizan_check import check
 from ccr.services.mizan_demo import demo_file
-from ccr.services.mizan_engine import METHOD_VERSION, add_up, calculate
+from ccr.services.mizan_engine import CASES, METHOD_VERSION, add_up, calculate
 from ccr.services.mizan_files import MizanFileError, read_portfolio, read_rates
 
 _UAE_TIME = timezone(timedelta(hours=4))
@@ -250,6 +251,31 @@ def export_test(test: MizanTest) -> bytes:
             for member, line in members.items()
         ],
         ("group", "member"),
+    )
+    if summary["range"]:
+        names = ["loss", "loss_pct", "uncovered_after"]
+        cases = {**summary["range"], "central": summary["totals"]}
+        add(
+            "Range", ["rates", *names],
+            [
+                [case, *(cases[case][name] for name in names)]
+                for case in CASES
+            ],
+            ("rates",),
+        )
+    add(
+        "Uncovered loans",
+        ["loan_reference", "properties", "property_types", "emirates",
+         "loan_balance", "value_after", "uncovered_after"],
+        [
+            [
+                loan.loan_reference, "; ".join(loan.properties),
+                "; ".join(loan.property_types), "; ".join(loan.emirates),
+                loan.loan_balance, loan.value_after, loan.amount,
+            ]
+            for loan in uncovered_loans(test)
+        ],
+        ("loan_reference", "properties", "property_types", "emirates"),
     )
     add(
         "Properties", [*_ITEM_COLUMNS, *_RESULT_COLUMNS, "warnings"],

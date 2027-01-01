@@ -85,6 +85,8 @@ export const mizanApi = {
   get: (orgId, testId) => request(mizan(orgId, testId)),
   items: (orgId, testId, { view, limit, offset }) =>
     request(`${mizan(orgId, testId)}/items`, { query: { view, limit, offset }, as: 'page' }),
+  uncoveredLoans: (orgId, testId, { limit, offset }) =>
+    request(`${mizan(orgId, testId)}/uncovered-loans`, { query: { limit, offset }, as: 'page' }),
   download: (orgId, testId) =>
     request(`${mizan(orgId, testId)}/export`, { as: 'file', timeoutMs: BATCH_TIMEOUT_MS }),
 };

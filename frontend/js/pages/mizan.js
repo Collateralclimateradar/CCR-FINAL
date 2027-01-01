@@ -268,10 +268,20 @@ function itemsCard(ctx, test) {
     h('option', { value: 'warnings' }, L('تحتاج إلى مراجعة', 'To check')),
     h('option', { value: 'left_out' }, L('مستبعدة من الحساب', 'Left out')));
 
-  const refresh = loadInto(target, () => mizanApi.items(ctx.orgId, test.id, { view: view.value, limit: LIMIT, offset: paging.offset }), ({ items, total }) => {
-    if (!items.length) return emptyState(L('لا توجد عقارات في هذا العرض', 'No properties in this view'), null);
+  const load = () => {
+    const part = { limit: LIMIT, offset: paging.offset };
+    return view.value === 'uncovered'
+      ? mizanApi.uncoveredLoans(ctx.orgId, test.id, part)
+      : mizanApi.items(ctx.orgId, test.id, { view: view.value, ...part });
+  };
+  const refresh = loadInto(target, load, ({ items, total }) => {
+    if (!items.length) {
+      return emptyState(view.value === 'uncovered'
+        ? L('كل القروض مغطاة بعد الصدمة', 'Every loan is covered after the shock')
+        : L('لا توجد عقارات في هذا العرض', 'No properties in this view'), null);
+    }
     return [
-      items[0].result ? table([
+      items[0].properties ? uncoveredTable(items) : items[0].result ? table([
         { label: L('العقار', 'Property'), cell: (item) => h('div', {}, h('bdi', { class: 'code' }, item.reference), h('div', { class: 'field__hint' }, mizanTypeLabel(item.property_type))) },
         { label: L('الموقع', 'Location'), cell: (item) => h('div', {}, item.emirate ? placeName(item.emirate) : '—', h('div', { class: 'field__hint' }, L(`المنطقة ${num(item.zone)}`, `Zone ${num(item.zone)}`))) },
         { label: L('الانخفاض', 'Fall'), num: true, cell: ({ result, shock_pct: shock }) => h('div', {}, aed(result.loss), h('div', { class: 'field__hint' }, pct(shock))) },
@@ -283,10 +293,22 @@ function itemsCard(ctx, test) {
     ];
   });
 
-  return card(L('العقارات', 'Properties'), target, {
+  return card(L('العقارات والقروض', 'Properties and loans'), target, {
     actions: [view], note: L('الأكثر تأثرًا أولًا.', 'The most affected first.'),
   });
 }
+
+const uncoveredTable = (loans) => table([
+  { label: L('القرض', 'Loan'), cell: (loan) => h('div', {},
+    h('bdi', { class: 'code' }, loan.loan_reference || loan.properties[0]),
+    h('div', { class: 'field__hint' }, L('العقار: ', 'Property: '), h('bdi', {}, loan.properties.join(', ')))) },
+  { label: L('النوع والموقع', 'Type and location'), cell: (loan) => h('div', {},
+    loan.property_types.map(mizanTypeLabel).join(L('، ', ', ')),
+    h('div', { class: 'field__hint' }, loan.emirates.map(placeName).join(L('، ', ', ')) || '—')) },
+  { label: L('رصيد القرض', 'Loan balance'), num: true, cell: (loan) => aed(loan.loan_balance) },
+  { label: L('قيمة العقار بعد الصدمة', 'Property value after the shock'), num: true, cell: (loan) => aed(loan.value_after) },
+  { label: L('غير مغطى', 'Not covered'), num: true, cell: (loan) => aed(loan.uncovered_after) },
+], loans, L('قروض غير مغطاة بعد الصدمة', 'Loans not covered after the shock'), { wide: true });
 
 /** Every step behind one property, with the source of each number. */
 function explain(test, item) {
@@ -295,6 +317,7 @@ function explain(test, item) {
   const source = L(`من الملف، الصف ${num(item.row_number)}`, `From the file, row ${num(item.row_number)}`);
   const shared = result.loan_amount !== item.loan_balance;
   const steps = [
+    ...(item.loan_reference ? [[L('رقم القرض', 'Loan reference'), h('bdi', { class: 'code' }, item.loan_reference), source]] : []),
     [L('القيمة قبل الصدمة', 'Value before the shock'), aed(result.value_before), item.value_is_derived
       ? L('محسوبة: القرض ÷ نسبة القرض إلى القيمة المكتوبة في الملف', 'Worked out: loan ÷ the loan-to-value ratio in the file')
       : `${source}${item.value_date ? L(`، بتاريخ ${day(item.value_date)}`, `, dated ${day(item.value_date)}`) : ''}`],

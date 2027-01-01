@@ -306,6 +306,7 @@ export function errorMessage(error) {
   const row = /^Row (\d+) of the rates file\b(.*)$/.exec(detail);
   if (row) {
     const problem = /order/.test(row[2]) ? 'النسب الأقل والأساسية والأعلى ليست بالترتيب'
+      : /between 0 and 1/.test(row[2]) ? 'النسبة بين 0 و1، وباقي النسب أعلى. اكتب 33 لثلاثة وثلاثين بالمئة، أو \u20660.5%\u2069 لنصف بالمئة'
       : /repeats/.test(row[2]) ? 'هذه النسبة مكررة' : 'البيانات ناقصة أو غير صالحة';
     return `الصف ${num(row[1])} من ملف النسب: ${problem}.`;
   }
