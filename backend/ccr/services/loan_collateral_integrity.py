@@ -7,7 +7,7 @@ were created before those rules existed or were loaded outside the API.
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from ccr.models import Collateral, Loan, LoanCollateral
@@ -22,29 +22,57 @@ def check_loan_collateral_integrity(
     db: Session,
     *,
     organization_id: uuid.UUID,
+    loan_id: uuid.UUID | None = None,
 ) -> LoanCollateralIntegrityReport:
-    loans = db.scalars(
-        select(Loan)
-        .where(Loan.organization_id == organization_id)
+    """Check every loan of the organization, or one."""
+
+    # Columns from one table at a time, linked here. Asked to link them,
+    # PostgreSQL may compare every record with every other one while it has
+    # not counted the records of a new bank yet.
+    loans = db.execute(
+        select(
+            Loan.id, Loan.external_ref, Loan.status, Loan.outstanding_balance,
+            Loan.is_synthetic,
+        )
+        .where(
+            Loan.organization_id == organization_id,
+            true() if loan_id is None else Loan.id == loan_id,
+        )
         .order_by(Loan.external_ref, Loan.id)
     ).all()
 
-    links = db.execute(
-        select(LoanCollateral, Collateral)
-        .join(
-            Collateral,
-            (Collateral.id == LoanCollateral.collateral_id)
-            & (Collateral.organization_id == LoanCollateral.organization_id),
+    links_by_collateral: dict[uuid.UUID, list] = {}
+    for link in db.execute(
+        select(
+            LoanCollateral.collateral_id, LoanCollateral.loan_id,
+            LoanCollateral.allocated_exposure_amount,
         )
-        .where(LoanCollateral.organization_id == organization_id)
-        .order_by(Collateral.external_ref, LoanCollateral.id)
+        .where(
+            LoanCollateral.organization_id == organization_id,
+            true() if loan_id is None else LoanCollateral.loan_id == loan_id,
+        )
+        .order_by(LoanCollateral.id)
+    ):
+        links_by_collateral.setdefault(link.collateral_id, []).append(link)
+
+    collaterals = db.execute(
+        select(
+            Collateral.id, Collateral.external_ref, Collateral.is_archived,
+            Collateral.is_synthetic,
+        )
+        .where(
+            Collateral.organization_id == organization_id,
+            true() if loan_id is None else Collateral.id.in_(links_by_collateral),
+        )
+        .order_by(Collateral.external_ref)
     ).all()
 
     links_by_loan: dict[uuid.UUID, list] = {}
-    for allocation, collateral in links:
-        links_by_loan.setdefault(allocation.loan_id, []).append(
-            (allocation, collateral)
-        )
+    for collateral in collaterals:
+        for link in links_by_collateral.get(collateral.id, ()):
+            links_by_loan.setdefault(link.loan_id, []).append(
+                (link, collateral)
+            )
 
     issues: list[LoanCollateralIntegrityIssue] = []
 
@@ -118,7 +146,7 @@ def check_loan_collateral_integrity(
     return LoanCollateralIntegrityReport(
         organization_id=organization_id,
         loan_count=len(loans),
-        allocation_count=len(links),
+        allocation_count=sum(map(len, links_by_loan.values())),
         error_count=sum(issue.severity == "error" for issue in issues),
         warning_count=sum(issue.severity == "warning" for issue in issues),
         issues=issues,

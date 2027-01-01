@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from sqlalchemy.exc import DataError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from ccr.api.v1 import api_router, dev_router
 from ccr.core.body_limit import BodyLimitMiddleware
@@ -124,8 +125,9 @@ def create_app() -> FastAPI:
             },
         )
 
+    @app.exception_handler(PoolTimeoutError)
     @app.exception_handler(ServerBusyError)
-    async def _server_busy(request: Request, exc: ServerBusyError):
+    async def _server_busy(request: Request, exc: Exception):
         return JSONResponse(
             status_code=503,
             content={
