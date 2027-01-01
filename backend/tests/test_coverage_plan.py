@@ -33,7 +33,8 @@ def item(row, amount, loan=None, emirate="Dubai", kind="villa", shock="33"):
     return {
         "row_number": row, "reference": f"P-{row}", "loan_reference": loan,
         "property_type": kind, "emirate": emirate, "shock_pct": shock,
-        "result": {"uncovered_after": amount},
+        "loan_balance": amount,
+        "result": {"uncovered_after": amount, "value_after": "0"},
     }
 
 

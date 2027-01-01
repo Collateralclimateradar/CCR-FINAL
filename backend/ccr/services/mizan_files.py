@@ -277,6 +277,8 @@ def read_rates(filename: str, content: bytes) -> RateTable:
         )
 
     rates: dict[tuple[str, int, str], dict[str, Decimal]] = {}
+    # Rates between 0 and 1 that are written without a percent sign.
+    unclear_rows = []
     for row, cells in _records(table, header, columns):
         hazard = _HAZARD_BY_NAME.get(simplify(cells["hazard"]))
         zone = _zone(cells["zone"])
@@ -304,16 +306,26 @@ def read_rates(filename: str, content: bytes) -> RateTable:
                 f"Row {row} of the rates file repeats an earlier rate."
             )
         rates[hazard, zone, kind] = values
+        if 0 < values["central"] <= 1 and not cells["central"].endswith("%"):
+            unclear_rows.append((row, values["central"]))
 
     if not rates:
         raise MizanFileError("The rates file has no rates.")
     highest = max(rate["central"] for rate in rates.values())
-    if 0 < highest <= 1:
+    if unclear_rows and highest <= 1:
         # A cell that Excel shows as 33% is stored as 0.33.
         raise MizanFileError(
             "All rates are 1 or less. Write 33 for thirty-three percent, "
             "not 0.33 or a percentage cell."
         )
+    for row, rate in unclear_rows:
+        # The same cell among rates like 33. It would count as 0.33 percent.
+        if rate < 1:
+            raise MizanFileError(
+                f"Row {row} of the rates file has a rate between 0 and 1, and "
+                "other rates are higher. Write 33 for thirty-three percent, or "
+                "0.5% for half a percent."
+            )
 
     warnings = []
     if any(

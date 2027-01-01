@@ -548,6 +548,18 @@ step('Mizan leaves out what it cannot calculate and explains every number', asyn
   await page.getByRole('button', { name: 'Run the demo' }).click();
   await page.getByText('not official').waitFor();
   await page.getByText('Unchanged', { exact: true }).waitFor();
+
+  // One loan on two properties is one line, with the whole amount.
+  await page.getByLabel('View').selectOption('uncovered');
+  const loan = page.getByRole('row').filter({ hasText: 'LN-23' });
+  await loan.getByText('DEMO-023, DEMO-024').waitFor();
+  await loan.getByText('AED 767,200.00').waitFor();
+  assert.equal(await loan.count(), 1);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/mizan-loans.png`, fullPage: true });
+  await page.getByLabel('View').selectOption('calculated');
+  await page.getByRole('button', { name: 'How was DEMO-023 calculated?' }).click();
+  await dialog().getByText('LN-23').waitFor();
+  await page.keyboard.press('Escape');
 });
 
 step('Arabic reads before and after in the right order', async () => {

@@ -210,6 +210,28 @@ def test_one_bad_rate_rejects_the_rates_file(rows, message):
         read_rates("r.csv", as_csv(rows))
 
 
+@pytest.mark.parametrize("typed,others", [("33", "0.4125"), ("33%", "0.4125")])
+def test_percentage_cells_among_plain_rates_are_refused(typed, others):
+    """Excel shows both as percent, but stores 41.25% as 0.4125."""
+
+    rows = [
+        RATES[0], ["storm surge", "3", "villa", typed],
+        ["storm surge", "4", "villa", others],
+    ]
+    with pytest.raises(MizanFileError, match="Row 3 .* between 0 and 1"):
+        read_rates("r.csv", as_csv(rows))
+
+
+def test_a_rate_below_one_percent_can_be_written_with_its_sign():
+    rows = [
+        RATES[0], ["storm surge", "1", "villa", "0.5%"],
+        ["storm surge", "2", "villa", "0"], ["storm surge", "3", "villa", "33"],
+    ]
+    for table in (rows, rows[:2]):
+        rates = read_rates("r.csv", as_csv(table)).rates
+        assert rates["storm_surge", 1, "villa"]["central"] == D("0.5")
+
+
 def test_the_range_surrounds_the_result():
     summary = run(GOOD)["summary"]
     low, high = (D(summary["range"][c]["loss"]) for c in ("low", "high"))
@@ -279,13 +301,76 @@ def test_a_test_is_saved_read_and_exported(api_env):
 
     export = api.get(f"{url}/{test['id']}/export", headers=headers)
     book = load_workbook(io.BytesIO(export.content))
-    assert book.sheetnames == ["Test", "Totals", "Properties", "Left out", "Rates"]
+    assert book.sheetnames == [
+        "Test", "Totals", "Range", "Uncovered loans", "Properties", "Left out",
+        "Rates",
+    ]
     header, first, *_ = book["Totals"].iter_rows(values_only=True)
     assert D(str(dict(zip(header, first))["loss"])) == D(total["loss"])
     assert book["Properties"].max_row == 26 and book["Left out"].max_row == 3
 
     audit = api.get(org_url(bank, "/audit-logs"), headers=headers).json()
     assert audit[0]["action"] == "mizan_test.created"
+
+
+def test_uncovered_loans_are_listed_and_exported_once_each(api_env):
+    bank = api_env.bank()
+    headers = api_env.headers(bank)
+    url = org_url(bank, "/mizan-tests")
+    test = api_env.client.post(url, headers=headers, **upload()).json()
+    path = f"{url}/{test['id']}/uncovered-loans"
+
+    found = api_env.client.get(path, headers=headers)
+    loans = found.json()
+    assert found.headers["X-Total-Count"] == str(len(loans)) == "12"
+    amounts = [D(loan["uncovered_after"]) for loan in loans]
+    assert amounts == sorted(amounts, reverse=True)
+    assert sum(amounts) == D(test["summary"]["totals"]["uncovered_after"])
+    for loan in loans:
+        assert D(loan["loan_balance"]) - D(loan["value_after"]) == D(
+            loan["uncovered_after"]
+        )
+    (shared,) = [x for x in loans if x["loan_reference"] == "LN-23"]
+    assert shared["properties"] == ["DEMO-023", "DEMO-024"]
+    assert D(shared["loan_balance"]) == 6_200_000
+    # 46% of 5,000,000 and 2.4% of 2,800,000 are lost.
+    assert D(shared["uncovered_after"]) == D("767200")
+
+    page = api_env.client.get(f"{path}?limit=5&offset=10", headers=headers)
+    assert page.json() == loans[10:]
+    other = api_env.headers(api_env.bank("Other"))
+    assert api_env.client.get(path, headers=other).status_code in (403, 404)
+
+    export = api_env.client.get(f"{url}/{test['id']}/export", headers=headers)
+    book = load_workbook(io.BytesIO(export.content))
+    header, *rows = book["Uncovered loans"].iter_rows(values_only=True)
+    rows = [dict(zip(header, row)) for row in rows]
+    assert [row["loan_reference"] for row in rows] == [
+        loan["loan_reference"] for loan in loans
+    ]
+    assert [D(str(row["uncovered_after"])) for row in rows] == amounts
+    header, *rows = book["Range"].iter_rows(values_only=True)
+    rows = {row[0]: dict(zip(header, row)) for row in rows}
+    assert list(rows) == ["low", "central", "high"]
+    summary = test["summary"]
+    for case, line in {**summary["range"], "central": summary["totals"]}.items():
+        for name in ("loss", "loss_pct", "uncovered_after"):
+            assert D(str(rows[case][name])) == D(line[name])
+
+
+def test_an_export_without_a_range_or_a_gap_still_opens(api_env):
+    bank = api_env.bank()
+    headers = api_env.headers(bank)
+    url = org_url(bank, "/mizan-tests")
+    request = upload([HEADER, changed(loan_amount="1")])
+    request["files"]["rates"] = ("r.csv", as_csv(RATES))
+    test = api_env.client.post(url, headers=headers, **request).json()
+    path = f"{url}/{test['id']}"
+    assert api_env.client.get(f"{path}/uncovered-loans", headers=headers).json() == []
+    export = api_env.client.get(f"{path}/export", headers=headers)
+    book = load_workbook(io.BytesIO(export.content))
+    assert "Range" not in book.sheetnames
+    assert book["Uncovered loans"].max_row == 1
 
 
 def test_a_formula_in_the_file_stays_text(api_env):

@@ -1,6 +1,7 @@
 """Mizan: climate stress tests of real estate collateral."""
 
 import uuid
+from dataclasses import asdict
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -26,6 +27,7 @@ from ccr.api.v1.collaterals import _read_import_upload
 from ccr.db.session import get_db
 from ccr.models import MizanTest, Organization, User
 from ccr.schemas.text import CLEANED
+from ccr.services.coverage_plan import uncovered_loans
 from ccr.services.mizan_demo import demo_file
 from ccr.services.mizan_files import MizanFileError
 from ccr.services.mizan_tests import (
@@ -65,6 +67,17 @@ class MizanTestDetail(MizanTestRead):
     created_by: str
     # False would mean that the stored result is not the one that was saved.
     is_unchanged: bool
+
+
+class UncoveredLoanRead(BaseModel):
+    # None when the file has no loan reference for the property.
+    loan_reference: str | None
+    properties: list[str]
+    property_types: list[str]
+    emirates: list[str]
+    loan_balance: Decimal
+    value_after: Decimal
+    uncovered_after: Decimal
 
 
 class MizanPreview(BaseModel):
@@ -199,7 +212,7 @@ def read_mizan_test_items(
     response: Response,
     org: Organization = Depends(get_authorized_organization_or_404),
     db: Session = Depends(get_db),
-    view: Literal["calculated", "uncovered", "warnings", "left_out"] = "calculated",
+    view: Literal["calculated", "warnings", "left_out"] = "calculated",
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ) -> list[dict]:
@@ -211,12 +224,7 @@ def read_mizan_test_items(
     else:
         found = [
             item for item in items
-            if item["result"]
-            and (view != "warnings" or item["warnings"])
-            and (
-                view != "uncovered"
-                or Decimal(item["result"]["uncovered_after"]) > 0
-            )
+            if item["result"] and (view != "warnings" or item["warnings"])
         ]
         found.sort(key=lambda item: (
             -Decimal(item["result"]["uncovered_after"]),
@@ -224,6 +232,27 @@ def read_mizan_test_items(
         ))
     response.headers["X-Total-Count"] = str(len(found))
     return found[offset : offset + limit]
+
+
+@router.get(
+    "/{test_id}/uncovered-loans", response_model=list[UncoveredLoanRead]
+)
+def read_uncovered_loans(
+    test_id: uuid.UUID,
+    response: Response,
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    """One line for each loan, the largest uncovered amount first."""
+
+    loans = uncovered_loans(_get(db, org.id, test_id))
+    response.headers["X-Total-Count"] = str(len(loans))
+    return [
+        {**asdict(loan), "uncovered_after": loan.amount}
+        for loan in loans[offset : offset + limit]
+    ]
 
 
 @router.get("/{test_id}/export")
