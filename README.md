@@ -43,6 +43,19 @@ Hazard levels describe an administrative area. They are not an engineering asses
 
 # Offline demo
 
+## Delete a bank after a pilot
+
+This deletes the bank, its users, loans, tests and audit trail for good. There is no button for it in the web app.
+
+1. Let the bank download its reports.
+2. In CCR, suspend the bank on the banks page.
+3. In GitHub, add the repository secret `CCR_DELETE_BANK_NAME` with the exact name of the bank. Do not type the name anywhere else: the runs of this repository are public.
+4. Run **Delete A Bank** with `PREVIEW`. It counts the records and deletes nothing.
+5. Run it again with `DELETE_BANK`.
+6. Remove the secret.
+
+Backups still hold the bank until they expire: 7 days for the encrypted file on GitHub. Delete copies kept anywhere else, and check how long the database plan keeps its own backups.
+
 The rest of this file describes the demo in the root `index.html`.
 
 ## Open it
