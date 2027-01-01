@@ -35,7 +35,8 @@ def _check_archive(content: bytes) -> None:
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as archive:
             entries = archive.infolist()
-    except zipfile.BadZipFile as exc:
+    except Exception as exc:
+        # Damage shows in many ways, for example as an unknown format version.
         raise SpreadsheetError(
             "The file is not a valid Excel (.xlsx) workbook."
         ) from exc
