@@ -156,6 +156,7 @@ def execute_climate_screening(
 
         after_data = {
             "provider": provider.name,
+            "sources": sorted({result.source for result in results}),
             "screening_id": str(screening.id),
             "hazards_requested": [hazard.value for hazard in hazards],
             "result_count": len(results),

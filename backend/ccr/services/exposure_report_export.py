@@ -47,6 +47,15 @@ def build_export_rows(
                     }
                 )
             ),
+            # A whole emirate, or a map cell of about 90 m at the coordinates.
+            "coastal_covers": next(
+                (
+                    "point" if hazard.assessment_scope == "point" else "emirate"
+                    for hazard in item.hazards
+                    if hazard.hazard == "coastal"
+                ),
+                None,
+            ),
             "location_review": item.location_review,
             "has_elevated_climate_hazard": item.has_elevated_climate_hazard,
             "screening_freshness": item.screening_freshness,

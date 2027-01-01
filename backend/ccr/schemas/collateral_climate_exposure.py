@@ -22,6 +22,7 @@ class ClimateHazardExposureRead(BaseModel):
     administrative_area: str | None
     administrative_level: str | None
     is_elevated: bool
+    raw_category: str | None
 
 
 class LoanExposureAllocationRead(BaseModel):

@@ -473,9 +473,14 @@ a.btn {
 
 .hazards li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-4);
-  white-space: nowrap;
+  gap: 0 var(--sp-4);
+}
+
+.hazards .field__hint {
+  flex-basis: 100%;
+  margin: 0 0 var(--sp-2);
 }
 
 .hazards__name {

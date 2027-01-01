@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import threading
+from dataclasses import replace
 from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -54,6 +55,7 @@ from ccr.services.climate_data_provider import (  # noqa: E402
     ClimateHazardResult,
     HazardLevel,
 )
+from ccr.services.uae_climate_provider import UAEClimateProvider  # noqa: E402
 
 
 class ControlledClimateSource:
@@ -82,6 +84,17 @@ class ControlledClimateSource:
             raise ClimateDataUnavailableError("The source is switched off.")
         _, _, *levels = next(a for a in self.AREAS if a[1] == area)
         return self._results(area, levels, STATED_AREA_LEVEL, latitude, longitude, hazards)
+
+    def refine_to_point(self, results, *, latitude, longitude):
+        """Use the real coastal map, only for the records of its own test."""
+
+        if round(float(latitude), 4) not in (25.1972, 25.1950, 25.1124):
+            return results
+        named = [replace(result, source="thinkhazard") for result in results]
+        return UAEClimateProvider.refine_to_point(
+            UAEClimateProvider.__new__(UAEClimateProvider),
+            named, latitude=latitude, longitude=longitude,
+        )
 
     def _results(self, area, levels, administrative_level, latitude, longitude, hazards):
         by_hazard = dict(

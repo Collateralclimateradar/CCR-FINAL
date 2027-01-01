@@ -933,6 +933,42 @@ step('Arabic shows the emirates in Arabic, and finds them', async () => {
   await view.context().close();
 });
 
+step('a coastal level is for the place, and every level says what it covers', async () => {
+  const view = await open();
+  await signIn(view, accounts.admin);
+  await view.waitForSelector('.stat');
+  const places = [
+    ['COAST-DEEP', '25.1950', '55.2320', 'Very high', 'Water 1.7 m deep'],
+    ['COAST-DRY', '25.1972', '55.2744', 'Low', 'Water does not reach this point'],
+    // Land built after the survey: the level of the emirate stays.
+    ['COAST-PALM', '25.1124', '55.1390', 'Low', null],
+  ];
+  for (const [reference, latitude, longitude, level, text] of places) {
+    await view.goto(`${WEB}/#/collaterals`);
+    await view.getByRole('button', { name: 'Add collateral' }).click();
+    const values = { external_ref: reference, property_type: 'villa', city: 'Dubai', region: 'Dubai', latitude, longitude };
+    for (const [name, value] of Object.entries(values)) await view.locator(`dialog[open] [name="${name}"]`).fill(value);
+    await view.locator('dialog[open] button[type=submit]').click();
+    await view.getByRole('heading', { level: 1, name: reference }).waitFor();
+    await view.getByRole('button', { name: 'Run climate screening' }).click();
+    const latest = view.locator('.card').filter({ has: view.getByRole('heading', { name: 'Latest climate screening' }) });
+    const coastal = latest.locator('.hazards li').filter({ hasText: 'Coastal' });
+    await coastal.getByText(level, { exact: true }).waitFor();
+    if (text) {
+      await coastal.getByText(text).waitFor();
+      await coastal.getByText('about 90 m around the coordinates').waitFor();
+      accounts.coastRecord = new URL(view.url()).hash;
+    } else {
+      await coastal.getByText('whole emirate of Dubai').waitFor();
+    }
+    const flood = latest.locator('.hazards li').filter({ hasText: 'Flooding' });
+    await flood.getByText('Moderate', { exact: true }).waitFor();
+    await flood.getByText('whole emirate of Dubai, not for this property. ThinkHazard! data published in 2020').waitFor();
+    if (SHOTS) await view.screenshot({ path: `${SHOTS}/${reference.toLowerCase()}.png`, fullPage: true });
+  }
+  await view.context().close();
+});
+
 // Set AXE to the path of axe.min.js to check WCAG 2.1 A and AA as well.
 const axeSource = process.env.AXE ? readFileSync(process.env.AXE, 'utf8') : '';
 const accessibility = new Set();
@@ -969,7 +1005,7 @@ for (const lang of ['ar', 'en']) {
       await view.locator('dialog .btn--primary').click();
       await view.locator('.review strong').waitFor();
       const planPath = new URL(view.url()).hash.slice(2);
-      const pages = ['overview', 'collaterals', record, 'collaterals/import', 'loans', loan, 'screening', 'exposure', 'mizan', test, planPath, 'audit', 'users'];
+      const pages = ['overview', 'collaterals', record, accounts.coastRecord.slice(2), 'collaterals/import', 'loans', loan, 'screening', 'exposure', 'mizan', test, planPath, 'audit', 'users'];
 
       for (const path of pages) {
         await view.setViewportSize(DEVICES.desktop);

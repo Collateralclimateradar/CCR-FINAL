@@ -34,12 +34,22 @@ The API address is in `frontend/index.html`, in both `ccr-api-base` and the cont
 ## Before production use
 
 - **Climate data:** check live results for all seven emirates. The tests use a controlled source.
+- **Coastal map license:** Deltares publishes its maps under CDLA-Permissive-1.0. They were made with the MERIT DEM, which has its own license. Ask a lawyer to confirm the commercial use.
 - **Satellite imagery:** set a licensed ArcGIS key in `frontend/index.html`, restricted to the CCR website. Without it, the map shows streets and says so.
 - **Hosting:** agree with each bank and its compliance team where the data is kept before any real record is loaded. Central Bank of the UAE rules on outsourcing cover this.
 - **Database:** use a paid plan with automatic backups. Keep backup files in private storage, not in this public repository.
 - **Operations:** set up monitoring and an independent security test.
 
-Hazard levels describe an administrative area. They are not an engineering assessment of a property or an estimate of financial loss.
+Flood and extreme heat levels describe a whole emirate. Coastal levels describe a map cell of about 90 m, where the coastal map has a usable value. None of them is an engineering assessment of a property or an estimate of financial loss.
+
+## The coastal flood map
+
+`backend/ccr/data/uae_coastal_flood.zip` is made by `backend/scripts/build_coastal_flood_map.py` from the Deltares Global Flood Maps (2021). It shows the depth of sea water in a storm expected once in 250 years, at the sea level of 2050. `about.json` inside the file holds the license and the attributions.
+
+- The model's heights come from a survey of 2000. Land built since then, such as Palm Jumeirah, is marked as unknown. CCR keeps the ThinkHazard level of the emirate there.
+- CCR also keeps the ThinkHazard level when the coordinates are in another emirate than the record says.
+- Sea walls, waves and rain are not included. No free source for rain floods in the UAE was good enough.
+- The limits are CCR's own: up to 0.5 m is moderate, up to 1.5 m is high, deeper is very high. Dry land next to water, and low land near the coast, is moderate.
 
 # Offline demo
 

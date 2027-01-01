@@ -82,7 +82,7 @@ export default {
   'overview.activity.empty': 'No activity has been recorded yet.',
 
   'overview.notice.title': 'About this screening',
-  'overview.notice.text': 'Results are administrative-area climate hazard screenings. They are not property-level risk determinations, engineering assessments or estimates of financial loss. Hazard classifications: ThinkHazard! (GFDRR / World Bank).',
+  'overview.notice.text': 'Flood and extreme heat levels are for a whole emirate, from ThinkHazard! (GFDRR / World Bank), published in 2020. Coastal levels are for about 90 m around the coordinates, from the Deltares maps of 2021, or for the emirate where the map has no value. These are not property-level risk determinations, engineering assessments or estimates of financial loss.',
 
   'audit.action.collateral.created': 'Collateral created',
   'audit.action.collateral.updated': 'Collateral updated',

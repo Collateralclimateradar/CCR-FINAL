@@ -49,12 +49,14 @@ from ccr.services.collateral_climate_exposure import find_stated_area
 from ccr.services.thinkhazard_client import ThinkHazardClient
 from ccr.services.thinkhazard_provider import ThinkHazardProvider
 from ccr.services.timestamps import as_utc
+from ccr.services.uae_climate_provider import UAEClimateProvider
 from ccr.services.uae_emirate_resolver import UAEEmirateResolver
 
 
 ASSESSMENT_NOTICE = (
-    "This result is an administrative-area climate hazard screening. "
-    "It is not a property-level risk determination, a site-specific "
+    "Results marked administrative_area describe a whole emirate. Results "
+    "marked point describe a map cell of about 90 m around the coordinates. "
+    "Neither is a property-level risk determination, a site-specific "
     "engineering assessment, or an estimate of financial loss. "
     "Hazard classifications do not by themselves measure collateral "
     "exposure, vulnerability, or expected financial impact."
@@ -67,10 +69,10 @@ router = APIRouter(
 )
 
 
-def get_climate_data_provider() -> ThinkHazardProvider:
+def get_climate_data_provider() -> UAEClimateProvider:
     """Build the UAE geographic screening provider."""
 
-    return ThinkHazardProvider(
+    return UAEClimateProvider(
         client=ThinkHazardClient(),
         division_resolver=UAEEmirateResolver(),
     )

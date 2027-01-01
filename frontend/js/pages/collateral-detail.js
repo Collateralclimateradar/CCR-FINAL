@@ -46,14 +46,29 @@ function screeningNotices(report) {
   return notices;
 }
 
-function sourceFacts(hazards) {
-  if (!hazards.length) return null;
-  const [first] = hazards;
-  return facts([
-    [L('المصدر', 'Source'), first.source],
-    [L('المنطقة الإدارية', 'Administrative area'), placeName(first.administrative_area)],
-    [L('تاريخ جلب البيانات', 'Data retrieved'), dateTime(first.retrieved_at)],
-  ]);
+/** The coastal map gives a depth in metres, or one of two fixed texts. */
+function coastalText(category) {
+  const depth = /^([\d.]+) m deep$/.exec(category || '');
+  if (depth) return L(`مياه بعمق ${num(Number(depth[1]))} متر`, `Water ${num(Number(depth[1]))} m deep`);
+  return category === 'Dry' ? L('لا تصل المياه إلى هذه النقطة', 'Water does not reach this point')
+    : L('قريب من المياه أو أرض منخفضة', 'Near water, or low land');
+}
+
+/** What a level covers, and how old its data is. */
+function hazardBasis(item) {
+  let words = item.source;
+  if (item.source === 'deltares') {
+    words = L(
+      `${coastalText(item.raw_category)}، في عاصفة متوقعة مرة كل 250 سنة بمستوى البحر في 2050. لنحو 90 مترًا حول الإحداثيات، من خرائط Deltares لعام 2021. لا تشمل الحواجز البحرية ولا الأمواج ولا الأمطار.`,
+      `${coastalText(item.raw_category)}, in a storm expected once in 250 years at the sea level of 2050. For about 90 m around the coordinates, from the Deltares maps of 2021. Sea walls, waves and rain are not included.`,
+    );
+  } else if (item.source === 'thinkhazard') {
+    words = L(
+      `لإمارة ${placeName(item.administrative_area)} كلها، وليس لهذا العقار. بيانات ThinkHazard! المنشورة في 2020.`,
+      `For the whole emirate of ${placeName(item.administrative_area)}, not for this property. ThinkHazard! data published in 2020.`,
+    );
+  }
+  return h('p', { class: 'field__hint' }, words);
 }
 
 export function collateralDetailPage(ctx) {
@@ -106,8 +121,9 @@ export function collateralDetailPage(ctx) {
         {
           label: L('المرجع', 'Reference'),
           cell: (item) => {
-            const url = item.results.find((result) => /^https:\/\//.test(result.reference_url || ''))?.reference_url;
-            return url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, L('صفحة المصدر', 'Source page')) : '—';
+            const links = item.results.filter((result) => /^https:\/\//.test(result.reference_url || ''));
+            return links.length ? h('ul', { class: 'hazards' }, ...links.map((result) =>
+              h('li', {}, h('a', { href: result.reference_url, target: '_blank', rel: 'noopener noreferrer' }, hazardLabel(result.hazard))))) : '—';
           },
         },
         ...(ctx.can.edit ? [{
@@ -190,10 +206,9 @@ export function collateralDetailPage(ctx) {
       h('div', { class: 'grid-2' },
         report ? card(L('آخر فحص مناخي', 'Latest climate screening'), h('div', { class: 'stack' },
           ...screeningNotices(report),
-          hazardList(report.hazards),
-          sourceFacts(report.hazards),
+          hazardList(report.hazards, hazardBasis),
           facts([[L('تاريخ الفحص', 'Screened'), report.last_screened_at ? dateTime(report.last_screened_at) : L('لم يُفحص', 'Not screened')]]),
-          h('p', { class: 'card__def' }, L('التصنيف على مستوى المنطقة الإدارية، وليس تقييمًا هندسيًا للعقار.', 'Levels describe the administrative area. They are not an engineering assessment of the property.')),
+          h('p', { class: 'card__def' }, L('هذا فرز أولي، وليس تقييمًا هندسيًا للعقار.', 'This is a first screening. It is not an engineering assessment of the property.')),
         )) : null,
         card(L('الموقع', 'Location'), item.latitude === null
           ? emptyState(L('لا توجد إحداثيات', 'No coordinates'), canEdit ? L('عدّل الضمان لإضافتها.', 'Edit the collateral to add them.') : null)

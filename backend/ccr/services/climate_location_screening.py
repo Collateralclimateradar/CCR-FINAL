@@ -53,6 +53,18 @@ class CollateralLocationMissingError(CollateralScreeningError):
     """Raised when collateral has no complete geographic coordinates."""
 
 
+def _is_in_written_emirate(
+    collateral: Collateral,
+    results: list[ClimateHazardResult],
+) -> bool:
+    """Tell whether the record names no other emirate than the point's."""
+
+    written = stated_emirate(collateral.region, collateral.country_code)
+    return written is None or all(
+        result.administrative_area == written for result in results
+    )
+
+
 def screen_collateral_location(
     db: Session,
     *,
@@ -73,6 +85,10 @@ def screen_collateral_location(
 
     When the coordinates are outside the covered area, the emirate written in
     the record is screened instead, and the results are marked as such.
+
+    A provider may have a more exact result for the point itself. It is used
+    only when the record does not name another emirate, because then the
+    coordinates may be wrong.
     """
 
     assess_location = getattr(provider, "assess_location", None)
@@ -144,6 +160,18 @@ def screen_collateral_location(
             longitude=expected_longitude,
             hazards=hazards,
         )
+
+    else:
+        refine_to_point = getattr(provider, "refine_to_point", None)
+
+        if callable(refine_to_point) and _is_in_written_emirate(
+            collateral, results
+        ):
+            results = refine_to_point(
+                results,
+                latitude=expected_latitude,
+                longitude=expected_longitude,
+            )
 
     if not isinstance(results, list):
         raise ClimateDataValidationError(

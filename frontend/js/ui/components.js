@@ -142,12 +142,13 @@ export const hazardColumns = (hazardsOf) => HAZARDS.map((hazard) => ({
 }));
 
 /** One entry for every required hazard, even when there is no result. */
-export function hazardList(hazards) {
-  const saved = Object.fromEntries((hazards || []).map((item) => [item.hazard, item.level]));
+export function hazardList(hazards, describe = () => null) {
+  const saved = Object.fromEntries((hazards || []).map((item) => [item.hazard, item]));
   return h('ul', { class: 'hazards' }, ...HAZARDS.map((hazard) =>
     h('li', {},
       h('span', { class: 'hazards__name' }, hazardLabel(hazard)),
-      levelText(saved[hazard] || 'not_screened'),
+      levelText(saved[hazard]?.level || 'not_screened'),
+      saved[hazard] ? describe(saved[hazard]) : null,
     )));
 }
 

@@ -66,6 +66,7 @@ class ClimateHazardExposure:
     administrative_area: str | None
     administrative_level: str | None
     is_elevated: bool
+    raw_category: str | None = None
 
 
 @dataclass(frozen=True)
@@ -395,6 +396,7 @@ def get_collateral_climate_exposure_report(
                     is_elevated=(
                         result.level in ELEVATED_RISK_LEVELS
                     ),
+                    raw_category=result.raw_category,
                 )
             )
 
