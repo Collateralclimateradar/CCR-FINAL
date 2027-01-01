@@ -143,6 +143,7 @@ export default {
   'audit.action.user.two_step_enabled': 'تفعيل التحقق بخطوتين',
   'audit.action.user.two_step_disabled': 'إيقاف التحقق بخطوتين',
   'audit.action.user.two_step_reset': 'إلغاء ربط هاتف مفقود',
+  'audit.action.bank.deleted': 'حذف بنك نهائيًا',
   'audit.action.user.recovery_code_used': 'استخدام كود استرداد',
   'audit.action.user.code_failed': 'كود تحقق خاطئ',
   'audit.action.organization.sign_in_policy_updated': 'تغيير سياسة الدخول',

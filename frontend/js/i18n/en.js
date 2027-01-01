@@ -142,6 +142,7 @@ export default {
   'audit.action.user.two_step_enabled': 'Two-step sign-in turned on',
   'audit.action.user.two_step_disabled': 'Two-step sign-in turned off',
   'audit.action.user.two_step_reset': 'Lost phone forgotten',
+  'audit.action.bank.deleted': 'Bank deleted for good',
   'audit.action.user.recovery_code_used': 'Recovery code used',
   'audit.action.user.code_failed': 'Wrong verification code',
   'audit.action.organization.sign_in_policy_updated': 'Sign-in policy changed',

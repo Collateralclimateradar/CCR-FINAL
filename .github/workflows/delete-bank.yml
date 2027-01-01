@@ -1,0 +1,50 @@
+name: Delete A Bank
+
+# For the end of a pilot. Needs the secret CCR_DELETE_BANK_NAME with the exact
+# name of the bank: inputs and logs of this public repository are public.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type PREVIEW to look first, or DELETE_BANK to delete for good"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ccr-render-database-migrations
+  cancel-in-progress: false
+
+jobs:
+  delete:
+    name: Delete a bank
+    if: github.ref == 'refs/heads/ccr-saas-developmenT'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r requirements.txt
+
+      - name: Preview or delete
+        env:
+          DATABASE_URL: ${{ secrets.CCR_PRODUCTION_DATABASE_URL }}
+          CCR_DELETE_BANK_NAME: ${{ secrets.CCR_DELETE_BANK_NAME }}
+          CCR_DELETE_BANK_ACTION: ${{ inputs.confirm }}
+          PYTHONPATH: .
+        run: python scripts/delete_bank.py
