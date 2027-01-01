@@ -11,7 +11,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from sqlalchemy.exc import DataError
+from sqlalchemy.exc import DataError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from ccr.api.v1 import api_router, dev_router
 from ccr.core.body_limit import BodyLimitMiddleware
@@ -23,6 +24,9 @@ from ccr.services.ai_budget import AIBudgetExceeded
 from ccr.services.two_step import MIN_KEY_LENGTH
 
 logger = logging.getLogger(__name__)
+
+# Broken connection, too many connections, stopping or starting.
+DATABASE_AWAY_STATES = ("08", "53300", "57P")
 
 # How long one thread may keep Python to itself. With the default of 0.005,
 # reading a large Excel file held up all other requests for up to a second.
@@ -124,8 +128,9 @@ def create_app() -> FastAPI:
             },
         )
 
+    @app.exception_handler(PoolTimeoutError)
     @app.exception_handler(ServerBusyError)
-    async def _server_busy(request: Request, exc: ServerBusyError):
+    async def _server_busy(request: Request, exc: Exception):
         return JSONResponse(
             status_code=503,
             content={
@@ -133,6 +138,17 @@ def create_app() -> FastAPI:
             },
             headers={"Retry-After": "5"},
         )
+
+    @app.exception_handler(OperationalError)
+    async def _database_away(request: Request, exc: OperationalError):
+        # The state is missing when no connection could be made at all.
+        state = getattr(exc.orig, "sqlstate", None)
+        if state is None or exc.connection_invalidated or state.startswith(
+            DATABASE_AWAY_STATES
+        ):
+            logger.error("The database is away (%s)", state)
+            return await _server_busy(request, exc)
+        raise exc
 
     @app.exception_handler(DataError)
     async def _unusable_value(request: Request, exc: DataError):

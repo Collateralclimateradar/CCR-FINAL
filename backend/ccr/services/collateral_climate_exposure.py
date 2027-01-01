@@ -18,9 +18,10 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from itertools import batched
 from types import SimpleNamespace
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from ccr.models import (
@@ -51,10 +52,11 @@ ASSESSMENT_NOTICE = (
     "with allocated loan exposure only when currencies match."
 )
 
+BATCH_SIZE = 1000
 ELEVATED_RISK_LEVELS = frozenset({"high", "very_high"})
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ClimateHazardExposure:
     """Latest persisted climate classification for one hazard."""
 
@@ -69,7 +71,7 @@ class ClimateHazardExposure:
     raw_category: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class LoanExposureAllocation:
     """Loan exposure allocated to one collateral."""
 
@@ -82,7 +84,7 @@ class LoanExposureAllocation:
     is_synthetic: bool
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class CollateralCreditLinkage:
     """Recorded valuation and currency-safe credit linkage."""
 
@@ -97,7 +99,7 @@ class CollateralCreditLinkage:
     collateral_coverage_multiple: Decimal | None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class CollateralClimateExposure:
     """Climate and allocated loan exposure for one collateral."""
 
@@ -129,7 +131,7 @@ class CollateralClimateExposure:
     location_review: str | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class CollateralClimateExposureReport:
     """Organization-level collateral climate exposure report."""
 
@@ -251,8 +253,20 @@ def get_collateral_climate_exposure_report(
     No provider calls or database writes are performed.
     """
 
+    # Columns instead of whole records. A portfolio has thousands of them, and
+    # each record would be kept in memory several times over.
     collateral_statement = (
-        select(Collateral)
+        select(
+            Collateral.id,
+            Collateral.external_ref,
+            Collateral.property_type,
+            Collateral.country_code,
+            Collateral.region,
+            Collateral.city,
+            Collateral.latitude,
+            Collateral.longitude,
+            Collateral.is_synthetic,
+        )
         .where(
             Collateral.organization_id == organization_id,
             Collateral.is_archived.is_(False),
@@ -263,12 +277,14 @@ def get_collateral_climate_exposure_report(
         )
     )
 
-    if collateral_id is not None:
-        collateral_statement = collateral_statement.where(
-            Collateral.id == collateral_id
-        )
+    def in_scope(column):
+        """The one collateral, or all of them."""
 
-    collaterals = db.scalars(collateral_statement).all()
+        return true() if collateral_id is None else column == collateral_id
+
+    collateral_statement = collateral_statement.where(in_scope(Collateral.id))
+
+    collaterals = db.execute(collateral_statement).all()
 
     if not collaterals:
         return CollateralClimateExposureReport(
@@ -287,6 +303,11 @@ def get_collateral_climate_exposure_report(
     screening_rank = (
         select(
             ClimateLocationScreening.id,
+            ClimateLocationScreening.collateral_id,
+            ClimateLocationScreening.latitude,
+            ClimateLocationScreening.longitude,
+            ClimateLocationScreening.screened_at,
+            ClimateLocationScreening.is_synthetic,
             func.row_number()
             .over(
                 partition_by=ClimateLocationScreening.collateral_id,
@@ -297,25 +318,27 @@ def get_collateral_climate_exposure_report(
             )
             .label("position"),
         )
-        .where(ClimateLocationScreening.organization_id == organization_id)
+        .where(
+            ClimateLocationScreening.organization_id == organization_id,
+            in_scope(ClimateLocationScreening.collateral_id),
+        )
         .subquery()
-    )
-    latest_screening_id = select(screening_rank.c.id).where(
-        screening_rank.c.position == 1
     )
 
     latest_screening_by_collateral = {
         screening.collateral_id: screening
-        for screening in db.scalars(
-            select(ClimateLocationScreening).where(
-                ClimateLocationScreening.id.in_(latest_screening_id)
-            )
+        for screening in db.execute(
+            select(screening_rank).where(screening_rank.c.position == 1)
         )
     }
 
     valuation_rank = (
         select(
-            Valuation.id,
+            Valuation.collateral_id,
+            Valuation.value_amount,
+            Valuation.currency,
+            Valuation.valuation_date,
+            Valuation.is_synthetic,
             func.row_number()
             .over(
                 partition_by=Valuation.collateral_id,
@@ -328,20 +351,17 @@ def get_collateral_climate_exposure_report(
             .label("position"),
         )
         .join(Collateral, Collateral.id == Valuation.collateral_id)
-        .where(Collateral.organization_id == organization_id)
+        .where(
+            Collateral.organization_id == organization_id,
+            in_scope(Valuation.collateral_id),
+        )
         .subquery()
     )
 
     latest_valuation_by_collateral = {
         valuation.collateral_id: valuation
-        for valuation in db.scalars(
-            select(Valuation).where(
-                Valuation.id.in_(
-                    select(valuation_rank.c.id).where(
-                        valuation_rank.c.position == 1
-                    )
-                )
-            )
+        for valuation in db.execute(
+            select(valuation_rank).where(valuation_rank.c.position == 1)
         )
     }
 
@@ -352,15 +372,31 @@ def get_collateral_climate_exposure_report(
         for collateral_id in collateral_ids
     }
 
-    if latest_screening_by_collateral:
+    screening_to_collateral = {
+        screening.id: screening.collateral_id
+        for screening in latest_screening_by_collateral.values()
+    }
+
+    # Named screenings, some at a time, are always found through the index.
+    # Asked with a subquery, PostgreSQL may compare every result with every
+    # screening, above all right after a bank has loaded its first file.
+    for screening_ids in batched(screening_to_collateral, BATCH_SIZE):
         hazard_statement = (
-            select(ClimateLocationHazardResult)
+            select(
+                ClimateLocationHazardResult.screening_id,
+                ClimateLocationHazardResult.hazard,
+                ClimateLocationHazardResult.level,
+                ClimateLocationHazardResult.source,
+                ClimateLocationHazardResult.retrieved_at,
+                ClimateLocationHazardResult.assessment_scope,
+                ClimateLocationHazardResult.administrative_area,
+                ClimateLocationHazardResult.administrative_level,
+                ClimateLocationHazardResult.raw_category,
+            )
             .where(
                 ClimateLocationHazardResult.organization_id
                 == organization_id,
-                ClimateLocationHazardResult.screening_id.in_(
-                    latest_screening_id
-                ),
+                ClimateLocationHazardResult.screening_id.in_(screening_ids),
             )
             .order_by(
                 ClimateLocationHazardResult.hazard.asc(),
@@ -368,23 +404,16 @@ def get_collateral_climate_exposure_report(
             )
         )
 
-        hazard_results = db.scalars(hazard_statement).all()
-
-        screening_to_collateral = {
-            screening.id: screening.collateral_id
-            for screening in latest_screening_by_collateral.values()
-        }
-
-        for result in hazard_results:
-            collateral_id = screening_to_collateral.get(
-                result.screening_id
+        for result in db.execute(hazard_statement):
+            hazards = hazards_by_collateral.get(
+                screening_to_collateral[result.screening_id]
             )
 
             # Archived collateral keeps its history but is not reported.
-            if collateral_id not in hazards_by_collateral:
+            if hazards is None:
                 continue
 
-            hazards_by_collateral[collateral_id].append(
+            hazards.append(
                 ClimateHazardExposure(
                     hazard=result.hazard,
                     level=result.level,
@@ -400,24 +429,38 @@ def get_collateral_climate_exposure_report(
                 )
             )
 
-    allocation_statement = (
-        select(LoanCollateral, Loan)
-        .join(
-            Loan,
-            (Loan.id == LoanCollateral.loan_id)
-            & (Loan.organization_id == LoanCollateral.organization_id),
+    allocations = db.execute(
+        select(
+            LoanCollateral.collateral_id,
+            LoanCollateral.loan_id,
+            LoanCollateral.allocated_exposure_amount,
+        ).where(
+            LoanCollateral.organization_id == organization_id,
+            in_scope(LoanCollateral.collateral_id),
+        )
+    ).all()
+
+    amounts_by_loan: dict[uuid.UUID, list] = {}
+
+    for allocation in allocations:
+        amounts_by_loan.setdefault(allocation.loan_id, []).append(allocation)
+
+    # Read on their own and linked here, for the reason given above.
+    loan_statement = (
+        select(
+            Loan.id,
+            Loan.external_ref,
+            Loan.status,
+            Loan.currency,
+            Loan.outstanding_balance,
+            Loan.is_synthetic,
         )
         .where(
-            LoanCollateral.organization_id == organization_id,
+            Loan.organization_id == organization_id,
+            true() if collateral_id is None else Loan.id.in_(amounts_by_loan),
         )
-        .order_by(
-            LoanCollateral.collateral_id.asc(),
-            Loan.external_ref.asc(),
-            Loan.id.asc(),
-        )
+        .order_by(Loan.external_ref.asc(), Loan.id.asc())
     )
-
-    allocation_rows = db.execute(allocation_statement).all()
 
     allocations_by_collateral: dict[
         uuid.UUID, list[LoanExposureAllocation]
@@ -426,25 +469,26 @@ def get_collateral_climate_exposure_report(
         for collateral_id in collateral_ids
     }
 
-    for allocation, loan in allocation_rows:
-        if allocation.collateral_id not in allocations_by_collateral:
-            continue
+    for loan in db.execute(loan_statement):
+        for allocation in amounts_by_loan.get(loan.id, ()):
+            if allocation.collateral_id not in allocations_by_collateral:
+                continue
 
-        allocations_by_collateral[allocation.collateral_id].append(
-            LoanExposureAllocation(
-                loan_id=loan.id,
-                loan_reference=loan.external_ref,
-                loan_status=loan.status,
-                currency=loan.currency,
-                allocated_exposure_amount=Decimal(
-                    str(allocation.allocated_exposure_amount)
-                ),
-                outstanding_balance=Decimal(
-                    str(loan.outstanding_balance)
-                ),
-                is_synthetic=bool(loan.is_synthetic),
+            allocations_by_collateral[allocation.collateral_id].append(
+                LoanExposureAllocation(
+                    loan_id=loan.id,
+                    loan_reference=loan.external_ref,
+                    loan_status=loan.status,
+                    currency=loan.currency,
+                    allocated_exposure_amount=Decimal(
+                        str(allocation.allocated_exposure_amount)
+                    ),
+                    outstanding_balance=Decimal(
+                        str(loan.outstanding_balance)
+                    ),
+                    is_synthetic=bool(loan.is_synthetic),
+                )
             )
-        )
 
     report_items = []
     report_totals_by_currency: dict[str, Decimal] = {}

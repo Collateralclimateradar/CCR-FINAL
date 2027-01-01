@@ -32,6 +32,7 @@ from ccr.services.climate_screening_runs import (
     start_run,
 )
 from ccr.services.thinkhazard_provider import ThinkHazardProvider
+from ccr.services.report_queue import report_turn
 
 
 router = APIRouter(
@@ -114,13 +115,14 @@ def start_screening_run(
     """Queue every collateral in scope for climate screening."""
 
     try:
-        run = start_run(
-            db,
-            organization_id=org.id,
-            scope=payload.scope,
-            max_age_days=get_climate_screening_max_age_days(org),
-            actor_user_id=user.id,
-        )
+        with report_turn(db):
+            run = start_run(
+                db,
+                organization_id=org.id,
+                scope=payload.scope,
+                max_age_days=get_climate_screening_max_age_days(org),
+                actor_user_id=user.id,
+            )
     except ScreeningRunError as exc:
         raise _http_error(exc) from exc
 

@@ -27,7 +27,7 @@ class AuthNotConfiguredError(RuntimeError):
 
 
 class ServerBusyError(RuntimeError):
-    """Too many passwords wait to be checked."""
+    """Too many requests wait for the same scarce part of the server."""
 
 
 class InvalidTokenError(Exception):

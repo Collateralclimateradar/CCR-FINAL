@@ -5,6 +5,7 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -171,7 +172,8 @@ async def explain_loan(
     provider: AIProvider | None = Depends(get_optional_ai_provider),
     language: Language = Query("en"),
 ):
-    _, facts = loan_guidance(db, org, _loan(db, org, loan_id), uae_today())
+    loan = _loan(db, org, loan_id)
+    _, facts = await run_in_threadpool(loan_guidance, db, org, loan, uae_today())
     return {"text": await _explain(
         db, org, user, provider, "loan", facts, language,
         entity=("loan", loan_id),
@@ -218,7 +220,7 @@ async def explain_audit_week(
     provider: AIProvider | None = Depends(get_optional_ai_provider),
     language: Language = Query("en"),
 ):
-    facts, people = hide_names(audit_week(db, org.id))
+    facts, people = hide_names(await run_in_threadpool(audit_week, db, org.id))
     text = await _explain(
         db, org, user, provider, "audit", facts, language,
         entity=("organization", org.id),
