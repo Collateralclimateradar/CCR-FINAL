@@ -6,18 +6,30 @@
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '../config.js';
 
 export class ApiError extends Error {
-  constructor(kind, { status = 0, detail = null, cause = undefined } = {}) {
+  constructor(kind, { status = 0, detail = null, retryAfter = 0, cause = undefined } = {}) {
     super(kind, cause ? { cause } : undefined);
 
     this.name = 'ApiError';
     this.kind = kind;
     this.status = status;
     this.detail = detail;
+    this.retryAfter = retryAfter;
   }
 }
 
 // The server refuses everything else until the user has set up their phone.
 const SETUP_REQUIRED = 'Two-step sign-in setup required.';
+
+// A server that is busy says how many seconds to wait, in Retry-After.
+const MAX_ATTEMPTS = 3;
+const LONGEST_WAIT_SECONDS = 10;
+
+function readRetryAfter(response) {
+  const seconds = Number(response.headers.get('Retry-After'));
+  return response.status === 503 && seconds > 0 && seconds <= LONGEST_WAIT_SECONDS
+    ? seconds
+    : 0;
+}
 
 let hooks = {
   getToken: () => null,
@@ -133,7 +145,22 @@ function readFilename(response) {
 
 // as: 'json' returns the body, 'page' returns { items, total } for a list,
 // and 'file' returns { blob, filename }.
-export async function request(path, {
+export async function request(path, options = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await send(path, options);
+    } catch (error) {
+      // The server says when it is free again. Only reading is repeated: a
+      // change could be made twice.
+      const reading = !options.method || options.method === 'GET';
+      const wait = reading && attempt < MAX_ATTEMPTS ? error?.retryAfter : 0;
+      if (!wait || options.signal?.aborted) throw error;
+      await new Promise((resolve) => { setTimeout(resolve, wait * 1000); });
+    }
+  }
+}
+
+async function send(path, {
   method = 'GET',
   query,
   json,
@@ -262,6 +289,7 @@ export async function request(path, {
     const error = new ApiError(kind, {
       status: response.status,
       detail: extractDetail(data),
+      retryAfter: readRetryAfter(response),
     });
 
     // A late answer for an earlier session must not end the current one.
