@@ -1,6 +1,9 @@
 name: Back Up Render Database
 
 on:
+  # Every night at 03:37 in the UAE.
+  schedule:
+    - cron: "37 23 * * *"
   workflow_dispatch:
     inputs:
       confirm:
@@ -18,7 +21,9 @@ concurrency:
 jobs:
   backup:
     name: Back up, restore and try the migrations
-    if: github.ref == 'refs/heads/ccr-saas-developmenT' && inputs.confirm == 'BACKUP'
+    if: >-
+      github.ref == 'refs/heads/ccr-saas-developmenT'
+      && (github.event_name == 'schedule' || inputs.confirm == 'BACKUP')
     runs-on: ubuntu-latest
     timeout-minutes: 20
 

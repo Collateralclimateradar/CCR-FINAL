@@ -57,19 +57,3 @@ def classify_risk(score: Decimal | int | float | str) -> str:
         return HIGH
 
     return VERY_HIGH
-
-
-def apply_risk_score(assessment, score):
-    """Synchronize the assessment's risk score and risk level.
-
-    The classification is always calculated internally.
-    The caller cannot provide a separate risk level.
-    """
-
-    value = normalize_score(score)
-    level = classify_risk(value)
-
-    assessment.risk_score = value
-    assessment.risk_level = level
-
-    return assessment

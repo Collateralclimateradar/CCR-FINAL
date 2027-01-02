@@ -34,7 +34,6 @@ from ccr.services.uae_places import PLACE_BY_NAME, simplify
 
 HEADER_SEARCH_ROWS = 20
 MAX_COLUMNS = 200
-MAX_HEADER_LENGTH = 200
 # A reference column may hold a few duplicates by mistake, but not mostly.
 MIN_UNIQUE_REFERENCES = 0.5
 MIN_NUMERIC_COORDINATES = 0.8
