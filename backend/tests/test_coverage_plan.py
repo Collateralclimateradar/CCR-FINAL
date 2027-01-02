@@ -353,6 +353,14 @@ def test_a_written_goal_is_read_or_refused(demo, use_model):
         assert demo.call("POST", "/coverage-goal", ask).json() == {"goal": None}
 
 
+def test_the_page_knows_if_a_written_goal_can_be_read(demo, use_model):
+    """Without an AI key, the button would only show an error."""
+
+    assert demo.call("GET", "").json()["can_read_goal"] is False
+    use_model("{}")
+    assert demo.call("GET", "").json()["can_read_goal"] is True
+
+
 def test_the_brief_leads_to_the_newest_plan(api_env, demo):
     def details():
         brief = api_env.client.get(

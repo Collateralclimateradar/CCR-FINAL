@@ -24,6 +24,7 @@ import { overviewPage } from './pages/overview.js';
 import { collateralsPage, resetCollateralFilters } from './pages/collaterals.js';
 import { collateralDetailPage } from './pages/collateral-detail.js';
 import { importPage } from './pages/import.js';
+import { loanImportPage } from './pages/loan-import.js';
 import { loanDetailPage, loansPage, resetLoanFilters } from './pages/loans.js';
 import { screeningPage } from './pages/screening.js';
 import { exposurePage } from './pages/exposure.js';
@@ -65,7 +66,14 @@ const routes = {
       return collateralDetailPage(ctx);
     },
   },
-  loans: { render: (ctx) => (ctx.params[0] ? loanDetailPage(ctx) : loansPage(ctx)) },
+  loans: {
+    render: (ctx) => {
+      const [first] = ctx.params;
+      if (!first) return loansPage(ctx);
+      if (first === 'import') return ctx.can.edit ? loanImportPage(ctx) : notAllowed();
+      return loanDetailPage(ctx);
+    },
+  },
   screening: { render: screeningPage },
   exposure: { render: exposurePage },
   mizan: { render: mizanPage },

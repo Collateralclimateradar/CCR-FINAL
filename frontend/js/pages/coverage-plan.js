@@ -202,12 +202,15 @@ export function coverageCard(ctx, test) {
       { label: L('التاريخ', 'Date'), cell: (plan) => dateTime(plan.created_at) },
     ], plans, L('الخطط المحفوظة', 'Saved plans'))) : null));
 
+  // Without Climate Guard AI on the server, the person fills the form.
+  const byWords = ctx.can.edit && test.can_read_goal;
+
   return card(L('خطة التغطية', 'Coverage plan'), h('div', { class: 'stack no-print' },
-    ctx.can.edit ? field(L('هدفك بكلماتك', 'Your goal, in your own words'), text, L(
+    byWords ? field(L('هدفك بكلماتك', 'Your goal, in your own words'), text, L(
       'مثال: أريد مراجعة أقل عدد من القروض يمثل نصف المبلغ غير المغطى. لا تكتب أسماء عملاء.',
       'Example: review the fewest loans that hold half of the uncovered amount. Do not write customer names.',
     )) : null,
-    ctx.can.edit ? h('div', { class: 'toolbar' }, busyButton(L('املأ النموذج', 'Fill the form'), read)) : null,
+    byWords ? h('div', { class: 'toolbar' }, busyButton(L('املأ النموذج', 'Fill the form'), read)) : null,
     message, form,
     h('div', { class: 'toolbar' }, busyButton(L('احسب الخطة', 'Calculate the plan'), calculate, { variant: ctx.can.edit ? 'primary' : 'secondary' })),
     result, saved), {
