@@ -99,15 +99,10 @@ def create_access_token(
     return jwt.encode(payload, _secret(settings), algorithm=JWT_ALGORITHM)
 
 
-def decode_access_token(token: str, settings: Settings) -> uuid.UUID:
-    """Return the user id inside a valid token, or raise InvalidTokenError."""
-    return decode_token_identity(token, settings)[0]
-
-
 def decode_token_identity(
     token: str, settings: Settings
 ) -> tuple[uuid.UUID, int]:
-    """Return the user id and token version inside a valid token."""
+    """Return the user id and token version, or raise InvalidTokenError."""
     secret = _secret(settings)
     try:
         claims = jwt.decode(

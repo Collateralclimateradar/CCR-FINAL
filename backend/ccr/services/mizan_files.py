@@ -30,7 +30,6 @@ from ccr.services.spreadsheet_reader import SpreadsheetError, read_sheet_starts
 from ccr.services.uae_emirate_resolver import UAEEmirateResolver
 from ccr.services.uae_places import simplify, stated_emirate
 
-HAZARDS = ("storm_surge", "rainfall_flood")
 ZONES = range(1, 6)
 OLD_VALUATION = timedelta(days=365)
 MAX_AMOUNT = Decimal("1e15")

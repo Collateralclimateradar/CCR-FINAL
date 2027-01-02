@@ -10,8 +10,6 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
-from ccr.services.climate_data_provider import validate_coordinates
-
 
 _PROVIDER_DIVISION_CODE_PATTERN = re.compile(
     r"^[A-Z]{3}[A-Z0-9-]{0,29}$"
@@ -115,12 +113,3 @@ def validate_administrative_division(
             )
 
     return division
-
-
-def validate_resolution_request(
-    latitude: float,
-    longitude: float,
-) -> tuple[float, float]:
-    """Validate coordinates before passing them to a resolver."""
-
-    return validate_coordinates(latitude, longitude)

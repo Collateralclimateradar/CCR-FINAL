@@ -3,13 +3,16 @@
 
 import pytest
 
+from ccr.services.climate_data_provider import (
+    ClimateDataValidationError,
+    validate_coordinates,
+)
 from ccr.services.administrative_division import (
     AdministrativeDivision,
     AdministrativeDivisionNotFoundError,
     AdministrativeDivisionResolutionError,
     AdministrativeDivisionValidationError,
     validate_administrative_division,
-    validate_resolution_request,
 )
 
 
@@ -166,7 +169,7 @@ def test_resolution_request_accepts_valid_coordinates(
     longitude,
     expected,
 ):
-    assert validate_resolution_request(
+    assert validate_coordinates(
         latitude,
         longitude,
     ) == expected
@@ -189,12 +192,8 @@ def test_resolution_request_rejects_invalid_coordinates(
     latitude,
     longitude,
 ):
-    from ccr.services.climate_data_provider import (
-        ClimateDataValidationError,
-    )
-
     with pytest.raises(ClimateDataValidationError):
-        validate_resolution_request(latitude, longitude)
+        validate_coordinates(latitude, longitude)
 
 
 def test_resolution_exceptions_have_expected_inheritance():

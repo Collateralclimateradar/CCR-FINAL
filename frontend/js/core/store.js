@@ -19,7 +19,6 @@ const STATE_KEYS = new Set([
   'theme',
   'session',
   'user',
-  'cache',
   'authNotice',
 ]);
 
@@ -69,8 +68,6 @@ const state = {
 
   session: null,
   user: null,
-
-  cache: {},
 
   authNotice: null,
 };
@@ -136,17 +133,6 @@ export function setState(patch) {
     throw new TypeError('Unsupported application theme.');
   }
 
-  if (
-    Object.hasOwn(patch, 'cache') &&
-    (
-      !patch.cache ||
-      typeof patch.cache !== 'object' ||
-      Array.isArray(patch.cache)
-    )
-  ) {
-    throw new TypeError('Application cache must be an object.');
-  }
-
   for (const key of changed) {
     state[key] = patch[key];
   }
@@ -162,26 +148,6 @@ export function setState(patch) {
       );
     }
   }
-}
-
-// ---------- Page cache ----------
-
-export function setCache(key, value) {
-  if (
-    typeof key !== 'string' ||
-    key.trim().length === 0
-  ) {
-    throw new TypeError(
-      'Cache key must be a non-empty string.',
-    );
-  }
-
-  setState({
-    cache: {
-      ...state.cache,
-      [key]: value,
-    },
-  });
 }
 
 // ---------- User preferences ----------
