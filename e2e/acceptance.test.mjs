@@ -966,6 +966,74 @@ step('Arabic shows the emirates in Arabic, and finds them', async () => {
   await view.context().close();
 });
 
+step('an analyst adds many loans from one file and sees every problem first', async () => {
+  const view = await open();
+  await signIn(view, accounts.analyst);
+  await view.waitForSelector('.stat');
+  await view.goto(`${WEB}/#/loans`);
+  await view.getByRole('link', { name: 'Add from a file' }).click();
+  await view.getByRole('heading', { level: 1, name: 'Add loans from a file' }).waitFor();
+  const [template] = await Promise.all([
+    view.waitForEvent('download'),
+    view.getByRole('button', { name: 'Download template' }).click(),
+  ]);
+  assert.equal(template.suggestedFilename(), 'ccr-loans-template.csv');
+
+  const rows = [
+    'رقم القرض,Ceiling,الرصيد القائم,العملة,تاريخ المنح,الحالة,مرجع الضمان',
+    'FILE-1,"1,000,000","750,000.50",AED,31/01/2024,نشط,COL-001',
+    'FILE-2,500000,400000,AED,2024-02-01,,',
+    'FILE-3,100,900,AED,2024-02-01,,',
+    'FILE-4,100,90,AED,2024-02-01,,NO-SUCH',
+  ];
+  const upload = { name: 'loans.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) };
+  await view.setInputFiles('#ccr-loan-file', upload);
+  await view.getByText('Say whether the data is real or for a demo.').waitFor();
+  await view.getByLabel('Is the data in this file real or for a demo?').selectOption('demo');
+  await view.getByText('Some columns were not recognized').waitFor();
+  await view.getByRole('button', { name: 'Confirm the columns' }).click();
+  await view.getByText('Choose the column for: Original amount.').waitFor();
+  await view.getByLabel('Original amount').selectOption('Ceiling');
+  await view.getByRole('button', { name: 'Confirm the columns' }).click();
+  await view.getByText('Loans ready to add: 2 of 4. Rows with errors that will not be added: 2. Nothing is saved yet.').waitFor();
+  await view.getByText('The outstanding balance is higher than the original amount.').waitFor();
+  await view.getByText('No active collateral has this reference.').waitFor();
+  await view.getByRole('cell', { name: 'AED 1,150,000.50' }).waitFor();
+  for (const size of [{ width: 820, height: 1180 }, { width: 320, height: 640 }]) {
+    await view.setViewportSize(size);
+    const cut = await view.evaluate(() => [document.documentElement, ...document.querySelectorAll('.table-wrap')].some((node) => node.scrollWidth > node.clientWidth + 1));
+    assert.equal(cut, false, `the check is too wide at ${size.width}`);
+  }
+  await view.getByRole('button', { name: 'Add the loans (2)' }).click();
+  await view.getByText('Loans added: 2 of 4. Linked to their collateral: 1.').waitFor();
+  await view.getByRole('link', { name: 'View the loans' }).click();
+  await view.getByRole('link', { name: 'FILE-1' }).click();
+  await view.getByRole('link', { name: 'COL-001' }).waitFor();
+
+  await view.goto(`${WEB}/#/loans/import`);
+  await view.getByLabel('Is the data in this file real or for a demo?').selectOption('demo');
+  await view.setInputFiles('#ccr-loan-file', { ...upload, buffer: Buffer.from(rows.join('\n').replace('Ceiling', 'المبلغ الأصلي')) });
+  await view.getByText('This loan is already recorded.').first().waitFor();
+  assert.equal(await view.getByRole('button', { name: 'Add the loans (0)' }).isDisabled(), true);
+  await view.context().close();
+});
+
+step('without an AI key, the coverage plan shows only the form', async () => {
+  const view = await open();
+  await view.route(/\/mizan-tests\/[0-9a-f-]{36}$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), can_read_goal: false } });
+  });
+  await signIn(view, accounts.analyst);
+  await view.waitForSelector('.stat');
+  await view.goto(`${WEB}/#/mizan`);
+  await view.getByRole('link', { name: 'Demo', exact: true }).first().click();
+  await view.getByRole('button', { name: 'Calculate the plan' }).waitFor();
+  assert.equal(await view.getByRole('button', { name: 'Fill the form' }).count(), 0);
+  assert.equal(await view.getByLabel('Your goal, in your own words').count(), 0);
+  await view.context().close();
+});
+
 // Set AXE to the path of axe.min.js to check WCAG 2.1 A and AA as well.
 const axeSource = process.env.AXE ? readFileSync(process.env.AXE, 'utf8') : '';
 const accessibility = new Set();
@@ -1002,7 +1070,7 @@ for (const lang of ['ar', 'en']) {
       await view.locator('dialog .btn--primary').click();
       await view.locator('.review strong').waitFor();
       const planPath = new URL(view.url()).hash.slice(2);
-      const pages = ['overview', 'collaterals', record, 'collaterals/import', 'loans', loan, 'screening', 'exposure', 'mizan', test, planPath, 'audit', 'users'];
+      const pages = ['overview', 'collaterals', record, 'collaterals/import', 'loans', 'loans/import', loan, 'screening', 'exposure', 'mizan', test, planPath, 'audit', 'users'];
 
       for (const path of pages) {
         await view.setViewportSize(DEVICES.desktop);

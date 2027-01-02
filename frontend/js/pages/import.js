@@ -29,12 +29,12 @@ const COORDINATES = ['latitude', 'longitude'];
 const SHOWN_ISSUES = 200;
 const NOT_IN_FILE = 'none';
 
-function issueTable(issues) {
+export function issueTable(issues, fieldLabel = importFieldLabel) {
   if (!issues.length) return null;
   return [
     table([
       { label: L('الصف', 'Row'), num: true, cell: (issue) => num(issue.row_number) },
-      { label: L('البيان', 'Field'), cell: (issue) => (issue.field ? importFieldLabel(issue.field) : '—') },
+      { label: L('البيان', 'Field'), cell: (issue) => (issue.field ? fieldLabel(issue.field) : '—') },
       {
         label: L('النوع', 'Type'),
         cell: (issue) => (issue.severity === 'error' ? badge(L('خطأ', 'Error'), 'danger') : badge(L('تنبيه', 'Warning'), 'warning')),

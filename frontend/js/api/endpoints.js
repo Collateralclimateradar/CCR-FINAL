@@ -198,7 +198,23 @@ export const collateralApi = {
     }),
 };
 
+function loanForm({ file, isSynthetic, columns }) {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('is_synthetic', String(isSynthetic));
+  if (columns) form.append('columns', JSON.stringify(columns));
+  return form;
+}
+
 export const loanApi = {
+  importPreview: (orgId, upload) =>
+    request(`${org(orgId)}/loans/import/preview`, {
+      method: 'POST', form: loanForm(upload), timeoutMs: BATCH_TIMEOUT_MS,
+    }),
+  importExecute: (orgId, upload) =>
+    request(`${org(orgId)}/loans/import`, {
+      method: 'POST', form: loanForm(upload), timeoutMs: BATCH_TIMEOUT_MS,
+    }),
   list: (orgId, { limit = 50, offset = 0, q, status } = {}) =>
     request(`${org(orgId)}/loans`, { query: { limit, offset, q, status }, as: 'page' }),
   get: (orgId, loanId) => request(loan(orgId, loanId)),

@@ -179,12 +179,34 @@ export const importFieldLabel = (name) => lookup('', name, {
   is_synthetic: ['بيانات تجريبية (نعم أو لا)', 'Demo data (yes or no)'],
 });
 
+export const loanFieldLabel = (name) => lookup('', name, {
+  external_ref: ['مرجع القرض', 'Loan reference'],
+  borrower_reference: ['مرجع المقترض (رمز، وليس اسمًا)', 'Borrower reference (a code, not a name)'],
+  original_amount: ['المبلغ الأصلي', 'Original amount'],
+  outstanding_balance: ['الرصيد القائم', 'Outstanding balance'],
+  currency: ['العملة', 'Currency'],
+  origination_date: ['تاريخ المنح', 'Origination date'],
+  maturity_date: ['تاريخ الاستحقاق', 'Maturity date'],
+  status: ['الحالة', 'Status'],
+  collateral_ref: ['مرجع الضمان', 'Collateral reference'],
+});
+
 export const importIssueLabel = (issue) => {
   if (!isArabic()) return issue.message;
   return {
     INVALID_FIELD: 'القيمة غير صالحة أو مفقودة.',
     NOT_REAL_ESTATE: 'هذا الضمان ليس عقارًا، لذلك لن يُستورد.',
     EXTRA_VALUES: 'يحتوي الصف على قيم أكثر من الأعمدة.',
+    DUPLICATE_LOAN: 'مرجع القرض مكرر في الملف. أبقِ صفًا واحدًا لكل قرض.',
+    LOAN_ALREADY_EXISTS: 'هذا القرض مسجل من قبل. لا يغيّره الملف.',
+    BALANCE_ABOVE_ORIGINAL: 'الرصيد القائم أكبر من المبلغ الأصلي.',
+    MATURITY_BEFORE_ORIGINATION: 'تاريخ الاستحقاق قبل تاريخ المنح.',
+    STATUS_NOT_KNOWN: 'اكتب: نشط، أو متعثر، أو مغلق، أو مسدد.',
+    PAID_OFF_WITH_BALANCE: 'القرض المسدد يجب أن يكون رصيده صفرًا.',
+    DATE_UNCLEAR: 'قُرئ التاريخ على أن اليوم أولًا. راجعه.',
+    COLLATERAL_NOT_FOUND: 'لا يوجد ضمان نشط بهذا المرجع. استورد الضمانات أولًا.',
+    COLLATERAL_DEMO_DIFFERS: 'لا يمكن ربط سجل تجريبي بسجل حقيقي.',
+    LOAN_NOT_LINKED: 'القرض منتهٍ أو رصيده صفر، لذلك يُحفظ دون ربطه بالضمان.',
     DUPLICATE_EXTERNAL_REF: 'المرجع مكرر داخل الملف.',
     EXTERNAL_REF_ALREADY_EXISTS: 'المرجع موجود مسبقًا في سجل المؤسسة.',
     MISSING_COORDINATES: 'لا توجد إحداثيات. يمكن استيراد السجل، لكن لا يمكن فحصه مناخيًا حتى تُضاف.',

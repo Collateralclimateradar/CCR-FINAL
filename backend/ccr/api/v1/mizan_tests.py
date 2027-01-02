@@ -21,6 +21,8 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ccr.ai.dependencies import get_optional_ai_provider
+from ccr.ai.providers.base import AIProvider
 from ccr.api.auth_deps import EDITOR_ROLES, require_demo_data, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
 from ccr.api.v1.collaterals import _read_import_upload
@@ -67,6 +69,8 @@ class MizanTestDetail(MizanTestRead):
     created_by: str
     # False would mean that the stored result is not the one that was saved.
     is_unchanged: bool
+    # True when Climate Guard AI can turn a written goal into the form.
+    can_read_goal: bool
 
 
 class UncoveredLoanRead(BaseModel):
@@ -195,6 +199,7 @@ def read_mizan_test(
     test_id: uuid.UUID,
     org: Organization = Depends(get_authorized_organization_or_404),
     db: Session = Depends(get_db),
+    provider: AIProvider | None = Depends(get_optional_ai_provider),
 ):
     test = _get(db, org.id, test_id)
     return {
@@ -203,6 +208,7 @@ def read_mizan_test(
             select(User.full_name).where(User.id == test.created_by_user_id)
         ),
         "is_unchanged": is_unchanged(test),
+        "can_read_goal": provider is not None,
     }
 
 
