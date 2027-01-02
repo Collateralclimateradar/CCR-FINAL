@@ -59,9 +59,10 @@ export const exposureApi = {
 
 const mizan = (orgId, testId) => `${org(orgId)}/mizan-tests/${id(testId, 'Test ID')}`;
 
-function mizanForm({ portfolio, rates, hazard, isSynthetic, name }) {
+function mizanForm({ portfolio, fromRecords, rates, hazard, isSynthetic, name }) {
   const form = new FormData();
-  form.append('portfolio', portfolio);
+  if (portfolio) form.append('portfolio', portfolio);
+  if (fromRecords) form.append('from_records', 'true');
   if (rates) form.append('rates', rates);
   form.append('hazard', hazard);
   form.append('is_synthetic', String(isSynthetic));

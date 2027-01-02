@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ccr.models import Collateral
+from ccr.models import Collateral, Valuation
 from ccr.schemas.collateral_import import (
     CollateralImportReport,
     ImportIssue,
@@ -97,10 +97,13 @@ def execute_collateral_import(
             )
             continue
 
+        valuation = record.get("valuation")
         importable_records.append(
             Collateral(
                 organization_id=organization_id,
-                **record,
+                # Saved with the property, or not at all.
+                valuations=[Valuation(**valuation)] if valuation else [],
+                **{k: v for k, v in record.items() if k != "valuation"},
             )
         )
 
@@ -133,6 +136,9 @@ def execute_collateral_import(
                 "imported_rows": report.imported_rows,
                 "skipped_rows": report.skipped_rows,
                 "failed_rows": report.failed_rows,
+                "valuations": sum(
+                    len(item.valuations) for item in importable_records
+                ),
                 **({"columns": column_names} if column_names else {}),
             },
         )

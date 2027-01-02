@@ -177,6 +177,11 @@ export const importFieldLabel = (name) => lookup('', name, {
   coordinates: ['الإحداثيات (العرض ثم الطول)', 'Coordinates (latitude, longitude)'],
   collateral_kind: ['تصنيف الضمان (عقار أو غيره)', 'Collateral class (real estate or other)'],
   is_synthetic: ['بيانات تجريبية (نعم أو لا)', 'Demo data (yes or no)'],
+  value_amount: ['قيمة العقار', 'Property value'],
+  value_date: ['تاريخ التقييم', 'Valuation date'],
+  value_currency: ['عملة القيمة', 'Currency of the value'],
+  storm_surge_zone: ['منطقة فيضان البحر (1 إلى 5)', 'Storm surge zone (1 to 5)'],
+  rainfall_flood_zone: ['منطقة فيضان الأمطار (1 إلى 5)', 'Rainfall flood zone (1 to 5)'],
 });
 
 export const loanFieldLabel = (name) => lookup('', name, {
@@ -195,6 +200,9 @@ export const importIssueLabel = (issue) => {
   if (!isArabic()) return issue.message;
   return {
     INVALID_FIELD: 'القيمة غير صالحة أو مفقودة.',
+    VALUE_NOT_IMPORTED: 'يُستورد العقار دون قيمته، لأن هذا البيان مفقود أو غير صالح.',
+    VALUE_DATE_MONTH_FIRST: 'تواريخ هذا الملف تبدأ بالشهر، لذلك لا تُستورد القيمة. اكتبها: سنة-شهر-يوم، مثل 2024-12-25.',
+    ZONE_NOT_IMPORTED: 'منطقة الفيضان ليست رقمًا من 1 إلى 5، لذلك تُترك فارغة.',
     NOT_REAL_ESTATE: 'هذا الضمان ليس عقارًا، لذلك لن يُستورد.',
     EXTRA_VALUES: 'يحتوي الصف على قيم أكثر من الأعمدة.',
     DUPLICATE_LOAN: 'مرجع القرض مكرر في الملف. أبقِ صفًا واحدًا لكل قرض.',
@@ -299,6 +307,8 @@ export const mizanReasonLabel = (code) => lookup('', code, {
   NO_RATE_FOR_ZONE: ['لا توجد نسبة لهذا النوع في هذه المنطقة.', 'There is no rate for this type in this zone.'],
   LOAN_BALANCES_DIFFER: ['القرض نفسه مكتوب بأرصدة مختلفة.', 'The same loan has different balances.'],
   OTHER_PROPERTY_OF_LOAN_LEFT_OUT: ['عقار آخر يضمن القرض نفسه مستبعد.', 'Another property of the same loan is left out.'],
+  LOAN_NOT_LINKED: ['لا يوجد قرض قائم مرتبط بالعقار.', 'No open loan is linked to the property.'],
+  PROPERTY_OF_SEVERAL_LOANS: ['العقار يضمن أكثر من قرض. لا يحسب ميزان هذه الحالة بعد.', 'The property secures more than one loan. Mizan does not calculate this case yet.'],
 });
 
 export const mizanWarningLabel = (code) => lookup('', code, {
@@ -309,6 +319,7 @@ export const mizanWarningLabel = (code) => lookup('', code, {
   VALUATION_DATE_IN_FUTURE: ['تاريخ التقييم في المستقبل.', 'The valuation date is in the future.'],
   LTV_DOES_NOT_MATCH: ['نسبة القرض إلى القيمة في الملف لا تطابق المبالغ.', 'The loan-to-value ratio in the file does not match the amounts.'],
   LOAN_ABOVE_VALUE: ['القرض أكبر من قيمة العقار قبل أي صدمة.', 'The loan is larger than the value before any shock.'],
+  LOAN_PARTLY_LINKED: ['جزء من رصيد القرض غير مخصص لأي عقار. يُحسب الرصيد كله.', 'Part of the loan balance is not allocated to any property. The whole balance is used.'],
   EMIRATE_NOT_KNOWN: ['الإمارة غير مكتوبة أو غير معروفة.', 'The emirate is missing or not known.'],
   LOCATION_NOT_VALID: ['الإحداثيات غير واضحة.', 'The coordinates are unclear.'],
   LOCATION_OUTSIDE_UAE: ['الإحداثيات خارج دولة الإمارات.', 'The coordinates are outside the UAE.'],

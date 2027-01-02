@@ -22,11 +22,13 @@ from ccr.schemas.collateral_import import (
 )
 from ccr.services.collateral_column_mapping import (
     PROPERTY_TYPES,
+    VALUE_FIELDS,
     ImportTable,
     check_mapping,
     find_header_row,
     match_known_columns,
     missing_fields,
+    repeated_value_columns,
     unknown_property_types,
     validate_mapped_table,
     values_contradict,
@@ -136,7 +138,7 @@ async def _match(table: ImportTable, assistant: _Assistant):
     header = table.header(header_row)
     fields = match_known_columns(table, header_row)
     matched_by = {index: "name" for index in fields}
-    review = set()
+    review = repeated_value_columns(header, fields)
 
     taken = set(fields.values())
     if "coordinates" in taken:
@@ -158,7 +160,7 @@ async def _match(table: ImportTable, assistant: _Assistant):
                 continue
             fields[index] = answer.field
             matched_by[index] = "ai"
-            if not answer.confident:
+            if not answer.confident or answer.field in VALUE_FIELDS:
                 review.add(index)
 
     review |= {

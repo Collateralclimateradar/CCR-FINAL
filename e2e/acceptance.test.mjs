@@ -517,18 +517,19 @@ step('the daily brief says what to do, and a task can be put aside and brought b
 step('Mizan leaves out what it cannot calculate and explains every number', async () => {
   await go('mizan', 'Mizan');
   const zones = ['P-1,villa,Dubai,3000000,2026-09-01,2400000,AED,3', 'P-2,villa,Dubai,3000000,2026-09-01,2400000,AED,'];
+  await page.getByLabel('Collateral data').selectOption('file');
   await page.setInputFiles('#ccr-mizan-collateral', {
     name: 'collateral.csv', mimeType: 'text/csv',
     buffer: Buffer.from(['reference,property_type,emirate,property_value,valuation_date,loan_amount,currency,storm_surge_zone', ...zones].join('\n')),
   });
-  const kind = page.getByLabel('Is the data in this file real or for a demo?');
+  const kind = page.getByLabel('Is the data real or for a demo?');
   await kind.selectOption('real');
-  await page.getByRole('button', { name: 'Check the file' }).click();
+  await page.getByRole('button', { name: 'Check the data' }).click();
   await page.getByText('Demo rates are not used with real data.').waitFor();
   await page.setInputFiles('#ccr-mizan-rates', {
     name: 'rates.csv', mimeType: 'text/csv', buffer: Buffer.from('hazard,zone,property_type,shock_pct\nstorm surge,3,villa,33\n'),
   });
-  await page.getByRole('button', { name: 'Check the file' }).click();
+  await page.getByRole('button', { name: 'Check the data' }).click();
   await page.getByText('1 of 2 properties will be calculated.').waitFor();
   await page.getByRole('cell', { name: 'No flood zone.' }).first().waitFor();
   await page.getByLabel('Name of the test').fill('Q4');
@@ -915,7 +916,9 @@ step('a map that is closed as soon as it opens leaves no error behind', async ()
     box.style.height = '300px';
     document.body.append(box);
     const items = [1, 2, 3].map((n) => ({ external_reference: `MAP-${n}`, latitude: 25 + n / 10, longitude: 55 + n / 10, hazards: [] }));
-    mountCollateralMap(box, items, 'en')();
+    const close = mountCollateralMap(box, items, 'en');
+    close();
+    close();
     for (let i = 0; i < 5; i += 1) await frame();
     const panes = box.querySelectorAll('.leaflet-pane').length;
     box.remove();
@@ -1051,6 +1054,75 @@ step('an analyst adds many loans from one file and sees every problem first', as
   await view.setInputFiles('#ccr-loan-file', { ...upload, buffer: Buffer.from(rows.join('\n').replace('Ceiling', 'المبلغ الأصلي')) });
   await view.getByText('This loan is already recorded.').first().waitFor();
   assert.equal(await view.getByRole('button', { name: 'Add the loans (0)' }).isDisabled(), true);
+  await view.context().close();
+});
+
+step('Mizan runs on the collateral and loans that are already recorded', async () => {
+  const view = await open({ viewport: { width: 820, height: 1180 } });
+  await signIn(view, accounts.analyst);
+  await view.waitForSelector('.stat');
+  const upload = (text) => ({ name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+  const saveCollateral = async (text, ready) => {
+    await view.goto(`${WEB}/#/collaterals/import`);
+    await view.setInputFiles('#ccr-import-file', upload(text));
+    await view.getByLabel('Is the data in this file real or for a demo?').selectOption('demo');
+    await view.getByRole('button', { name: 'Confirm and continue' }).click();
+    await ready();
+    await view.getByRole('button', { name: /^Import \d rows/ }).click();
+    await view.getByText(/^Imported/).waitFor();
+  };
+  await saveCollateral([
+    'property reference,property type,country,emirate,latitude,longitude,property value,valuation date,currency,storm surge zone',
+    'MZ-1,villa,UAE,Dubai,25.2,55.27,"3,000,000",2026-09-01,AED,3',
+    'MZ-2,villa,UAE,Dubai,25.2,55.27,abc,2026-09-01,AED,9',
+  ].join('\n'), async () => {
+    await view.getByText('1 of them are imported without the property value.').waitFor();
+    await view.getByText('The flood zone is not a number from 1 to 5').waitFor();
+  });
+  await view.goto(`${WEB}/#/loans/import`);
+  await view.setInputFiles('#ccr-loan-file', upload([
+    'loan reference,original amount,outstanding balance,currency,origination date,collateral reference',
+    'MZ-L1,3000000,2400000,AED,2024-02-01,MZ-1', 'MZ-L2,3000000,2400000,AED,2024-02-01,MZ-2',
+  ].join('\n')));
+  await view.getByLabel('Is the data in this file real or for a demo?').selectOption('demo');
+  await view.getByRole('button', { name: 'Add the loans (2)' }).click();
+  await view.getByText('Linked to their collateral: 2.').waitFor();
+
+  const check = async () => {
+    await view.goto(`${WEB}/#/mizan`);
+    assert.equal(await view.getByLabel('Collateral file').isVisible(), false);
+    await view.getByLabel('Is the data real or for a demo?').selectOption('demo');
+    await view.getByRole('button', { name: 'Check the data' }).click();
+  };
+  await check();
+  await view.getByText(/^1 of \d+ properties will be calculated/).waitFor();
+  await view.getByText('Complete what is missing on the property’s page').waitFor();
+  await view.getByRole('cell', { name: 'No open loan is linked to the property.' }).first().waitFor();
+
+  // What was missing is added by hand, once, on the page of the property.
+  await view.goto(`${WEB}/#/collaterals`);
+  await view.fill('input[type=search]', 'MZ-2');
+  await view.getByRole('link', { name: 'MZ-2' }).click();
+  await view.getByRole('button', { name: 'Edit' }).click();
+  await view.locator('dialog[open] [name=storm_surge_zone]').selectOption('1');
+  await view.locator('dialog[open] .btn--primary').click();
+  await view.locator('dialog[open]').waitFor({ state: 'detached' });
+  await view.getByRole('button', { name: 'Add valuation' }).click();
+  await view.locator('dialog[open] [name=value_amount]').fill('5000000');
+  await view.locator('dialog[open] [name=valuation_date]').fill('2026-10-01');
+  await view.locator('dialog[open] .btn--primary').click();
+  await view.locator('dialog[open]').waitFor({ state: 'detached' });
+
+  await check();
+  await view.getByText(/^2 of \d+ properties will be calculated/).waitFor();
+  if (SHOTS) await view.screenshot({ path: `${SHOTS}/mizan-records.png`, fullPage: true });
+  await view.getByLabel('Name of the test').fill('From the records');
+  await view.getByRole('button', { name: 'Calculate and save' }).click();
+  await view.getByRole('heading', { level: 1, name: 'From the records' }).waitFor();
+  await view.getByText('The records in CCR').waitFor();
+  await view.locator('.stat').getByText('AED 390,000.00').first().waitFor();
+  await view.getByRole('button', { name: 'How was MZ-1 calculated?' }).click();
+  await view.locator('dialog[open]').getByText('Recorded in CCR').first().waitFor();
   await view.context().close();
 });
 

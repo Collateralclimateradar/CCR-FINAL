@@ -4,7 +4,6 @@ Nothing is guessed. A row that is unclear is left out with its reason, and a
 loan that is already recorded is never changed.
 """
 
-import re
 import uuid
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -19,13 +18,17 @@ from ccr.models import Collateral, Loan, LoanCollateral
 from ccr.schemas.collateral_import import ImportIssue
 from ccr.schemas.loan import LoanCreate
 from ccr.services.audit import record_audit_event
-from ccr.services.collateral_column_mapping import _ARABIC_NUMBERS, _COLUMN_NAMES
+from ccr.services.cell_values import (
+    MONTH_FIRST,
+    amount_of,
+    date_of,
+    has_month_first,
+)
+from ccr.services.collateral_column_mapping import _COLUMN_NAMES
 from ccr.services.loan_register import ENDED_LOAN_STATUSES, LoanConflictError
 from ccr.services.mizan_files import (
     PORTFOLIO_COLUMNS,
     MizanFileError as LoanFileError,
-    _amount,
-    _date,
     _open,
     _records,
 )
@@ -183,20 +186,6 @@ def read_loan_file(
     return LoanFile(header, columns, rows, shifted)
 
 
-def _refuse_month_first(file: LoanFile) -> None:
-    """12/25/2024 shows that 03/04/2024 in the same file is 4 March."""
-
-    for _, cells in file.rows:
-        for name in ("origination_date", "maturity_date"):
-            text = cells.get(name, "").translate(_ARABIC_NUMBERS)
-            match = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-]\d{4}", text)
-            if match and int(match[1]) <= 12 < int(match[2]):
-                raise LoanFileError(
-                    "The dates in this file have the month first. Write them "
-                    "as year-month-day, for example 2024-12-25."
-                )
-
-
 def check_loans(
     db: Session,
     *,
@@ -209,7 +198,11 @@ def check_loans(
 
     if file.missing:
         raise LoanFileError("Choose the columns that are missing.")
-    _refuse_month_first(file)
+    if has_month_first(
+        cells.get(name, "") for _, cells in file.rows
+        for name in ("origination_date", "maturity_date")
+    ):
+        raise LoanFileError(MONTH_FIRST)
 
     repeated = Counter(cells["external_ref"] for _, cells in file.rows)
     recorded = set(db.scalars(select(Loan.external_ref).where(
@@ -265,12 +258,12 @@ def _read_row(
 ) -> tuple[dict[str, Any] | None, uuid.UUID | None]:
     """Add every problem to found. Return the loan and its property."""
 
-    original = _amount(cells["original_amount"])
-    balance = _amount(cells["outstanding_balance"])
+    original = amount_of(cells["original_amount"])
+    balance = amount_of(cells["outstanding_balance"])
     dates = {}
     for name in ("origination_date", "maturity_date"):
         text = cells.get(name, "")
-        dates[name], unclear = _date(text)
+        dates[name], unclear = date_of(text)
         if dates[name] is None and (text or name in REQUIRED):
             found.append((name, "INVALID_FIELD"))
         elif unclear:
