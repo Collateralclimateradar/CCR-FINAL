@@ -9,11 +9,13 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    RootModel,
     StringConstraints,
     field_validator,
     model_validator,
 )
 
+from ccr.schemas.collateral_import import ImportIssue
 from ccr.schemas.text import CLEANED
 
 
@@ -135,3 +137,46 @@ class LoanCollateralIntegrityReport(BaseModel):
     error_count: int
     warning_count: int
     issues: list[LoanCollateralIntegrityIssue]
+
+
+class LoanTotal(BaseModel):
+    currency: str
+    loans: int
+    outstanding_balance: str
+
+
+class LoanImportReport(BaseModel):
+    """What a loan file holds. The numbers are None until every column is known."""
+
+    header: list[str]
+    columns: dict[str, int]
+    missing: list[str]
+    total_rows: int
+    valid_rows: int | None = None
+    invalid_rows: int | None = None
+    linked_rows: int | None = None
+    totals: list[LoanTotal] = []
+    issues: list[ImportIssue] = []
+
+
+LoanColumn = Literal[
+    "external_ref",
+    "borrower_reference",
+    "original_amount",
+    "outstanding_balance",
+    "currency",
+    "origination_date",
+    "maturity_date",
+    "status",
+    "collateral_ref",
+]
+
+
+class LoanColumnChoice(RootModel[dict[LoanColumn, Annotated[int, Field(ge=0)]]]):
+    """Which column of the file holds each detail of a loan."""
+
+    @model_validator(mode="after")
+    def one_detail_per_column(self):
+        if len(set(self.root.values())) != len(self.root):
+            raise ValueError("A column can hold one detail only.")
+        return self

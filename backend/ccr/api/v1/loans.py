@@ -2,16 +2,30 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+)
+from fastapi.concurrency import run_in_threadpool
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from ccr.api.auth_deps import EDITOR_ROLES, require_demo_data, require_roles
 from ccr.api.deps import get_authorized_organization_or_404
+from ccr.api.v1.collaterals import _read_import_upload
 from ccr.db.session import get_db
 from ccr.models import Loan, Organization, User, UserRole
 from ccr.schemas.loan import (
     LoanCollateralIntegrityReport,
+    LoanColumnChoice,
     LoanCreate,
+    LoanImportReport,
     LoanRead,
     LoanStatus,
     LoanUpdate,
@@ -19,6 +33,14 @@ from ccr.schemas.loan import (
 from ccr.services.concurrency import StaleRecordError
 from ccr.services.loan_collateral_integrity import (
     check_loan_collateral_integrity,
+)
+from ccr.services.loan_import import (
+    LoanCheck,
+    LoanFile,
+    LoanFileError,
+    check_loans,
+    read_loan_file,
+    save_loans,
 )
 from ccr.services.loan_register import (
     LoanAllocationSummary,
@@ -111,6 +133,94 @@ def create_loan_endpoint(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return _serialize_one(db, loan)
+
+
+def _read_columns(
+    columns: str | None = Form(default=None, max_length=2_000),
+) -> dict[str, int] | None:
+    if columns is None:
+        return None
+    try:
+        return LoanColumnChoice.model_validate_json(columns).root
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422, detail="The column mapping is invalid."
+        ) from exc
+
+
+async def _read_loans(
+    upload: UploadFile, columns: dict[str, int] | None
+) -> LoanFile:
+    try:
+        filename, content = await _read_import_upload(upload)
+        return await run_in_threadpool(read_loan_file, filename, content, columns)
+    finally:
+        await upload.close()
+
+
+def _report(file: LoanFile, check: LoanCheck | None) -> LoanImportReport:
+    known = {
+        "header": file.header, "columns": file.columns, "missing": file.missing,
+        "total_rows": len(file.rows),
+    }
+    if check is None:
+        return LoanImportReport(**known)
+    return LoanImportReport(
+        **known,
+        valid_rows=len(check.loans),
+        invalid_rows=check.total_rows - len(check.loans),
+        linked_rows=len(check.links),
+        totals=check.totals(),
+        issues=check.issues,
+    )
+
+
+@router.post("/loans/import/preview", response_model=LoanImportReport)
+async def preview_loan_import(
+    file: UploadFile = File(...),
+    is_synthetic: bool = Form(...),
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(*EDITOR_ROLES)),
+    columns: dict[str, int] | None = Depends(_read_columns),
+):
+    """Check a file of loans. Saves nothing."""
+
+    require_demo_data(user, is_synthetic)
+    try:
+        loans = await _read_loans(file, columns)
+        check = None if loans.missing else await run_in_threadpool(
+            check_loans, db, organization_id=org.id, file=loans,
+            is_synthetic=is_synthetic,
+        )
+    except LoanFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _report(loans, check)
+
+
+@router.post("/loans/import", response_model=LoanImportReport)
+async def import_loans(
+    file: UploadFile = File(...),
+    is_synthetic: bool = Form(...),
+    org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(*EDITOR_ROLES)),
+    columns: dict[str, int] | None = Depends(_read_columns),
+):
+    """Save the loans of a file that pass the check, in one transaction."""
+
+    require_demo_data(user, is_synthetic)
+    try:
+        loans = await _read_loans(file, columns)
+        check = await run_in_threadpool(
+            save_loans, db, organization_id=org.id, file=loans,
+            is_synthetic=is_synthetic, actor_user_id=user.id,
+        )
+    except LoanFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except LoanConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return _report(loans, check)
 
 
 @router.get("/loans/{loan_id}", response_model=LoanRead)

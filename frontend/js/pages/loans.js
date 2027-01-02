@@ -4,7 +4,7 @@ import { collateralApi, loanApi } from '../api/endpoints.js';
 import { h } from '../core/dom.js';
 import { navigate } from '../core/router.js';
 import {
-  badge, button, card, debounce, emptyState, facts, loadInto,
+  badge, button, card, debounce, emptyState, facts, linkButton, loadInto,
   notice, notify, page, pageHeader, pager, region, syntheticBadge, table,
 } from '../ui/components.js';
 import { FormError, confirmDialog, formDialog } from '../ui/dialog.js';
@@ -89,7 +89,7 @@ export function loansPage(ctx) {
     if (!items.length) {
       return filters.q || filters.status
         ? emptyState(L('لا توجد قروض مطابقة', 'No matching loans'), L('غيّر البحث أو الحالة.', 'Change the search or status.'))
-        : emptyState(L('لا توجد قروض بعد', 'No loans yet'), ctx.can.edit ? L('أضف قرضًا، ثم اربطه بضماناته.', 'Add a loan, then link its collateral.') : null);
+        : emptyState(L('لا توجد قروض بعد', 'No loans yet'), ctx.can.edit ? L('أضف القروض من ملف، أو أضف قرضًا واربطه بضماناته.', 'Add the loans from a file, or add one loan and link its collateral.') : null);
     }
     return [
       table([
@@ -107,6 +107,7 @@ export function loansPage(ctx) {
 
   return page(
     pageHeader(L('القروض', 'Loans'), L('القروض وتخصيص تعرّضها على الضمانات العقارية.', 'Loans and how their exposure is allocated to real estate collateral.'), [
+      ctx.can.edit ? linkButton(L('إضافة من ملف', 'Add from a file'), '#/loans/import') : null,
       ctx.can.edit ? button(L('إضافة قرض', 'Add loan'), () => openLoanForm({ ctx, onSaved: (loan) => navigate(`loans/${loan.id}`) }), { variant: 'primary' }) : null,
     ]),
     card(L('سجل القروض', 'Loan register'), [
