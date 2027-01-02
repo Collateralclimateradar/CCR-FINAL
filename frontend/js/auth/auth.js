@@ -146,7 +146,6 @@ function dropSession() {
   setState({
     session: null,
     user: null,
-    cache: {},
   });
 }
 
@@ -175,7 +174,6 @@ export function endSession(reason = null) {
   setState({
     session: null,
     user: null,
-    cache: {},
     authNotice: reason,
   });
 }
@@ -246,7 +244,6 @@ export async function adoptToken(result, operationId = ++authOperationId) {
   setState({
     session,
     user: null,
-    cache: {},
     authNotice: null,
   });
 
