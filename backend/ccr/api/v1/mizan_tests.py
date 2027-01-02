@@ -32,12 +32,14 @@ from ccr.schemas.text import CLEANED
 from ccr.services.coverage_plan import uncovered_loans
 from ccr.services.mizan_demo import demo_file
 from ccr.services.mizan_files import MizanFileError
+from ccr.services.mizan_records import read_register
 from ccr.services.mizan_tests import (
     export_test,
     is_unchanged,
     run_test,
     save_test,
 )
+from ccr.services.report_queue import report_turn
 
 router = APIRouter(
     prefix="/organizations/{organization_id}/mizan-tests",
@@ -99,14 +101,36 @@ def _workbook(content: bytes, filename: str) -> Response:
 
 
 async def _calculate(
-    hazard: str, portfolio: UploadFile, rates: UploadFile | None
+    db: Session,
+    organization_id: uuid.UUID,
+    *,
+    hazard: str,
+    portfolio: UploadFile | None,
+    from_records: bool,
+    rates: UploadFile | None,
+    is_synthetic: bool,
 ) -> dict:
-    collateral_file = await _read_import_upload(portfolio)
-    rates_file = await _read_import_upload(rates) if rates else None
-    try:
-        return await run_in_threadpool(
-            run_test, hazard=hazard, portfolio=collateral_file, rates=rates_file
+    if from_records == bool(portfolio):
+        raise HTTPException(
+            status_code=422,
+            detail="Choose the collateral file or the records in CCR.",
         )
+    collateral_file = await _read_import_upload(portfolio) if portfolio else None
+    rates_file = await _read_import_upload(rates) if rates else None
+
+    def calculate() -> dict:
+        if collateral_file:
+            return run_test(
+                hazard=hazard, portfolio=collateral_file, rates=rates_file
+            )
+        with report_turn(db):
+            register = read_register(
+                db, organization_id, hazard=hazard, is_synthetic=is_synthetic
+            )
+            return run_test(hazard=hazard, portfolio=register, rates=rates_file)
+
+    try:
+        return await run_in_threadpool(calculate)
     except MizanFileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -133,17 +157,22 @@ def download_demo_file(
 
 @router.post("/preview", response_model=MizanPreview)
 async def preview_mizan_test(
-    portfolio: UploadFile = File(...),
+    portfolio: UploadFile | None = File(None),
+    from_records: bool = Form(False),
     rates: UploadFile | None = File(None),
     hazard: Hazard = Form(...),
     is_synthetic: bool = Form(...),
     org: Organization = Depends(get_authorized_organization_or_404),
+    db: Session = Depends(get_db),
     user: User = Depends(require_roles(*EDITOR_ROLES)),
 ):
     """Show what would be calculated and what is left out. Saves nothing."""
 
     require_demo_data(user, is_synthetic)
-    outcome = await _calculate(hazard, portfolio, rates)
+    outcome = await _calculate(
+        db, org.id, hazard=hazard, portfolio=portfolio,
+        from_records=from_records, rates=rates, is_synthetic=is_synthetic,
+    )
     return {
         **outcome,
         "left_out": [
@@ -155,7 +184,8 @@ async def preview_mizan_test(
 
 @router.post("", response_model=MizanTestRead, status_code=201)
 async def create_mizan_test(
-    portfolio: UploadFile = File(...),
+    portfolio: UploadFile | None = File(None),
+    from_records: bool = Form(False),
     rates: UploadFile | None = File(None),
     hazard: Hazard = Form(...),
     is_synthetic: bool = Form(...),
@@ -165,10 +195,15 @@ async def create_mizan_test(
     user: User = Depends(require_roles(*EDITOR_ROLES)),
 ):
     require_demo_data(user, is_synthetic)
-    outcome = await _calculate(hazard, portfolio, rates)
+    organization_id, user_id = org.id, user.id
+    outcome = await _calculate(
+        db, organization_id, hazard=hazard, portfolio=portfolio,
+        from_records=from_records, rates=rates, is_synthetic=is_synthetic,
+    )
     try:
         return await run_in_threadpool(
-            save_test, db, outcome, organization_id=org.id, user_id=user.id,
+            save_test, db, outcome, organization_id=organization_id,
+            user_id=user_id,
             name=name, is_synthetic=is_synthetic,
         )
     except MizanFileError as exc:

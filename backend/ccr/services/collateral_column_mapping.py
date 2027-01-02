@@ -17,6 +17,7 @@ from ccr.schemas.collateral_import import (
     MappedField,
 )
 from ccr.schemas.text import without_hidden_characters
+from ccr.services.cell_values import ARABIC_NUMBERS
 from ccr.services.collateral_import import (
     MAX_CSV_BYTES,
     MAX_CSV_ROWS,
@@ -75,6 +76,28 @@ _COLUMN_NAMES: dict[MappedField, tuple[str, ...]] = {
     ),
     "is_synthetic": ("is synthetic", "synthetic"),
     "collateral_kind": ("collateral type", "collateral class", "نوع الضمان"),
+    "value_amount": (
+        "property value", "value", "value amount", "market value", "property value aed",
+        "market value aed", "value aed", "valuation", "valuation amount",
+        "collateral value", "collateral value aed", "appraised value",
+        "قيمة العقار", "القيمة السوقية", "القيمة", "قيمة الضمان", "قيمة التقييم",
+    ),
+    "value_date": (
+        "valuation date", "value date", "date of valuation", "appraisal date",
+        "تاريخ التقييم",
+    ),
+    "value_currency": (
+        "currency", "currency code", "value currency", "valuation currency",
+        "العملة",
+    ),
+    "storm_surge_zone": (
+        "storm surge zone", "storm zone", "surge zone", "coastal flood zone",
+        "منطقة العاصفة البحرية", "منطقة فيضان البحر",
+    ),
+    "rainfall_flood_zone": (
+        "rainfall flood zone", "rain flood zone", "rainfall zone", "rain zone",
+        "منطقة فيضان الأمطار", "منطقة فيضان المطر",
+    ),
 }
 
 _PROPERTY_TYPES = {
@@ -120,8 +143,6 @@ _UAE = (
     "الإمارات العربية المتحدة", "دولة الإمارات العربية المتحدة",
 )
 
-_ARABIC_NUMBERS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
-
 
 def _index(names: dict) -> dict[str, str]:
     return {
@@ -130,6 +151,12 @@ def _index(names: dict) -> dict[str, str]:
 
 
 _FIELD_BY_NAME = _index(_COLUMN_NAMES)
+# What a property is worth and where it floods. A wrong column would change
+# amounts, so a person confirms every one that is not certain.
+VALUE_FIELDS = frozenset({
+    "value_amount", "value_date", "value_currency", "storm_surge_zone",
+    "rainfall_flood_zone",
+})
 _TYPE_BY_NAME = _index(_PROPERTY_TYPES)
 _UAE_NAMES = {simplify(name) for name in _UAE}
 _OTHER_KINDS = {simplify(name) for name in _NOT_REAL_ESTATE}
@@ -163,9 +190,13 @@ class ImportTable:
 
 
 def _score(cells: list[str]) -> int:
-    """How many different known column names a row holds."""
+    """How many different known column names a row holds.
 
-    return len({_FIELD_BY_NAME.get(simplify(cell)) for cell in cells} - {None})
+    Sheets of loans also have currencies and dates, so those do not count.
+    """
+
+    found = {_FIELD_BY_NAME.get(simplify(cell)) for cell in cells}
+    return len(found - VALUE_FIELDS - {None})
 
 
 def _choose_sheet(starts: list[tuple[str, list[list[str]]]]) -> int:
@@ -296,6 +327,18 @@ def match_known_columns(
     return matched
 
 
+def repeated_value_columns(
+    header: list[str], matched: dict[int, MappedField]
+) -> set[int]:
+    """Columns with a second one of the same meaning in the file."""
+
+    found = [_FIELD_BY_NAME.get(simplify(name)) for name in header]
+    return {
+        index for index, field in matched.items()
+        if field in VALUE_FIELDS and found.count(field) > 1
+    }
+
+
 def _is_other_kind(value: str) -> bool:
     return simplify(value) in _OTHER_KINDS
 
@@ -374,8 +417,16 @@ def validate_mapped_table(
         names += ["latitude", "longitude"]
     if "is_synthetic" not in index_of:
         names.append("is_synthetic")
+    header = table.header(mapping.header_row)
+    in_dirhams = (
+        "value_currency" not in index_of and "value_amount" in index_of
+        and {"aed", "درهم"}
+        & set(simplify(header[index_of["value_amount"]]).split())
+    )
+    if in_dirhams:
+        names.append("value_currency")
 
-    width = len(table.header(mapping.header_row))
+    width = len(header)
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(names)
@@ -399,6 +450,9 @@ def validate_mapped_table(
             )
         if "is_synthetic" not in index_of:
             record["is_synthetic"] = "true" if mapping.is_synthetic else "false"
+
+        if in_dirhams:
+            record["value_currency"] = "AED"
 
         values = [record.get(name, "") for name in names]
         if table.rejects_extra_values and any(c.strip() for c in row[width:]):
@@ -471,7 +525,7 @@ def _convert(field: str, value: str, types: dict[str, str]) -> str:
 def _number(value: str) -> Decimal | None:
     """Read 25.2048, 25,2048, ٢٥٫٢٠٤٨ or 25.2048° as the same number."""
 
-    text = value.translate(_ARABIC_NUMBERS).strip().rstrip("°").strip()
+    text = value.translate(ARABIC_NUMBERS).strip().rstrip("°").strip()
     if re.fullmatch(r"-?\d{1,3},\d+", text):
         text = text.replace(",", ".")
     if not re.fullmatch(r"[+-]?\d{1,3}(\.\d*)?", text):

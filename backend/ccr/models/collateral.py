@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -41,6 +42,14 @@ class Collateral(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint(
             "longitude BETWEEN -180 AND 180",
             name="longitude_range",
+        ),
+        CheckConstraint(
+            "storm_surge_zone BETWEEN 1 AND 5",
+            name="storm_surge_zone_range",
+        ),
+        CheckConstraint(
+            "rainfall_flood_zone BETWEEN 1 AND 5",
+            name="rainfall_flood_zone_range",
         ),
         CheckConstraint(
             """
@@ -106,6 +115,10 @@ class Collateral(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Numeric(9, 6),
         nullable=True,
     )
+
+    # The bank's own flood zones, from 1 to 5, for the Mizan stress test.
+    storm_surge_zone: Mapped[int | None] = mapped_column(SmallInteger)
+    rainfall_flood_zone: Mapped[int | None] = mapped_column(SmallInteger)
 
     # Explicitly identifies demo/synthetic records.
     is_synthetic: Mapped[bool] = mapped_column(

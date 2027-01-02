@@ -16,14 +16,17 @@ import { importHelp } from '../ui/guidance.js';
 const TEMPLATE_COLUMNS = [
   'external_ref', 'owner_reference', 'property_type', 'description', 'country_code',
   'region', 'city', 'latitude', 'longitude', 'is_synthetic',
+  'value_amount', 'value_date', 'value_currency', 'storm_surge_zone', 'rainfall_flood_zone',
 ];
 const EXAMPLE = [
   'COL-0001', 'OWN-0001', 'villa', 'Example row. Delete before importing.', 'AE',
   'Dubai', 'Dubai', '25.204800', '55.270800', 'true',
+  '3000000', '2026-09-01', 'AED', '3', '2',
 ];
 const FIELDS = [
   'external_ref', 'property_type', 'region', 'city', 'latitude', 'longitude',
   'coordinates', 'country_code', 'owner_reference', 'description', 'collateral_kind', 'is_synthetic',
+  'value_amount', 'value_date', 'value_currency', 'storm_surge_zone', 'rainfall_flood_zone',
 ];
 const COORDINATES = ['latitude', 'longitude'];
 const SHOWN_ISSUES = 200;
@@ -168,6 +171,7 @@ export function importPage(ctx) {
     const located = names.includes('coordinates') || names.includes('latitude');
     const unlocated = preview.issues.filter((issue) => issue.code === 'MISSING_COORDINATES').length;
     const outside = preview.issues.filter((issue) => ['COORDINATES_OUTSIDE_COUNTRY', 'COORDINATES_POSSIBLY_SWAPPED'].includes(issue.code)).length;
+    const unvalued = preview.issues.filter((issue) => ['VALUE_NOT_IMPORTED', 'VALUE_DATE_MONTH_FIRST'].includes(issue.code)).length;
     const others = preview.issues.filter((issue) => issue.code === 'NOT_REAL_ESTATE').length;
     const invalid = preview.invalid_rows - others;
     return [
@@ -182,6 +186,10 @@ export function importPage(ctx) {
       !unlocated ? null : notice(located
         ? L(`${num(unlocated)} منها بلا إحداثيات. يمكن استيرادها، لكن لا يمكن فحصها مناخيًا حتى تُضاف.`, `${num(unlocated)} of them have no coordinates. They can be imported, but not screened until coordinates are added.`)
         : L('لا يوجد في الملف عمود للإحداثيات. يمكن استيراد الضمانات، لكن لا يمكن فحصها مناخيًا حتى تُضاف.', 'The file has no coordinates column. The collateral can be imported, but not screened until coordinates are added.'), 'warning'),
+      unvalued ? notice(L(
+        `${num(unvalued)} منها تُستورد دون قيمة العقار. السبب مكتوب في جدول المشكلات.`,
+        `${num(unvalued)} of them are imported without the property value. The table of problems says why.`,
+      ), 'warning') : null,
       outside ? notice(L(
         `${num(outside)} منها إحداثياتها خارج دولة الإمارات. الأفضل تصحيحها في الملف. إن استوردتها كما هي، فسيعتمد الفحص المناخي على الإمارة المكتوبة وتظهر علامة مراجعة.`,
         `${num(outside)} of them have coordinates outside the UAE. It is best to correct the file. If you import them as they are, climate screening uses the written emirate and marks them for review.`,
@@ -277,8 +285,8 @@ export function importPage(ctx) {
     ctx.can.platform ? notice(demoOnlyNote()) : null,
     card(L('الملف', 'File'), h('div', { class: 'stack' },
       field(L('ملف الضمانات', 'Collateral file'), input, L(
-        'يتعرف النظام على ورقة الضمانات وأعمدتها العربية والإنجليزية. يرسل إلى Climate Guard AI أسماء الأعمدة وأنواع العقارات فقط، وعدد المشكلات ونوعها إذا طلبت المساعدة، ولا يرسل بيانات الملاك أو المراجع أو المواقع.',
-        'CCR finds the collateral sheet and recognizes its Arabic and English columns. It sends only column names and property types to Climate Guard AI, and the kinds and number of problems if you ask for help, never owners, references or locations.',
+        'يتعرف النظام على ورقة الضمانات وأعمدتها العربية والإنجليزية. يرسل إلى Climate Guard AI أسماء الأعمدة وأنواع العقارات فقط، وعدد المشكلات ونوعها إذا طلبت المساعدة، ولا يرسل بيانات الملاك أو المراجع أو المواقع أو القيم.',
+        'CCR finds the collateral sheet and recognizes its Arabic and English columns. It sends only column names and property types to Climate Guard AI, and the kinds and number of problems if you ask for help, never owners, references, locations or values.',
       )),
       h('div', { class: 'toolbar' }, button(L('تنزيل نموذج', 'Download template'), template)))),
     outcome,

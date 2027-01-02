@@ -5,7 +5,6 @@ reasons. One problem in the rates file rejects that file, because every result
 depends on it.
 """
 
-import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -14,8 +13,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from ccr.services.administrative_division import (
     AdministrativeDivisionResolutionError,
 )
+from ccr.services.cell_values import FILS, amount_of, date_of, decimal_of, zone_of
 from ccr.services.collateral_column_mapping import (
-    _ARABIC_NUMBERS,
     _COLUMN_NAMES,
     HEADER_SEARCH_ROWS,
     MAX_COLUMNS,
@@ -25,14 +24,13 @@ from ccr.services.collateral_column_mapping import (
     read_table,
 )
 from ccr.services.collateral_import import CSVImportError
-from ccr.services.mizan_engine import CASES, FILS, HUNDRED, PropertyInput
+from ccr.services.mizan_engine import CASES, HUNDRED, PropertyInput
 from ccr.services.spreadsheet_reader import SpreadsheetError, read_sheet_starts
 from ccr.services.uae_emirate_resolver import UAEEmirateResolver
 from ccr.services.uae_places import simplify, stated_emirate
 
 ZONES = range(1, 6)
 OLD_VALUATION = timedelta(days=365)
-MAX_AMOUNT = Decimal("1e15")
 # A larger difference than this is not explained by a rounded ratio.
 LTV_TOLERANCE = Decimal("1")
 
@@ -48,17 +46,9 @@ PORTFOLIO_COLUMNS: dict[str, tuple[str, ...]] = {
     "emirate": ("emirate", "region", "الإمارة"),
     "latitude": _COLUMN_NAMES["latitude"],
     "longitude": _COLUMN_NAMES["longitude"],
-    "value": (
-        "property value", "value", "market value", "property value aed",
-        "market value aed", "value aed", "valuation", "valuation amount",
-        "collateral value", "collateral value aed", "appraised value",
-        "قيمة العقار", "القيمة السوقية", "القيمة", "قيمة الضمان", "قيمة التقييم",
-    ),
-    "value_date": (
-        "valuation date", "value date", "date of valuation", "appraisal date",
-        "تاريخ التقييم",
-    ),
-    "currency": ("currency", "currency code", "العملة"),
+    "value": _COLUMN_NAMES["value_amount"],
+    "value_date": _COLUMN_NAMES["value_date"],
+    "currency": _COLUMN_NAMES["value_currency"],
     "loan_amount": (
         "loan amount", "loan amount aed", "loan balance", "loan balance aed",
         "outstanding balance", "outstanding balance aed", "outstanding amount",
@@ -75,14 +65,8 @@ PORTFOLIO_COLUMNS: dict[str, tuple[str, ...]] = {
         "loan to value", "loan to value ratio", "ltv", "ltv ratio", "ltv pct",
         "نسبة القرض إلى القيمة",
     ),
-    "storm_surge": (
-        "storm surge zone", "storm zone", "surge zone", "coastal flood zone",
-        "منطقة العاصفة البحرية", "منطقة فيضان البحر",
-    ),
-    "rainfall_flood": (
-        "rainfall flood zone", "rain flood zone", "rainfall zone", "rain zone",
-        "منطقة فيضان الأمطار", "منطقة فيضان المطر",
-    ),
+    "storm_surge": _COLUMN_NAMES["storm_surge_zone"],
+    "rainfall_flood": _COLUMN_NAMES["rainfall_flood_zone"],
 }
 
 RATE_COLUMNS: dict[str, tuple[str, ...]] = {
@@ -149,41 +133,10 @@ def type_key(name: str) -> str:
     return _TYPE_BY_NAME.get(name, name)
 
 
-def decimal_of(text: str) -> Decimal | None:
-    """Read 1,250,000.50 or ١٢٥٠٠٠٠٫٥. Anything unclear is None."""
-
-    text = text.translate(_ARABIC_NUMBERS).replace("٬", ",").strip()
-    if not re.fullmatch(r"(\d{1,3}(,\d{3})+|\d+)(\.\d+)?", text):
-        return None
-    return Decimal(text.replace(",", ""))
-
-
-def _zone(text: str) -> int | None:
-    # Not simplify(): it would drop the sign of -3.
-    text = text.translate(_ARABIC_NUMBERS).strip().lower()
-    match = re.fullmatch(r"(?:zone|منطقة|المنطقة)?\s*([1-5])(?:\.0+)?", text)
-    return int(match[1]) if match else None
-
-
 def _rate(text: str) -> Decimal | None:
     number = decimal_of(text.removesuffix("%"))
     # Excel stores 23.4 as 23.400000000000002.
     return None if number is None else number.quantize(Decimal("1e-6")).normalize()
-
-
-def _date(text: str) -> tuple[date | None, bool]:
-    """Return the date, and whether day and month could be exchanged."""
-
-    text = text.translate(_ARABIC_NUMBERS).strip()
-    try:
-        if match := re.match(r"(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T]|$)", text):
-            return date(*map(int, match.groups())), False
-        if match := re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", text):
-            day, month, year = map(int, match.groups())
-            return date(year, month, day), day <= 12 and day != month
-    except ValueError:
-        pass
-    return None, False
 
 
 # ---------- Tables ----------
@@ -280,7 +233,7 @@ def read_rates(filename: str, content: bytes) -> RateTable:
     unclear_rows = []
     for row, cells in _records(table, header, columns):
         hazard = _HAZARD_BY_NAME.get(simplify(cells["hazard"]))
-        zone = _zone(cells["zone"])
+        zone = zone_of(cells["zone"])
         kind = type_key(cells["property_type"])
         values = {
             case: _rate(cells[case]) for case in CASES if cells.get(case)
@@ -369,13 +322,6 @@ class PortfolioRow:
         )
 
 
-def _amount(text: str) -> Decimal | None:
-    amount = decimal_of(text)
-    if amount is None or amount >= MAX_AMOUNT:
-        return None
-    return amount.quantize(FILS, rounding=ROUND_HALF_UP)
-
-
 def _ratio_reader(texts: list[str]):
     """Banks write 0.79, 79 or 79%. The whole column tells which it is."""
 
@@ -446,6 +392,19 @@ def read_portfolio(
     records = list(_records(table, header, columns))
     if not records:
         raise MizanFileError("The collateral file has no rows.")
+    return judge(records, rates=rates, hazard=hazard, today=today)
+
+
+def judge(
+    records: list[tuple[int, dict[str, str]]],
+    *,
+    rates: RateTable,
+    hazard: str,
+    today: date,
+) -> list[PortfolioRow]:
+    """Say which properties can be calculated. The same rules for a file and
+    for the records in CCR."""
+
     references = Counter(cells["reference"] for _, cells in records)
     loan_rows = Counter(
         cells["loan_reference"] for _, cells in records
@@ -479,14 +438,14 @@ def read_portfolio(
                 "CURRENCY_NOT_AED" if cells["currency"] else "CURRENCY_MISSING"
             )
 
-        row.loan_balance = _amount(cells["loan_amount"])
+        row.loan_balance = amount_of(cells["loan_amount"])
         if row.loan_balance is None:
             leave_out("LOAN_AMOUNT_NOT_VALID")
 
         ratio = read_ratio(cells["ltv"]) if cells.get("ltv") else None
         is_shared = loan_reference and loan_rows[loan_reference] > 1
         if cells.get("value"):
-            row.value = _amount(cells["value"])
+            row.value = amount_of(cells["value"])
             if not row.value:
                 row.value = None
                 leave_out("VALUE_NOT_VALID")
@@ -499,7 +458,7 @@ def read_portfolio(
         else:
             leave_out("VALUE_MISSING")
 
-        row.zone = _zone(cells[hazard])
+        row.zone = zone_of(cells[hazard])
         if row.zone is None:
             leave_out("ZONE_NOT_VALID" if cells[hazard] else "ZONE_MISSING")
         if not kind:
@@ -517,7 +476,7 @@ def read_portfolio(
             warn(warning)
         if cells.get("value") and row.value is not None:
             text = cells.get("value_date", "")
-            row.value_date, unclear = _date(text)
+            row.value_date, unclear = date_of(text)
             if row.value_date is None:
                 warn("VALUATION_DATE_MISSING")
             elif unclear:

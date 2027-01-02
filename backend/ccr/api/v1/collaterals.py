@@ -397,6 +397,8 @@ def create_collateral(
                 "country_code": collateral.country_code,
                 "region": collateral.region,
                 "city": collateral.city,
+                "storm_surge_zone": collateral.storm_surge_zone,
+                "rainfall_flood_zone": collateral.rainfall_flood_zone,
                 "is_synthetic": collateral.is_synthetic,
             },
         )
@@ -583,6 +585,8 @@ def update_collateral(
         "city",
         "latitude",
         "longitude",
+        "storm_surge_zone",
+        "rainfall_flood_zone",
         "is_synthetic",
     )
 

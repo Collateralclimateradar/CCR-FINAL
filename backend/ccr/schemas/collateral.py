@@ -43,6 +43,8 @@ OwnerReference = Annotated[
 
 Description = Annotated[str, StringConstraints(max_length=5000), CLEANED]
 
+FloodZone = Annotated[int, Field(ge=1, le=5)]
+
 
 class CollateralCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -69,6 +71,10 @@ class CollateralCreate(BaseModel):
         max_digits=9,
         decimal_places=6,
     )
+
+    # The flood zones that the bank uses, from 1 to 5. CCR never guesses them.
+    storm_surge_zone: FloodZone | None = None
+    rainfall_flood_zone: FloodZone | None = None
 
     is_synthetic: bool
 
@@ -109,6 +115,9 @@ class CollateralUpdate(BaseModel):
         decimal_places=6,
     )
 
+    storm_surge_zone: FloodZone | None = None
+    rainfall_flood_zone: FloodZone | None = None
+
     is_synthetic: bool | None = None
 
     # Optional version check: the updated_at value the caller last read.
@@ -141,6 +150,8 @@ class CollateralRead(BaseModel):
     city: str | None
     latitude: Decimal | None
     longitude: Decimal | None
+    storm_surge_zone: int | None
+    rainfall_flood_zone: int | None
     is_synthetic: bool
     is_archived: bool
     created_at: datetime

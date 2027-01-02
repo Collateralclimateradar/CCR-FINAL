@@ -3,7 +3,7 @@
 import { collateralApi } from '../api/endpoints.js';
 import { FormError, formDialog } from '../ui/dialog.js';
 import { notify } from '../ui/components.js';
-import { EMIRATES, L, PROPERTY_TYPES, demoOnlyNote } from '../ui/text.js';
+import { EMIRATES, L, PROPERTY_TYPES, demoOnlyNote, num } from '../ui/text.js';
 
 const inUae = (latitude, longitude) =>
   latitude >= 22.4 && latitude <= 26.6 && longitude >= 50.9 && longitude <= 56.7;
@@ -19,6 +19,11 @@ function coordinateWarning({ country_code: country, latitude, longitude }) {
 }
 
 export function openCollateralForm({ ctx, item = null, onSaved }) {
+  const zoneField = (name, label) => ({
+    name, label, type: 'select', value: String(item?.[name] ?? ''),
+    options: [['', L('غير مسجلة', 'Not recorded')], ...['1', '2', '3', '4', '5'].map((zone) => [zone, num(Number(zone))])],
+    hint: L('رقم المنطقة عند البنك. يستخدمه ميزان، ولا يخمّنه CCR.', 'The bank’s zone number, used by Mizan. CCR never guesses it.'),
+  });
   let acceptedWarning = null;
 
   formDialog({
@@ -37,6 +42,8 @@ export function openCollateralForm({ ctx, item = null, onSaved }) {
       { name: 'city', label: L('المدينة', 'City'), maxlength: 100, value: item?.city },
       { name: 'latitude', label: L('خط العرض', 'Latitude'), type: 'number', min: '-90', max: '90', step: '0.000001', value: item?.latitude, hint: L('مثال: 25.204800', 'Example: 25.204800') },
       { name: 'longitude', label: L('خط الطول', 'Longitude'), type: 'number', min: '-180', max: '180', step: '0.000001', value: item?.longitude, hint: L('مثال: 55.270800', 'Example: 55.270800') },
+      zoneField('storm_surge_zone', L('منطقة فيضان البحر', 'Storm surge zone')),
+      zoneField('rainfall_flood_zone', L('منطقة فيضان الأمطار', 'Rainfall flood zone')),
       { name: 'description', label: L('الوصف', 'Description'), type: 'textarea', maxlength: 5000, value: item?.description },
       {
         name: 'is_synthetic', type: 'checkbox', label: L('سجل اصطناعي للعرض التجريبي', 'Synthetic record for demonstration'),

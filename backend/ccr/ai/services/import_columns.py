@@ -24,6 +24,11 @@ FIELD_MEANINGS = {
     "latitude": "latitude only",
     "longitude": "longitude only",
     "coordinates": "latitude and longitude together in one cell",
+    "value_amount": "the latest market value or valuation of the property, never a loan or forced sale amount",
+    "value_date": "the date of that valuation",
+    "value_currency": "the currency of that value",
+    "storm_surge_zone": "the storm surge or coastal flood zone number",
+    "rainfall_flood_zone": "the rainfall flood zone number",
 }
 
 _RULES = (

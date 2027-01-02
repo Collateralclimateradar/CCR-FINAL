@@ -18,15 +18,25 @@ from ccr.schemas.collateral_import import (
     ImportIssue,
 )
 from ccr.schemas.text import without_hidden_characters
+from ccr.schemas.valuation import ValuationCreate
+from ccr.services.cell_values import (
+    amount_of,
+    date_of,
+    has_month_first,
+    zone_of,
+)
 from ccr.services.coordinate_plausibility import find_coordinate_warning
 from ccr.services.spreadsheet_reader import (
     SpreadsheetError,
     convert_xlsx_to_csv,
 )
+from ccr.services.uae_places import simplify
 
 
 MAX_CSV_BYTES = 10 * 1024 * 1024
 MAX_CSV_ROWS = 10_000
+
+ZONE_FIELDS = ("storm_surge_zone", "rainfall_flood_zone")
 
 REQUIRED_HEADERS = {
     "external_ref",
@@ -45,6 +55,10 @@ ALLOWED_HEADERS = {
     "latitude",
     "longitude",
     "is_synthetic",
+    "value_amount",
+    "value_date",
+    "value_currency",
+    *ZONE_FIELDS,
 }
 
 
@@ -114,6 +128,73 @@ def _normalize_row(
             normalized[key] = value
 
     return normalized
+
+
+def _read_zones(
+    cells: dict[str, Any], row_number: int, issues: list[ImportIssue]
+) -> None:
+    """Replace the zones in cells by numbers."""
+
+    for name in ZONE_FIELDS:
+        text = cells.get(name)
+        if text is None:
+            continue
+        cells[name] = zone_of(text)
+        if cells[name] is None:
+            _add_warning(
+                issues, row_number, "ZONE_NOT_IMPORTED",
+                "The flood zone is not a number from 1 to 5, so it is left "
+                "empty.", name,
+            )
+
+
+def _read_valuation(
+    cells: dict[str, str | None],
+    is_synthetic: bool,
+    row_number: int,
+    issues: list[ImportIssue],
+) -> dict[str, Any] | None:
+    """The value of the property, or None and a warning that says why."""
+
+    if cells["value_amount"] is None:
+        return None
+    day, unclear = date_of(cells["value_date"] or "")
+    currency = simplify(cells["value_currency"] or "")
+    if currency in ("درهم", "درهم اماراتي"):
+        currency = "aed"
+    problem = None
+    # A value of zero is a missing value in a bank's file.
+    amount = amount_of(cells["value_amount"])
+    if not amount:
+        problem = "value_amount"
+    elif day is None:
+        problem = "value_date"
+    else:
+        try:
+            valuation = ValuationCreate(
+                value_amount=amount,
+                currency=currency.upper(),
+                valuation_date=day,
+                is_synthetic=is_synthetic,
+            )
+        except ValidationError as exc:
+            names = {error["loc"][0] for error in exc.errors()}
+            problem = (
+                "value_date" if "valuation_date" in names else "value_currency"
+            )
+    if problem:
+        _add_warning(
+            issues, row_number, "VALUE_NOT_IMPORTED",
+            "The property is imported without its value, because this detail "
+            "is missing or not valid.", problem,
+        )
+        return None
+    if unclear:
+        _add_warning(
+            issues, row_number, "DATE_UNCLEAR",
+            "The date was read with the day first. Check it.", "value_date",
+        )
+    return valuation.model_dump()
 
 
 def validate_collateral_csv(
@@ -191,6 +272,7 @@ def validate_collateral_csv(
 
         preview_rows = []
         valid_records = []
+        value_dates = []
         total_rows = 0
 
         for row_number, raw_row in enumerate(reader, start=first_row):
@@ -236,6 +318,12 @@ def validate_collateral_csv(
             row_issues = []
 
             external_ref = normalized.get("external_ref")
+            value_cells = {
+                name: normalized.pop(name, None)
+                for name in ("value_amount", "value_date", "value_currency")
+            }
+            value_dates.append(value_cells["value_date"] or "")
+            _read_zones(normalized, row_number, row_issues)
 
             validated_data = None
 
@@ -261,6 +349,14 @@ def validate_collateral_csv(
                         )[:500],
                         field,
                     )
+
+            if validated_data is not None:
+                valuation = _read_valuation(
+                    value_cells, validated_data["is_synthetic"],
+                    row_number, row_issues,
+                )
+                if valuation is not None:
+                    validated_data["valuation"] = valuation
 
             # Missing coordinates do not invalidate the collateral record,
             # but they prevent location-based climate screening.
@@ -311,6 +407,24 @@ def validate_collateral_csv(
 
             if is_valid:
                 valid_records.append(validated_data)
+
+        if has_month_first(value_dates):
+            # 03/04 in the same file would be read as the wrong day.
+            valid = (row for row in preview_rows if row.is_valid)
+            for row, record in zip(valid, valid_records):
+                if record.pop("valuation", None) is not None or any(
+                    issue.field == "value_date" for issue in row.issues
+                ):
+                    row.issues = [
+                        issue for issue in row.issues
+                        if issue.field != "value_date"
+                    ]
+                    _add_warning(
+                        row.issues, row.row_number, "VALUE_DATE_MONTH_FIRST",
+                        "The dates in this file have the month first, so the "
+                        "value is not imported. Write them as year-month-day, "
+                        "for example 2024-12-25.", "value_date",
+                    )
 
         # Count references across all nonblank data rows, including rows
         # rejected earlier because they contain extra CSV values.

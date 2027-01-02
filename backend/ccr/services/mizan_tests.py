@@ -21,6 +21,7 @@ from ccr.services.mizan_check import check
 from ccr.services.mizan_demo import demo_file
 from ccr.services.mizan_engine import CASES, METHOD_VERSION, add_up, calculate
 from ccr.services.mizan_files import MizanFileError, read_portfolio, read_rates
+from ccr.services.mizan_records import Register, rows_of
 
 _UAE_TIME = timezone(timedelta(hours=4))
 
@@ -60,16 +61,26 @@ def _groups(rows, results, key) -> dict[str, dict]:
 def run_test(
     *,
     hazard: str,
-    portfolio: tuple[str, bytes],
+    portfolio: tuple[str, bytes] | Register,
     rates: tuple[str, bytes] | None,
     today: date | None = None,
 ) -> dict:
-    """Calculate and check a test. rates None: the demo rates."""
+    """Calculate and check a test.
+
+    portfolio: a file, or what is recorded in CCR. rates None: the demo rates.
+    """
 
     today = today or uae_today()
     demo_rates = read_rates("rates.xlsx", demo_file("rates"))
     table = read_rates(*rates) if rates else demo_rates
-    rows = read_portfolio(*portfolio, rates=table, hazard=hazard, today=today)
+    options = {"rates": table, "hazard": hazard, "today": today}
+    from_records = isinstance(portfolio, Register)
+    if from_records:
+        rows = rows_of(portfolio, **options)
+        source = fingerprint(portfolio.content())
+    else:
+        rows = read_portfolio(*portfolio, **options)
+        source = hashlib.sha256(portfolio[1]).hexdigest()
 
     used = [row for row in rows if not row.reasons]
     inputs = [row.as_input() for row in used]
@@ -129,6 +140,8 @@ def run_test(
         "totals": totals,
         "groups": groups,
         "range": scenario_range,
+        # Older tests have no such entry. They are all from files.
+        **({"from_records": True} if from_records else {}),
     })
     rate_rows = _plain(table.rows())
     items = _plain(items)
@@ -138,7 +151,7 @@ def run_test(
         "method_version": METHOD_VERSION,
         "input_sha256": fingerprint({
             "method": METHOD_VERSION, "hazard": hazard,
-            "portfolio": hashlib.sha256(portfolio[1]).hexdigest(),
+            "portfolio": source,
             "rates": rate_rows,
         }),
         "result_sha256": fingerprint([hazard, summary, rate_rows, items]),
@@ -232,6 +245,7 @@ def export_test(test: MizanTest) -> bytes:
         ["demo_rates_not_official", "yes" if test.uses_demo_rates else "no"],
         ["calculated_at_utc", test.created_at.isoformat()],
         ["method_version", test.method_version],
+        ["source", "records in CCR" if summary.get("from_records") else "file"],
         ["rows_in_file", str(summary["row_count"])],
         ["calculated", str(summary["calculated_count"])],
         ["left_out", str(summary["left_out_count"])],
