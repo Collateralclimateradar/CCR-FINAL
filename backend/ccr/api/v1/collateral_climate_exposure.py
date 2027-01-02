@@ -2,6 +2,7 @@
 """Read-only API for collateral climate and loan exposure reporting."""
 
 import uuid
+from dataclasses import replace
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -26,18 +27,37 @@ from ccr.services.climate_screening_policy import (
     get_climate_screening_max_age_days,
 )
 from ccr.services.collateral_climate_exposure import (
+    CollateralClimateExposureReport,
     get_collateral_climate_exposure_report,
 )
 from ccr.services.exposure_report_export import (
     export_report_csv,
     export_report_xlsx,
 )
+from ccr.services.report_queue import report_turn
 
 
 router = APIRouter(
     prefix="/organizations/{organization_id}/collateral-climate-exposure",
     tags=["collateral-climate-exposure"],
 )
+
+
+def report_as_json(report: CollateralClimateExposureReport) -> bytes:
+    """Write one collateral at a time.
+
+    Checking the whole report at once needs several times more memory.
+    """
+
+    items = b",".join(
+        CollateralClimateExposureRead.model_validate(item)
+        .model_dump_json().encode()
+        for item in report.items
+    )
+    frame = CollateralClimateExposureReportRead.model_validate(
+        replace(report, items=())
+    ).model_dump_json().encode()
+    return frame.replace(b'"items":[]', b'"items":[' + items + b"]", 1)
 
 
 @router.get(
@@ -61,11 +81,13 @@ def read_collateral_climate_exposure_report(
     - Organization authorization is enforced before reporting.
     """
 
-    return get_collateral_climate_exposure_report(
-        db,
-        organization_id=org.id,
-        max_age_days=get_climate_screening_max_age_days(org),
-    )
+    with report_turn(db):
+        report = get_collateral_climate_exposure_report(
+            db,
+            organization_id=org.id,
+            max_age_days=get_climate_screening_max_age_days(org),
+        )
+        return Response(report_as_json(report), media_type="application/json")
 
 
 @router.get("/concentration", response_model=ConcentrationReportRead)
@@ -76,20 +98,21 @@ def read_climate_concentration(
 ):
     """Show where collateral, loan exposure and hazards are concentrated."""
 
-    report = get_collateral_climate_exposure_report(
-        db,
-        organization_id=org.id,
-        max_age_days=get_climate_screening_max_age_days(org),
-    )
-    return {
-        "group_by": group_by,
-        "collateral_count": report.collateral_count,
-        "allocated_exposure_by_currency": (
-            report.allocated_exposure_by_currency
-        ),
-        "groups": summarize_concentration(report, group_by),
-        "assessment_notice": report.assessment_notice,
-    }
+    with report_turn(db):
+        report = get_collateral_climate_exposure_report(
+            db,
+            organization_id=org.id,
+            max_age_days=get_climate_screening_max_age_days(org),
+        )
+        return {
+            "group_by": group_by,
+            "collateral_count": report.collateral_count,
+            "allocated_exposure_by_currency": (
+                report.allocated_exposure_by_currency
+            ),
+            "groups": summarize_concentration(report, group_by),
+            "assessment_notice": report.assessment_notice,
+        }
 
 
 @router.get("/export", response_class=Response)
@@ -101,21 +124,22 @@ def export_collateral_climate_exposure_report(
 ):
     """Download the exposure report. Every download is audited."""
 
-    report = get_collateral_climate_exposure_report(
-        db,
-        organization_id=org.id,
-        max_age_days=get_climate_screening_max_age_days(org),
-    )
-
-    if file_format == "csv":
-        content = export_report_csv(report)
-        media_type = "text/csv; charset=utf-8"
-    else:
-        content = export_report_xlsx(report)
-        media_type = (
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
+    with report_turn(db):
+        report = get_collateral_climate_exposure_report(
+            db,
+            organization_id=org.id,
+            max_age_days=get_climate_screening_max_age_days(org),
         )
+
+        if file_format == "csv":
+            content = export_report_csv(report)
+            media_type = "text/csv; charset=utf-8"
+        else:
+            content = export_report_xlsx(report)
+            media_type = (
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            )
 
     record_audit_event(
         db,

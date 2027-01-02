@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,6 +29,7 @@ from ccr.services.daily_brief import (
     get_brief,
     hide_task,
 )
+from ccr.services.report_queue import report_turn
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +79,8 @@ class TaskAction(BaseModel):
 
 
 def _read(db, org, language: str, provider: AIProvider | None) -> DailyBriefRead:
-    brief = get_brief(db, org)
+    with report_turn(db):
+        brief = get_brief(db, org)
     saved = brief.record.narratives.get(language, {})
     fingerprint = facts_fingerprint(brief_facts(brief))
     # A text about other facts would contradict the list below it.
@@ -116,11 +119,12 @@ async def write_daily_brief_narrative(
 ):
     """Let Climate Guard AI explain the brief, once for the same facts."""
 
-    current = _read(db, org, language, provider)
+    # In a thread, so that a large portfolio does not hold up everybody else.
+    current = await run_in_threadpool(_read, db, org, language, provider)
     if not current.can_write_narrative:
         return current
 
-    brief = get_brief(db, org)
+    brief = await run_in_threadpool(get_brief, db, org)
     facts = brief_facts(brief)
 
     # Count the call before it is made, so that nobody can repeat it freely.
@@ -139,7 +143,7 @@ async def write_daily_brief_narrative(
         answer, model = await write_narrative(provider, facts, language)
     except Exception as exc:
         logger.warning("Daily brief narrative refused: %s", exc)
-        return _read(db, org, language, provider)
+        return await run_in_threadpool(_read, db, org, language, provider)
 
     db.refresh(record, with_for_update=True)
     record.narratives = {
@@ -159,7 +163,7 @@ async def write_daily_brief_narrative(
         after_data={"language": language, "model": model, **answer},
     )
     db.commit()
-    return _read(db, org, language, provider)
+    return await run_in_threadpool(_read, db, org, language, provider)
 
 
 @router.post("/tasks/{code}", status_code=204)
@@ -171,9 +175,10 @@ def update_brief_task(
     user: User = Depends(require_roles(*EDITOR_ROLES)),
 ):
     try:
-        hide_task(
-            db, org, user_id=user.id, code=code, action=payload.action
-        )
+        with report_turn(db):
+            hide_task(
+                db, org, user_id=user.id, code=code, action=payload.action
+            )
     except BriefTaskNotFoundError as exc:
         raise HTTPException(
             status_code=404, detail="This task is no longer in the brief."

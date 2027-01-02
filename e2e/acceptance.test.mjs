@@ -859,6 +859,39 @@ step('a server that is still starting does not end the session', async () => {
   await user.context().close();
 });
 
+step('a busy server is asked again, but a change is never sent twice', async () => {
+  const view = await open();
+  await signIn(view, accounts.admin);
+  await view.waitForSelector('.stat');
+  let reads = 0;
+  const busy = (route) => route.fulfill({
+    status: 503,
+    headers: { 'Access-Control-Allow-Origin': WEB, 'Access-Control-Expose-Headers': 'Retry-After', 'Retry-After': '1' },
+    json: { detail: 'The server is busy. Try again in a few seconds.' },
+  });
+  await view.route('**/loans?**', (route) => {
+    reads += 1;
+    return reads === 1 ? busy(route) : route.continue();
+  });
+  await view.goto(`${WEB}/#/loans`);
+  await view.getByRole('link', { name: 'LN-001' }).first().waitFor();
+  assert.equal(reads, 2);
+
+  let changes = 0;
+  await view.route('**/climate-screening-runs', (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    changes += 1;
+    return busy(route);
+  });
+  const result = await view.evaluate(async () => {
+    const { request } = await import('/js/api/client.js');
+    return request('climate-screening-runs', { method: 'POST', json: {} }).catch((error) => error.status);
+  });
+  assert.equal(result, 503);
+  assert.equal(changes, 1);
+  await view.context().close();
+});
+
 step('language and theme change without losing the page', async () => {
   await go('exposure', 'Climate exposure');
   await page.locator('.topbar .prefs button').first().click();

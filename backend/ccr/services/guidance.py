@@ -106,8 +106,8 @@ def loan_guidance(
     needs = Counter(step for steps in per_item.values() for step in steps)
     issues = {
         issue.code for issue in check_loan_collateral_integrity(
-            db, organization_id=organization.id
-        ).issues if issue.loan_id == loan.id
+            db, organization_id=organization.id, loan_id=loan.id
+        ).issues
     }
     ended = loan.status in ENDED_LOAN_STATUSES
     days_left = (loan.maturity_date - today).days if loan.maturity_date else None
