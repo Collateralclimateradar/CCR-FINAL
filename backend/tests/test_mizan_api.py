@@ -13,11 +13,10 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DBAPIError
 
 from ccr.core.config import get_settings
+from ccr.services.cell_values import date_of, decimal_of
 from ccr.services.mizan_demo import demo_file, demo_portfolio_rows, demo_rate_rows
 from ccr.services.mizan_files import (
     MizanFileError,
-    _date,
-    decimal_of,
     read_portfolio,
     read_rates,
 )
@@ -251,8 +250,8 @@ def test_a_file_without_zones_says_so():
 def test_numbers_and_dates_are_read_strictly():
     assert decimal_of("١٬٢٥٠٬٠٠٠٫٥") == D("1250000.5")
     assert decimal_of("12,50") is None and decimal_of("1e5") is None
-    assert _date("2026-02-30") == (None, False)
-    assert _date("2026-11-24 00:00:00") == (date(2026, 11, 24), False)
+    assert date_of("2026-02-30") == (None, False)
+    assert date_of("2026-11-24 00:00:00") == (date(2026, 11, 24), False)
 
 
 def test_the_same_inputs_give_the_same_result():

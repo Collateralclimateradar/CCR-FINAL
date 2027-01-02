@@ -1026,6 +1026,8 @@ def test_create_collateral_records_audit_event(client):
             "country_code": "AE",
             "region": "Dubai",
             "city": None,
+            "storm_surge_zone": None,
+            "rainfall_flood_zone": None,
             "is_synthetic": True,
         }
 

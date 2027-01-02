@@ -217,7 +217,11 @@ export function mountCollateralMap(container, items = [], language = 'en') {
   });
   observer.observe(container);
 
+  let closed = false;
   return () => {
+    // Leaving the page while it refreshes closes the map twice.
+    if (closed) return;
+    closed = true;
     observer.disconnect();
     // Leaflet can still have a drawing planned for the next frame. It fails
     // when the map is already gone, so let it run first.

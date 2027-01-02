@@ -88,6 +88,16 @@ function newTest(ctx) {
     ...options.map(([value, label]) => h('option', { value }, label)));
 
   const portfolio = fileInput('ccr-mizan-collateral');
+  const portfolioField = field(L('ملف الضمانات', 'Collateral file'), portfolio, L(
+    'صف لكل عقار: المرجع، والنوع، والقيمة وتاريخها، والقرض، والعملة، ورقم منطقة الفيضان من 1 إلى 5.',
+    'One row per property: reference, type, value and its date, loan, currency, and flood zone from 1 to 5.',
+  ));
+  portfolioField.hidden = true;
+  const source = select('ccr-mizan-source', [
+    ['records', L('الضمانات والقروض المسجلة في CCR', 'The collateral and loans recorded in CCR')],
+    ['file', L('ملف أرفعه الآن', 'A file that I upload now')],
+  ]);
+  source.addEventListener('change', () => { portfolioField.hidden = source.value !== 'file'; });
   const rates = fileInput('ccr-mizan-rates');
   const hazard = select('ccr-mizan-hazard', HAZARDS.map((key) => [key, mizanHazardLabel(key)]));
   const kind = select('ccr-mizan-kind', [
@@ -104,7 +114,8 @@ function newTest(ctx) {
   };
 
   const check = () => {
-    const problem = (!portfolio.files.length && L('اختر ملف الضمانات.', 'Choose the collateral file.'))
+    const fromRecords = source.value === 'records';
+    const problem = (!fromRecords && !portfolio.files.length && L('اختر ملف الضمانات.', 'Choose the collateral file.'))
       || (!kind.value && L('حدد هل البيانات حقيقية أم تجريبية.', 'Say whether the data is real or for a demo.'))
       || (!rates.files.length && kind.value === 'real'
         && L('أضف ملف نسب الانخفاض. النسب التجريبية لا تُستخدم مع البيانات الحقيقية.', 'Add the rates file. Demo rates are not used with real data.'));
@@ -112,7 +123,7 @@ function newTest(ctx) {
     failure.hidden = !problem;
     if (problem) return;
     const request = {
-      portfolio: portfolio.files[0], rates: rates.files[0], hazard: hazard.value, isSynthetic: kind.value === 'demo',
+      ...(fromRecords ? { fromRecords } : { portfolio: portfolio.files[0] }), rates: rates.files[0], hazard: hazard.value, isSynthetic: kind.value === 'demo',
     };
     const target = region();
     outcome.replaceChildren(target);
@@ -120,16 +131,20 @@ function newTest(ctx) {
   };
 
   const drawPreview = (request, { summary, left_out: leftOut, uses_demo_rates: demoRates }) => h('div', { class: 'stack' },
-    h('h3', {}, L('نتيجة قراءة الملف', 'File check')),
+    h('h3', {}, request.fromRecords ? L('نتيجة فحص السجلات', 'Check of the records') : L('نتيجة قراءة الملف', 'File check')),
     notice(L(
       `سيُحسب ${num(summary.calculated_count)} عقارًا من أصل ${num(summary.row_count)}. لم يُحفظ شيء بعد.`,
       `${num(summary.calculated_count)} of ${num(summary.row_count)} properties will be calculated. Nothing is saved yet.`,
     ), summary.left_out_count ? 'warning' : 'success'),
     demoRates ? demoRatesNotice() : null,
+    request.fromRecords && ['ZONE_MISSING', 'VALUE_MISSING', 'LOAN_NOT_LINKED'].some((code) => summary.left_out_reasons[code]) ? notice(L(
+      'أكمل الناقص من صفحة العقار: «تعديل» لمنطقة الفيضان، و«إضافة تقييم» للقيمة. والقرض يُربط من صفحته.',
+      'Complete what is missing on the property’s page: “Edit” for the flood zone and “Add valuation” for the value. A loan is linked from its own page.',
+    )) : null,
     summary.left_out_count ? countTable(summary.left_out_reasons, mizanReasonLabel, L('سبب الاستبعاد', 'Why it is left out')) : null,
     leftOut.length ? h('details', { class: 'disclosure' },
       h('summary', {}, L('العقارات المستبعدة', 'Properties left out')),
-      leftOutTable(leftOut.slice(0, 200)),
+      leftOutTable(leftOut.slice(0, 200), request.fromRecords),
       leftOut.length > 200 ? h('p', { class: 'field__hint' }, L(`يظهر أول 200 من ${num(leftOut.length)}.`, `Showing the first 200 of ${num(leftOut.length)}.`)) : null) : null,
     summary.calculated_count ? h('div', { class: 'stack' },
       field(L('اسم الاختبار', 'Name of the test'), name, L('مثال: الربع الرابع 2026.', 'Example: Q4 2026.')),
@@ -148,19 +163,20 @@ function newTest(ctx) {
   return card(L('اختبار جديد', 'New test'), h('div', { class: 'stack' },
     ctx.can.platform ? notice(demoOnlyNote(), 'warning') : null,
     h('div', { class: 'form-grid' },
-      field(L('ملف الضمانات', 'Collateral file'), portfolio, L(
-        'صف لكل عقار: المرجع، والنوع، والقيمة وتاريخها، والقرض، والعملة، ورقم منطقة الفيضان من 1 إلى 5.',
-        'One row per property: reference, type, value and its date, loan, currency, and flood zone from 1 to 5.',
+      field(L('بيانات الضمانات', 'Collateral data'), source, L(
+        'يستخدم ميزان آخر تقييم لكل عقار، ورصيد قرضه القائم، ومنطقة الفيضان المسجلة.',
+        'Mizan uses each property’s latest valuation, its open loan and the recorded flood zone.',
       )),
+      portfolioField,
       field(L('ملف نسب الانخفاض (اختياري)', 'Rates file (optional)'), rates, L(
         'النسب التي يعتمدها البنك لكل خطر ومنطقة ونوع عقار. بدونه تُستخدم نسب تجريبية.',
         'The bank’s rates for each hazard, zone and property type. Without it, demo rates are used.',
       )),
       field(L('الخطر', 'Hazard'), hazard),
-      field(L('هل بيانات الملف حقيقية أم تجريبية؟', 'Is the data in this file real or for a demo?'), kind)),
+      field(L('هل البيانات حقيقية أم تجريبية؟', 'Is the data real or for a demo?'), kind)),
     failure,
     h('div', { class: 'toolbar' },
-      button(L('فحص الملف', 'Check the file'), check, { variant: 'primary' }),
+      button(L('فحص البيانات', 'Check the data'), check, { variant: 'primary' }),
       busyButton(L('تشغيل المثال التجريبي', 'Run the demo'), demo)),
     outcome), {
     actions: [
@@ -175,8 +191,8 @@ const countTable = (counts, label, heading) => table([
   { label: L('العقارات', 'Properties'), num: true, cell: ([, count]) => num(count) },
 ], counted(counts), heading);
 
-const leftOutTable = (items) => table([
-  { label: L('الصف', 'Row'), num: true, cell: (item) => num(item.row_number) },
+const leftOutTable = (items, fromRecords) => table([
+  ...(fromRecords ? [] : [{ label: L('الصف', 'Row'), num: true, cell: (item) => num(item.row_number) }]),
   { label: L('المرجع', 'Reference'), cell: (item) => h('bdi', { class: 'code' }, item.reference || '—') },
   { label: L('السبب', 'Reason'), cell: (item) => lines(item.reasons.map(mizanReasonLabel)) },
 ], items, L('العقارات المستبعدة', 'Properties left out'));
@@ -288,7 +304,7 @@ function itemsCard(ctx, test) {
         { label: L('القيمة بعد', 'Value after'), num: true, cell: ({ result }) => aed(result.value_after) },
         { label: L('غير مغطى', 'Not covered'), num: true, cell: ({ result }) => aed(result.uncovered_after) },
         { label: L('الشرح', 'Explanation'), actions: true, cell: (item) => h('div', {}, item.warnings.length ? badge(L('راجع', 'Check'), 'warning') : null, button(L('كيف حُسب؟', 'How?'), () => explain(test, item), { 'aria-label': L(`كيف حُسب ${item.reference}؟`, `How was ${item.reference} calculated?`) })) },
-      ], items, L('العقارات', 'Properties'), { wide: true }) : leftOutTable(items),
+      ], items, L('العقارات', 'Properties'), { wide: true }) : leftOutTable(items, test.summary.from_records),
       pager({ offset: paging.offset, limit: LIMIT, total, onChange: (offset) => { paging.offset = offset; refresh(); } }),
     ];
   });
@@ -314,7 +330,7 @@ const uncoveredTable = (loans) => table([
 function explain(test, item) {
   const { result } = item;
   const ratesSource = test.uses_demo_rates ? L('النسب التجريبية', 'the demo rates') : L('ملف نسب البنك', 'the bank’s rates file');
-  const source = L(`من الملف، الصف ${num(item.row_number)}`, `From the file, row ${num(item.row_number)}`);
+  const source = test.summary.from_records ? L('مسجل في CCR', 'Recorded in CCR') : L(`من الملف، الصف ${num(item.row_number)}`, `From the file, row ${num(item.row_number)}`);
   const shared = result.loan_amount !== item.loan_balance;
   const steps = [
     ...(item.loan_reference ? [[L('رقم القرض', 'Loan reference'), h('bdi', { class: 'code' }, item.loan_reference), source]] : []),
@@ -348,6 +364,7 @@ const recordCard = (test) => card(L('سجل الاختبار', 'Test record'), h
   facts([
     [L('أجراه', 'Run by'), h('bdi', {}, test.created_by)],
     [L('التاريخ', 'Date'), dateTime(test.created_at)],
+    [L('مصدر الضمانات', 'Collateral from'), test.summary.from_records ? L('السجلات الموجودة في CCR', 'The records in CCR') : L('ملف مرفوع', 'An uploaded file')],
     [L('نوع البيانات', 'Data'), test.is_synthetic ? L('تجريبية', 'Demo') : L('حقيقية', 'Real')],
     [L('إصدار طريقة الحساب', 'Method version'), h('bdi', { class: 'code' }, test.method_version)],
     [L('سلامة السجل', 'Record integrity'), test.is_unchanged ? badge(L('مطابق للأصل', 'Unchanged'), 'success') : badge(L('غير مطابق', 'Changed'), 'danger')],

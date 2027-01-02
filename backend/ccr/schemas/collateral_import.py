@@ -20,6 +20,12 @@ MappedField = Literal[
     "is_synthetic",
     # Decides which rows are real estate. It is not stored.
     "collateral_kind",
+    # Saved as the first valuation of the property.
+    "value_amount",
+    "value_date",
+    "value_currency",
+    "storm_surge_zone",
+    "rainfall_flood_zone",
 ]
 
 AIStatus = Literal["used", "not_needed", "unavailable"]

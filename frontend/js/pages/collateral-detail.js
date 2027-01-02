@@ -201,6 +201,8 @@ export function collateralDetailPage(ctx) {
         card(L('بيانات السجل', 'Record'), facts([
           [L('مرجع المالك', 'Owner reference'), text(item.owner_reference)],
           [L('الدولة', 'Country'), countryName(item.country_code)],
+          [L('منطقة فيضان البحر', 'Storm surge zone'), item.storm_surge_zone ? num(item.storm_surge_zone) : L('غير مسجلة', 'Not recorded')],
+          [L('منطقة فيضان الأمطار', 'Rainfall flood zone'), item.rainfall_flood_zone ? num(item.rainfall_flood_zone) : L('غير مسجلة', 'Not recorded')],
           [L('نوع البيانات', 'Data type'), syntheticBadge(item.is_synthetic) || L('سجل فعلي', 'Real record')],
           [L('آخر تعديل', 'Last changed'), dateTime(item.updated_at)],
           [L('الوصف', 'Description'), text(item.description)],
